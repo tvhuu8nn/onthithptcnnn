@@ -200,6 +200,12 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
     setConfirmDeleteId(null);
   }, [activeGrade]);
 
+  useEffect(() => {
+    if (!currentUser) {
+      setExpandedExamId(null);
+    }
+  }, [currentUser]);
+
   const isAdmin = Boolean(
     currentUser &&
       (currentUser.role === 'admin' || currentUser.username.toLowerCase() === 'admin')
@@ -702,6 +708,12 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
   };
 
   const handleCopyExamText = (exam: RegularTestExam) => {
+    if (!currentUser) {
+      onRequireLogin?.(
+        'Vui lòng đăng nhập tài khoản để xem hoặc sao chép nội dung đề Kiểm tra thường xuyên!'
+      );
+      return;
+    }
     const lines = [
       `${exam.title} — Mã đề: ${exam.code} (10 câu · Thời gian: ${exam.durationMinutes} phút)`,
       `Ma trận tỉ lệ 4:3:3 (Biết ${exam.matrixSummary.nbScore.toFixed(1).replace('.', ',')}đ · Hiểu ${exam.matrixSummary.thScore.toFixed(1).replace('.', ',')}đ · Vận dụng ${exam.matrixSummary.vdScore.toFixed(1).replace('.', ',')}đ)`,
@@ -730,6 +742,26 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
       setCopiedId(exam.id);
       setTimeout(() => setCopiedId(null), 2200);
     });
+  };
+
+  const handleToggleExpandExam = (examId: string) => {
+    if (!currentUser) {
+      onRequireLogin?.(
+        'Vui lòng đăng nhập tài khoản để xem nội dung đề Kiểm tra thường xuyên!'
+      );
+      return;
+    }
+    setExpandedExamId((prev) => (prev === examId ? null : examId));
+  };
+
+  const handleAssignQrClick = (exam: Exam) => {
+    if (!currentUser) {
+      onRequireLogin?.(
+        'Vui lòng đăng nhập tài khoản để tạo Mã QR giao đề Kiểm tra thường xuyên!'
+      );
+      return;
+    }
+    onAssignQr?.(exam);
   };
 
   const handleStartTestClick = (exam: Exam) => {
@@ -876,6 +908,29 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
           </div>
         </div>
 
+        {/* Guest Login Required Banner */}
+        {isGuest && (
+          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-2.5">
+              <Lock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
+              <span>
+                <strong>Yêu cầu đăng nhập:</strong> Vui lòng đăng nhập tài khoản để xem nội dung chi tiết đề Kiểm tra thường xuyên, làm bài trực tuyến, tạo Mã QR hoặc tải file Word (.docx).
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                onRequireLogin?.(
+                  'Vui lòng đăng nhập tài khoản để xem nội dung đề Kiểm tra thường xuyên!'
+                )
+              }
+              className="px-3.5 py-2 rounded-lg text-xs font-bold bg-amber-700 hover:bg-amber-800 text-white shrink-0 cursor-pointer self-start sm:self-center"
+            >
+              Đăng nhập để xem đề
+            </button>
+          </div>
+        )}
+
         {/* Upload / Permission Notice Banner */}
         {uploadNotice && (
           <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 flex items-center justify-between gap-3">
@@ -970,7 +1025,7 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
 
           <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
             {visibleUploadedRegularTests.map((exam) => {
-              const isExpanded = expandedExamId === exam.id;
+              const isExpanded = !isGuest && expandedExamId === exam.id;
               const showAnswers = Boolean(showAnswersMap[exam.id]);
               const ownerKey = (exam.uploadedBy || '').trim().replace(/^@+/, '').toLowerCase();
               const canDelete =
@@ -1072,7 +1127,7 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
                       {onAssignQr && (
                         <button
                           type="button"
-                          onClick={() => onAssignQr(exam)}
+                          onClick={() => handleAssignQrClick(exam)}
                           className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 transition-all flex items-center gap-1.5 cursor-pointer"
                         >
                           {isGuest ? (
@@ -1105,14 +1160,26 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => setExpandedExamId(isExpanded ? null : exam.id)}
+                        onClick={() => handleToggleExpandExam(exam.id)}
+                        title={
+                          isGuest
+                            ? 'Vui lòng đăng nhập tài khoản để xem nội dung đề Kiểm tra thường xuyên'
+                            : isExpanded
+                            ? 'Thu gọn nội dung đề'
+                            : 'Xem nội dung đề Kiểm tra thường xuyên'
+                        }
                         className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all flex items-center gap-1 cursor-pointer ml-auto ${
                           isExpanded
                             ? 'bg-slate-900 text-white border-slate-900'
                             : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
                         }`}
                       >
-                        {isExpanded ? (
+                        {isGuest ? (
+                          <>
+                            <Lock className="w-3.5 h-3.5 text-amber-600" />
+                            <span>Xem đề</span>
+                          </>
+                        ) : isExpanded ? (
                           <>
                             <ChevronUp className="w-3.5 h-3.5" />
                             <span>Thu gọn</span>
@@ -1414,7 +1481,7 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
                 {/* 5 Regular Test Cards per Chapter */}
                 <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
                   {tests.map((exam) => {
-                    const isExpanded = expandedExamId === exam.id;
+                    const isExpanded = !isGuest && expandedExamId === exam.id;
                     const showAnswers = Boolean(showAnswersMap[exam.id]);
                     const fullKey = `${exam.id}-full`;
                     const studentKey = `${exam.id}-student`;
@@ -1485,7 +1552,7 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
                             {onAssignQr && (
                               <button
                                 type="button"
-                                onClick={() => onAssignQr(exam)}
+                                onClick={() => handleAssignQrClick(exam)}
                                 className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 transition-all flex items-center gap-1.5 cursor-pointer"
                                 title={
                                   isGuest
@@ -1531,8 +1598,13 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
 
                             <button
                               type="button"
-                              onClick={() =>
-                                setExpandedExamId(isExpanded ? null : exam.id)
+                              onClick={() => handleToggleExpandExam(exam.id)}
+                              title={
+                                isGuest
+                                  ? 'Vui lòng đăng nhập tài khoản để xem nội dung đề Kiểm tra thường xuyên'
+                                  : isExpanded
+                                  ? 'Thu gọn nội dung đề'
+                                  : 'Xem nội dung đề Kiểm tra thường xuyên'
                               }
                               className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all flex items-center gap-1 cursor-pointer ml-auto ${
                                 isExpanded
@@ -1540,7 +1612,12 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
                                   : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
                               }`}
                             >
-                              {isExpanded ? (
+                              {isGuest ? (
+                                <>
+                                  <Lock className="w-3.5 h-3.5 text-amber-600" />
+                                  <span>Xem đề</span>
+                                </>
+                              ) : isExpanded ? (
                                 <>
                                   <ChevronUp className="w-3.5 h-3.5" />
                                   <span>Thu gọn</span>
