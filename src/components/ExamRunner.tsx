@@ -49,6 +49,38 @@ interface ExamRunnerProps {
 
 const QUICK_CLASSES = ['Ôn THPT', '12A1', '12A2', '12A3', '11A1', '10A1'];
 
+function formatDomainFullLabel(domain?: string, grade?: string): string {
+  if (domain === 'crop' || grade === '10') return 'Công nghệ 10 · Trồng trọt';
+  if (domain === 'husbandry' || grade === '11') return 'Công nghệ 11 · Chăn nuôi';
+  if (domain === 'forestry') return 'Công nghệ 12 · Lâm nghiệp';
+  return 'Công nghệ 12 · Thủy sản';
+}
+
+function formatDomainShortLabel(domain?: string): string {
+  if (domain === 'crop') return 'Trồng trọt';
+  if (domain === 'husbandry') return 'Chăn nuôi';
+  if (domain === 'forestry') return 'Lâm nghiệp';
+  return 'Thủy sản';
+}
+
+function detectSingleGradeFromExam(exam: Exam): '10' | '11' | '12' | null {
+  const grades = new Set<'10' | '11' | '12'>();
+  exam.partI.forEach((q) => {
+    if (q.grade === '10' || q.domain === 'crop') grades.add('10');
+    else if (q.grade === '11' || q.domain === 'husbandry') grades.add('11');
+    else if (q.grade === '12' || q.domain === 'forestry' || q.domain === 'aquaculture') grades.add('12');
+  });
+  exam.partII.forEach((tf) => {
+    if (tf.domain === 'crop') grades.add('10');
+    else if (tf.domain === 'husbandry') grades.add('11');
+    else if (tf.domain === 'forestry' || tf.domain === 'aquaculture') grades.add('12');
+  });
+  if (grades.size === 1) {
+    return Array.from(grades)[0];
+  }
+  return null;
+}
+
 export const ExamRunner: React.FC<ExamRunnerProps> = ({
   exam,
   onSubmit,
@@ -751,12 +783,22 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
             <div className="bg-white p-6 rounded-xl border border-slate-200">
               <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
                 <div>
-                  <span className="text-xs font-semibold text-emerald-800">ĐỀ THAM KHẢO</span>
+                  <span className="text-xs font-semibold text-emerald-800">
+                    {exam.id.startsWith('kttx-') || (exam as { category?: string }).category === 'regular_test'
+                      ? 'KIỂM TRA THƯỜNG XUYÊN'
+                      : 'ĐỀ THAM KHẢO'}
+                  </span>
                   <h2 className="text-lg font-bold text-slate-900 mt-0.5">
                     {exam.title}
                   </h2>
                   <p className="text-xs text-slate-600">
-                    Bài thi: CÔNG NGHỆ (ĐỊNH HƯỚNG NÔNG NGHIỆP)
+                    {(() => {
+                      const sg = detectSingleGradeFromExam(exam);
+                      if (sg === '10') return 'Môn: CÔNG NGHỆ LỚP 10 – CÔNG NGHỆ TRỒNG TRỌT (100% chương trình Lớp 10)';
+                      if (sg === '11') return 'Môn: CÔNG NGHỆ LỚP 11 – CÔNG NGHỆ CHĂN NUÔI (100% chương trình Lớp 11)';
+                      if (sg === '12') return 'Môn: CÔNG NGHỆ LỚP 12 – LÂM NGHIỆP & THỦY SẢN (100% chương trình Lớp 12)';
+                      return 'Bài thi: CÔNG NGHỆ (ĐỊNH HƯỚNG NÔNG NGHIỆP)';
+                    })()}
                   </p>
                 </div>
                 <div className="text-right">
@@ -808,9 +850,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                     const chMatch = q.textbookRef.split('–')[0]?.trim() || 'Công nghệ 10 · Trồng trọt';
                     return `${chMatch} · ${levelLabel}`;
                   }
-                  if (q.grade === '10') return `Công nghệ 10 · Trồng trọt · ${levelLabel}`;
-                  if (q.grade === '11') return `Công nghệ 11 · Chăn nuôi · ${levelLabel}`;
-                  return `Công nghệ 12 · ${q.domain === 'forestry' ? 'Lâm nghiệp' : 'Thủy sản'} · ${levelLabel}`;
+                  return `${formatDomainFullLabel(q.domain, q.grade)} · ${levelLabel}`;
                 };
 
                 return (
@@ -978,7 +1018,9 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                       Trong mỗi ý <strong>a), b), c), d)</strong> ở mỗi câu, thí sinh chọn <strong>Đúng</strong> hoặc <strong>Sai</strong>.
                     </p>
                     <p className="text-xs font-semibold text-amber-950 mt-1">
-                      Thang điểm: Đúng 1 ý: 0,1 điểm · Đúng 2 ý: 0,25 điểm · Đúng 3 ý: 0,5 điểm · Đúng 4 ý: 1,0 điểm.
+                      {exam.partIIScoringMode === 'linear_025'
+                        ? 'Thang điểm: Mỗi ý trả lời đúng được 0,25 điểm (Đúng 1 ý: 0,25đ · Đúng 2 ý: 0,50đ · Đúng 3 ý: 0,75đ · Đúng 4 ý: 1,00đ).'
+                        : 'Thang điểm: Đúng 1 ý: 0,1 điểm · Đúng 2 ý: 0,25 điểm · Đúng 3 ý: 0,5 điểm · Đúng 4 ý: 1,0 điểm.'}
                     </p>
                   </div>
                   <span className="text-xs font-semibold text-amber-900 shrink-0 tabular-nums">
@@ -1011,7 +1053,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                         </span>
                         <span aria-hidden="true">·</span>
                         <span>
-                          Công nghệ 12 · {tfQ.domain === 'forestry' ? 'Lâm nghiệp' : 'Thủy sản'}
+                          {formatDomainFullLabel(tfQ.domain)}
                         </span>
                         <span aria-hidden="true">·</span>
                         <span className="font-mono text-emerald-700">Tối đa 1,0 điểm</span>
@@ -1352,7 +1394,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                         }`}
                       >
                         <div className="font-bold text-slate-800">
-                          Câu {tfQ.number} ({tfQ.domain === 'forestry' ? 'Lâm nghiệp' : 'Thủy sản'})
+                          Câu {tfQ.number} ({formatDomainShortLabel(tfQ.domain)})
                         </div>
                         <div className="flex items-center gap-1.5">
                           {(['a', 'b', 'c', 'd'] as const).map((s) => (

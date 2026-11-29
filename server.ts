@@ -5730,6 +5730,8 @@ app.post('/api/uploaded-exams', async (req: Request, res: Response) => {
       ? 'official_past_year'
       : exam.category === 'reference_exam'
       ? 'reference_exam'
+      : exam.category === 'regular_test'
+      ? 'regular_test'
       : 'provincial_mock';
 
   // Đề chính thức chỉ Admin được quyền đăng hoặc chỉnh sửa; Đề thi thử & Đề tham khảo Giáo viên được quyền đăng

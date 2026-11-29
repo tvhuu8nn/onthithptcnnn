@@ -3,16 +3,19 @@ import { Exam, UserExamAnswers, ExamResultSummary, PartIIScoreBreakdown } from '
 export type ScoringMethod = 'user_custom' | 'moet_standard';
 
 /**
- * Tính điểm cho 1 câu hỏi đúng/sai gồm 4 ý theo quy tắc chuẩn Bộ GD&ĐT:
- *   + Đúng 1 ý: 0.1 điểm
- *   + Đúng 2 ý: 0.25 điểm
- *   + Đúng 3 ý: 0.5 điểm
- *   + Đúng 4 ý: 1.0 điểm
+ * Tính điểm cho 1 câu hỏi đúng/sai gồm 4 ý:
+ * - Chế độ 'linear_025' (Kiểm tra thường xuyên): mỗi ý đúng 0,25 điểm (1 ý: 0,25đ · 2 ý: 0,50đ · 3 ý: 0,75đ · 4 ý: 1,00đ)
+ * - Chế độ mặc định 'moet_progressive' (TN THPT): 1 ý: 0,1đ · 2 ý: 0,25đ · 3 ý: 0,5đ · 4 ý: 1,0đ
  */
 export function calculatePartIIQuestionScore(
   correctCount: number,
-  _method: ScoringMethod = 'user_custom'
+  _method: ScoringMethod = 'user_custom',
+  partIIScoringMode: 'moet_progressive' | 'linear_025' = 'moet_progressive'
 ): number {
+  if (partIIScoringMode === 'linear_025') {
+    const safeCount = Math.max(0, Math.min(4, Math.floor(correctCount)));
+    return Math.round(safeCount * 0.25 * 100) / 100;
+  }
   if (correctCount === 4) return 1.0;
   if (correctCount === 3) return 0.5;
   if (correctCount === 2) return 0.25;
@@ -81,7 +84,11 @@ export function evaluateExam(
       }
     });
 
-    const questionScore = calculatePartIIQuestionScore(questionCorrectStatements, scoringMethod);
+    const questionScore = calculatePartIIQuestionScore(
+      questionCorrectStatements,
+      scoringMethod,
+      exam.partIIScoringMode || 'moet_progressive'
+    );
     partIIScore += questionScore;
 
     partIIQuestionsScore[tfQ.id] = {

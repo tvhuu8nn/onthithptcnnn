@@ -138,10 +138,34 @@ export const PrintExamModal: React.FC<PrintExamModalProps> = ({
           {/* Header Paper */}
           <div className="flex justify-between border-b-2 border-slate-800 pb-4 text-center">
             <div className="text-left flex items-center">
-              <p className="font-bold uppercase text-sm sm:text-base">ĐỀ THAM KHẢO</p>
+              <p className="font-bold uppercase text-sm sm:text-base">
+                {exam.id.startsWith('kttx-') || (exam as { category?: string }).category === 'regular_test'
+                  ? 'KIỂM TRA THƯỜNG XUYÊN'
+                  : 'ĐỀ THAM KHẢO'}
+              </p>
             </div>
             <div className="text-right">
-              <p className="font-bold">BÀI THI: CÔNG NGHỆ (NÔNG NGHIỆP)</p>
+              <p className="font-bold">
+                {(() => {
+                  const domains = new Set([
+                    ...exam.partI.map((q) => q.domain),
+                    ...exam.partII.map((tf) => tf.domain),
+                  ]);
+                  if (domains.size === 1 && domains.has('crop')) {
+                    return 'MÔN: CÔNG NGHỆ LỚP 10 (TRỒNG TRỌT)';
+                  }
+                  if (domains.size === 1 && domains.has('husbandry')) {
+                    return 'MÔN: CÔNG NGHỆ LỚP 11 (CHĂN NUÔI)';
+                  }
+                  if (
+                    domains.size > 0 &&
+                    Array.from(domains).every((d) => d === 'forestry' || d === 'aquaculture')
+                  ) {
+                    return 'MÔN: CÔNG NGHỆ LỚP 12 (LÂM NGHIỆP – THỦY SẢN)';
+                  }
+                  return 'BÀI THI: CÔNG NGHỆ (NÔNG NGHIỆP)';
+                })()}
+              </p>
               <p>Thời gian làm bài: {exam.durationMinutes || 50} phút</p>
               <p className="font-mono font-bold">MÃ ĐỀ: {exam.code}</p>
             </div>

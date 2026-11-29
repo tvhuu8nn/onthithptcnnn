@@ -14,10 +14,18 @@ import {
   TrueFalseStatement,
 } from '../types/exam';
 
-export type ExternalExamCategory = 'provincial_mock' | 'official_past_year' | 'reference_exam';
+export type ExternalExamCategory =
+  | 'provincial_mock'
+  | 'official_past_year'
+  | 'reference_exam'
+  | 'regular_test';
 
 export interface ExternalExamItem extends Exam {
   category: ExternalExamCategory;
+  grade?: GradeLevel; // Khối lớp (dùng cho Đề Kiểm Tra Thường Xuyên tải lên: '10' | '11' | '12')
+  chapterId?: string; // ID chương gắn kèm (tùy chọn)
+  chapterLabel?: string; // Tên chương hiển thị (tùy chọn)
+  semester?: 'HK1' | 'HK2'; // Học kì I hoặc Học kì II
   provinceOrSource: string; // VD: "Sở GD&ĐT Hà Nội", "Bộ Giáo dục và Đào tạo"
   schoolOrRound: string; // VD: "Thi thử Tốt nghiệp THPT Lần 1", "Đề Chính Thức Kỳ Thi TN THPT"
   examYear: number; // VD: 2025, 2026

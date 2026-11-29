@@ -27,6 +27,13 @@ interface ExamResultViewProps {
   onViewAdmin?: () => void;
 }
 
+function formatDomainFullLabel(domain?: string, grade?: string): string {
+  if (domain === 'crop' || grade === '10') return 'Công nghệ 10 · Trồng trọt';
+  if (domain === 'husbandry' || grade === '11') return 'Công nghệ 11 · Chăn nuôi';
+  if (domain === 'forestry') return 'Công nghệ 12 · Lâm nghiệp';
+  return 'Công nghệ 12 · Thủy sản';
+}
+
 export const ExamResultView: React.FC<ExamResultViewProps> = ({
   exam,
   answers,
@@ -342,41 +349,79 @@ export const ExamResultView: React.FC<ExamResultViewProps> = ({
       </div>
 
       {/* Domain Performance Analysis Cards */}
-      <div className="bg-white rounded-xl p-6 border border-slate-200 shadow-sm">
-        <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-4">
-          Thống Kê Điểm Số Theo Chương Trình Kết Nối Tri Thức
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-4 rounded-lg bg-emerald-50/50 border border-emerald-100">
-            <span className="text-xs font-semibold text-emerald-900">Công nghệ 10 · Trồng trọt</span>
-            <div className="text-xl font-bold text-slate-900 mt-1">
-              {result.domainScores.crop.correct} / 4 câu
+      {(() => {
+        const domainConfigs = [
+          {
+            key: 'crop' as const,
+            title: 'Công nghệ 10 · Trồng trọt',
+            cardClass: 'bg-emerald-50/50 border-emerald-100',
+            labelClass: 'text-emerald-900',
+            data: result.domainScores.crop,
+          },
+          {
+            key: 'husbandry' as const,
+            title: 'Công nghệ 11 · Chăn nuôi',
+            cardClass: 'bg-amber-50/50 border-amber-100',
+            labelClass: 'text-amber-900',
+            data: result.domainScores.husbandry,
+          },
+          {
+            key: 'forestry' as const,
+            title: 'Công nghệ 12 · Lâm nghiệp',
+            cardClass: 'bg-teal-50/50 border-teal-100',
+            labelClass: 'text-teal-900',
+            data: result.domainScores.forestry,
+          },
+          {
+            key: 'aquaculture' as const,
+            title: 'Công nghệ 12 · Thủy sản',
+            cardClass: 'bg-sky-50/50 border-sky-100',
+            labelClass: 'text-sky-900',
+            data: result.domainScores.aquaculture,
+          },
+        ].filter((item) => item.data.total > 0);
+
+        if (domainConfigs.length === 0) return null;
+
+        const gridCols =
+          domainConfigs.length === 1
+            ? 'grid-cols-1'
+            : domainConfigs.length === 2
+            ? 'grid-cols-1 sm:grid-cols-2'
+            : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4';
+
+        return (
+          <div className="bg-white rounded-xl p-6 border border-slate-200 shadow-sm">
+            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-4">
+              Thống Kê Điểm Số Theo Chương Trình Kết Nối Tri Thức
+            </h3>
+            <div className={`grid ${gridCols} gap-4`}>
+              {domainConfigs.map((item) => {
+                const partICount = exam.partI.filter((q) => q.domain === item.key).length;
+                const partIICount = exam.partII.filter((tf) => tf.domain === item.key).length;
+                const breakdownDesc =
+                  partICount > 0 && partIICount > 0
+                    ? `${partICount} câu TN + ${partIICount} câu Đ/S · Đạt ${item.data.score.toFixed(2).replace('.', ',')} điểm`
+                    : partICount > 0
+                    ? `${partICount} câu trắc nghiệm · Đạt ${item.data.score.toFixed(2).replace('.', ',')} điểm`
+                    : `${partIICount} tình huống Đ/S · Đạt ${item.data.score.toFixed(2).replace('.', ',')} điểm`;
+
+                return (
+                  <div key={item.key} className={`p-4 rounded-lg border ${item.cardClass}`}>
+                    <span className={`text-xs font-semibold ${item.labelClass}`}>
+                      {item.title}
+                    </span>
+                    <div className="text-xl font-bold text-slate-900 mt-1">
+                      {item.data.correct} / {item.data.total} {partIICount > 0 ? 'ý/câu' : 'câu'}
+                    </div>
+                    <span className="text-xs text-slate-500">{breakdownDesc}</span>
+                  </div>
+                );
+              })}
             </div>
-            <span className="text-xs text-slate-500">4 câu Nhận biết (1,00 điểm)</span>
           </div>
-          <div className="p-4 rounded-lg bg-amber-50/50 border border-amber-100">
-            <span className="text-xs font-semibold text-amber-900">Công nghệ 11 · Chăn nuôi</span>
-            <div className="text-xl font-bold text-slate-900 mt-1">
-              {result.domainScores.husbandry.correct} / 4 câu
-            </div>
-            <span className="text-xs text-slate-500">4 câu Nhận biết (1,00 điểm)</span>
-          </div>
-          <div className="p-4 rounded-lg bg-teal-50/50 border border-teal-100">
-            <span className="text-xs font-semibold text-teal-900">Công nghệ 12 · Lâm nghiệp</span>
-            <div className="text-xl font-bold text-slate-900 mt-1">
-              {result.domainScores.forestry.correct} / {result.domainScores.forestry.total} ý/câu
-            </div>
-            <span className="text-xs text-slate-500">Gồm trắc nghiệm và 2 tình huống Đ/S</span>
-          </div>
-          <div className="p-4 rounded-lg bg-sky-50/50 border border-sky-100">
-            <span className="text-xs font-semibold text-sky-900">Công nghệ 12 · Thủy sản</span>
-            <div className="text-xl font-bold text-slate-900 mt-1">
-              {result.domainScores.aquaculture.correct} / {result.domainScores.aquaculture.total} ý/câu
-            </div>
-            <span className="text-xs text-slate-500">Gồm trắc nghiệm và 2 tình huống Đ/S</span>
-          </div>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* Review Filter Tabs */}
       <div className="flex items-center justify-between gap-4 flex-wrap border-b border-slate-200 pb-3">
@@ -686,7 +731,7 @@ export const ExamResultView: React.FC<ExamResultViewProps> = ({
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>
-                        Công nghệ 12 · {tfQ.domain === 'forestry' ? 'Lâm nghiệp' : 'Thủy sản'}
+                        {formatDomainFullLabel(tfQ.domain)}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span className="text-emerald-700 font-semibold">
@@ -773,7 +818,7 @@ export const ExamResultView: React.FC<ExamResultViewProps> = ({
                       onClick={() =>
                         handleAskAI(tfQ.id, {
                           questionTitle: tfQ.scenarioTitle,
-                          domain: `Công nghệ 12 ${tfQ.domain}`,
+                          domain: formatDomainFullLabel(tfQ.domain),
                           contextScenario: tfQ.scenario,
                           optionsOrStatements: tfQ.statements
                             .map((s) => `${s.subId}) [${s.level}]: ${s.text} -> ${s.isCorrect ? 'ĐÚNG' : 'SAI'}`)

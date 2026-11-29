@@ -19,6 +19,7 @@ import {
   OFFICIAL_EXAM_0716,
 } from '../data/grade12ChapterExams';
 import { BUILTIN_PROVINCIAL_AND_OFFICIAL_EXAMS } from '../data/provincialAndOfficialExams';
+import { REGULAR_TEST_EXAMS } from '../data/regularTestExams';
 import { generateRandomExam } from '../data/questionBank';
 import { authService } from '../services/authService';
 
@@ -34,6 +35,7 @@ export const ALL_BUILTIN_EXAMS: Exam[] = [
   ...ALL_GRADE_11_CHAPTER_MATRIX_EXAMS,
   ...ALL_GRADE_12_CHAPTER_EXAMS,
   ...GRADE_12_SINGLE_CHAPTER_EXAMS,
+  ...REGULAR_TEST_EXAMS,
 ];
 
 export interface ExamAssignmentConfig {
