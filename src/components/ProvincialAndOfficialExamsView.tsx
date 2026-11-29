@@ -23,9 +23,11 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Sparkles,
   Trash2,
   UploadCloud,
   User,
+  Wifi,
   X,
 } from 'lucide-react';
 import { Exam, ExamChartData, ExamTableData } from '../types/exam';
@@ -53,6 +55,8 @@ interface ProvincialAndOfficialExamsViewProps {
   uploadedExams: ExternalExamItem[];
   onUploadExamSuccess: (newExam: ExternalExamItem) => Promise<void> | void;
   onDeleteUploadedExam: (examId: string) => Promise<void> | void;
+  onRefreshUploadedExams?: () => Promise<void> | void;
+  lastSyncedAt?: number;
   onStartExam: (exam: Exam) => void;
   onAssignQr: (exam: Exam) => void;
   onPrintExam: (exam: Exam) => void;
@@ -155,6 +159,8 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
   uploadedExams,
   onUploadExamSuccess,
   onDeleteUploadedExam,
+  onRefreshUploadedExams,
+  lastSyncedAt,
   onStartExam,
   onAssignQr,
   onPrintExam,
@@ -227,6 +233,16 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
   const [confirmDeleteExamId, setConfirmDeleteExamId] = useState<string | null>(null);
   const [deletingExamId, setDeletingExamId] = useState<string | null>(null);
   const [nowTickMs, setNowTickMs] = useState<number>(() => Date.now());
+  const [isRefreshingSync, setIsRefreshingSync] = useState(false);
+  const [recentlyArrivedIds, setRecentlyArrivedIds] = useState<string[]>([]);
+  const [realtimeUpdateAlert, setRealtimeUpdateAlert] = useState<{
+    title: string;
+    code: string;
+    uploaderLabel: string;
+    uploadedAt?: string;
+  } | null>(null);
+  const knownExamIdsRef = useRef<Set<string> | null>(null);
+  const knownScopeKeyRef = useRef<string>('');
 
   // Đồng hồ thời gian thực: cập nhật mỗi giây khi mở cửa sổ đăng tài liệu, và mỗi 30 giây ở danh sách
   useEffect(() => {
@@ -257,9 +273,20 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
     });
     return merged.filter((e) => {
       if (e.category !== fixedCategory) return false;
-      // Tài liệu do người dùng (không phải Admin) đăng lên: CHỈ chính người đăng và Admin được xem/quản lý/sử dụng
+      const ownerKey = (e.uploadedBy || '').trim().replace(/^@+/, '').toLowerCase();
+      // Riêng Thẻ Đề Tham Khảo (reference_exam): CHỈ đúng người dùng đăng tài liệu và Admin thấy
+      if (e.category === 'reference_exam' && e.isUserUploaded !== false) {
+        if (!currentUser) return false;
+        if (isAdmin) return true;
+        return Boolean(
+          normalizedCurrentUsernameForFilter &&
+            ownerKey &&
+            ownerKey !== 'guest' &&
+            ownerKey === normalizedCurrentUsernameForFilter
+        );
+      }
+      // Các tài liệu khác do người dùng (không phải Admin) đăng lên: CHỈ chính người đăng và Admin được xem/quản lý/sử dụng
       if (e.isUserUploaded && e.category !== 'official_past_year') {
-        const ownerKey = (e.uploadedBy || '').trim().replace(/^@+/, '').toLowerCase();
         if (ownerKey !== 'admin') {
           if (isAdmin) return true;
           return Boolean(
@@ -272,7 +299,62 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
       }
       return true;
     });
-  }, [uploadedExams, fixedCategory, isAdmin, normalizedCurrentUsernameForFilter]);
+  }, [uploadedExams, fixedCategory, currentUser, isAdmin, normalizedCurrentUsernameForFilter]);
+
+  // Phát hiện tức thì tài liệu mới vừa được đồng bộ theo thời gian thực để làm nổi bật ngay trên Thẻ Đề Tham Khảo
+  useEffect(() => {
+    const scopeKey = `${fixedCategory}::${normalizedCurrentUsernameForFilter || 'guest'}`;
+    const currentIds = new Set(tabExams.map((e) => e.id));
+
+    if (knownScopeKeyRef.current !== scopeKey || knownExamIdsRef.current === null) {
+      knownScopeKeyRef.current = scopeKey;
+      knownExamIdsRef.current = currentIds;
+      setRecentlyArrivedIds([]);
+      setRealtimeUpdateAlert(null);
+      return;
+    }
+
+    const newlyArrived = tabExams.filter((e) => !knownExamIdsRef.current!.has(e.id));
+    knownExamIdsRef.current = currentIds;
+
+    if (newlyArrived.length > 0) {
+      const arrivedIds = newlyArrived.map((e) => e.id);
+      setRecentlyArrivedIds((prev) => Array.from(new Set([...arrivedIds, ...prev])));
+      const latest = newlyArrived[0];
+      const ownerRaw = (latest.uploadedBy || '').trim().replace(/^@+/, '');
+      setRealtimeUpdateAlert({
+        title: latest.title,
+        code: latest.code,
+        uploaderLabel: latest.uploadedByFullName
+          ? `${latest.uploadedByFullName}${ownerRaw ? ` (@${ownerRaw})` : ''}`
+          : ownerRaw
+          ? `@${ownerRaw}`
+          : 'Người dùng',
+        uploadedAt: latest.uploadedAt,
+      });
+
+      const clearHighlightTimer = window.setTimeout(() => {
+        setRecentlyArrivedIds((prev) => prev.filter((id) => !arrivedIds.includes(id)));
+      }, 15000);
+      const clearAlertTimer = window.setTimeout(() => {
+        setRealtimeUpdateAlert(null);
+      }, 9000);
+      return () => {
+        window.clearTimeout(clearHighlightTimer);
+        window.clearTimeout(clearAlertTimer);
+      };
+    }
+  }, [tabExams, fixedCategory, normalizedCurrentUsernameForFilter]);
+
+  const handleManualSyncRefresh = async () => {
+    if (!onRefreshUploadedExams || isRefreshingSync) return;
+    setIsRefreshingSync(true);
+    try {
+      await onRefreshUploadedExams();
+    } finally {
+      setIsRefreshingSync(false);
+    }
+  };
 
   const availableYears = useMemo(() => {
     const years = new Set<number>();
@@ -885,15 +967,41 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
                 <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
                   {tabExams.length} tài liệu
                 </span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                  <Wifi className="w-3 h-3 text-teal-700" />
+                  <span>Cập nhật thời gian thực</span>
+                </span>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-900 border border-amber-200">
+                  <Lock className="w-3 h-3 text-amber-700" />
+                  <span>Chỉ người đăng &amp; Admin thấy</span>
+                </span>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed max-w-3xl">
                 Giáo viên có thể đăng tài liệu, đề tham khảo ôn thi Tốt nghiệp THPT (.docx, .pdf, .txt) lên hệ thống.
-                Hệ thống giữ nguyên 100% nội dung gốc, bảng biểu, hình ảnh và tệp đính kèm — tài liệu do người dùng nào đăng thì{' '}
-                <strong>chỉ người dùng đó và Quản trị viên (Admin)</strong> mới được xem, quản lý và sử dụng.
+                Danh sách tự động cập nhật theo thời gian thực ngay khi đăng tải — tài liệu do người dùng nào đăng thì{' '}
+                <strong>chỉ người dùng đó và Quản trị viên (Admin)</strong> mới thấy, quản lý và sử dụng.
+                {lastSyncedAt && (
+                  <span className="ml-1.5 text-slate-400">
+                    (Đồng bộ lúc {new Date(lastSyncedAt).toLocaleTimeString('vi-VN')})
+                  </span>
+                )}
               </p>
             </div>
 
             <div className="shrink-0 flex flex-wrap items-center gap-2">
+              {onRefreshUploadedExams && (
+                <button
+                  type="button"
+                  disabled={isRefreshingSync}
+                  onClick={handleManualSyncRefresh}
+                  className="px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                  title="Đồng bộ lại danh sách tài liệu mới nhất từ máy chủ"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 text-emerald-700 ${isRefreshingSync ? 'animate-spin' : ''}`} />
+                  <span>{isRefreshingSync ? 'Đang đồng bộ...' : 'Làm mới'}</span>
+                </button>
+              )}
               {canUploadExam ? (
                 <button
                   type="button"
@@ -908,13 +1016,13 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
                   type="button"
                   onClick={() =>
                     onRequireLogin?.(
-                      'Chỉ người dùng là Giáo viên mới được đăng tài liệu lên hệ thống! Vui lòng đăng nhập tài khoản Giáo viên.'
+                      'Tài liệu Đề Tham Khảo chỉ hiển thị với người đăng và Admin. Vui lòng đăng nhập để xem hoặc đăng tài liệu của bạn!'
                     )
                   }
                   className="px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Lock className="w-3.5 h-3.5 text-amber-800" />
-                  <span>Đăng nhập Giáo viên để đăng tài liệu</span>
+                  <span>Đăng nhập để xem &amp; đăng tài liệu</span>
                 </button>
               ) : (
                 <span className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold flex items-center gap-1.5">
@@ -924,6 +1032,26 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
               )}
             </div>
           </div>
+
+          {realtimeUpdateAlert && (
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950 flex items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <Sparkles className="w-4 h-4 text-emerald-700 shrink-0 animate-pulse" />
+                <span className="truncate">
+                  <strong>Cập nhật thời gian thực:</strong> Vừa có tài liệu mới{' '}
+                  <strong>&ldquo;{realtimeUpdateAlert.title}&rdquo;</strong> (Mã {realtimeUpdateAlert.code}) — Người đăng:{' '}
+                  <strong>{realtimeUpdateAlert.uploaderLabel}</strong>.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRealtimeUpdateAlert(null)}
+                className="text-emerald-700 hover:text-emerald-950 font-bold shrink-0 cursor-pointer"
+              >
+                Đóng
+              </button>
+            </div>
+          )}
 
           {tabExams.length > 0 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-slate-100">
@@ -1370,11 +1498,15 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
                 (isAdmin || (exam.category !== 'official_past_year' && isOwner))
             );
 
+            const isRecentlyArrived = recentlyArrivedIds.includes(exam.id);
+
             return (
               <div
                 key={exam.id}
                 className={`bg-white rounded-2xl border transition-all shadow-2xs flex flex-col justify-between overflow-hidden ${
-                  exam.category === 'official_past_year'
+                  isRecentlyArrived
+                    ? 'border-emerald-400 ring-2 ring-emerald-400/50 bg-emerald-50/20'
+                    : exam.category === 'official_past_year'
                     ? 'border-amber-200 hover:border-amber-400'
                     : 'border-slate-200 hover:border-emerald-400'
                 } ${isExpanded ? 'md:col-span-2 ring-2 ring-emerald-600/20' : ''}`}
@@ -1383,6 +1515,12 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
                   {/* Top Badges */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
+                      {isRecentlyArrived && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-emerald-600 text-white animate-pulse">
+                          <Sparkles className="w-3 h-3" />
+                          <span>Mới cập nhật</span>
+                        </span>
+                      )}
                       {exam.category === 'official_past_year' ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
                           <Award className="w-3 h-3 text-amber-700" />
@@ -1421,16 +1559,19 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
                       )}
 
                       {exam.isUserUploaded &&
-                        exam.category !== 'official_past_year' &&
-                        normalizedExamOwner !== 'admin' && (
+                        (exam.category === 'reference_exam' ||
+                          (exam.category !== 'official_past_year' &&
+                            normalizedExamOwner !== 'admin')) && (
                           <span
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-900 border border-amber-300"
-                            title="Tài liệu riêng tư: chỉ người đăng và Quản trị viên (Admin) được quản lý và sử dụng"
+                            title="Tài liệu riêng tư: chỉ người đăng và Quản trị viên (Admin) được xem, quản lý và sử dụng"
                           >
                             <Lock className="w-3 h-3 text-amber-700" />
                             <span>
                               {isOwner
-                                ? 'Riêng tư · Chỉ bạn & Admin'
+                                ? isAdmin
+                                  ? 'Riêng tư · Chỉ bạn (Admin)'
+                                  : 'Riêng tư · Chỉ bạn & Admin'
                                 : `Riêng tư · @${normalizedExamOwner} & Admin`}
                             </span>
                           </span>

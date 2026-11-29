@@ -5314,10 +5314,12 @@ function persistUploadedExams() {
   }
 }
 
-// Tài liệu hệ thống do Admin đăng (hoặc Đề Chính Thức) được hiển thị chung;
-// Tài liệu do người dùng khác đăng là riêng tư: CHỈ đúng người đăng đó và Admin mới được xem, quản lý, sử dụng.
+// Tài liệu hệ thống công khai (Đề Chính Thức hoặc Đề Thi Thử do Admin xuất bản) được hiển thị chung;
+// Riêng Thẻ Đề Tham Khảo (reference_exam) và mọi tài liệu do người dùng khác đăng là RIÊNG TƯ:
+// CHỈ đúng người đăng tài liệu đó và Admin mới được xem, quản lý, sử dụng.
 function isPublicAdminUploadedExam(exam: any): boolean {
   if (!exam) return false;
+  if (exam.category === 'reference_exam') return false;
   if (exam.category === 'official_past_year') return true;
   if (exam.isUserUploaded === false) return true;
   const owner = normalizeOwnerUsername(exam.uploadedBy);
@@ -5512,21 +5514,32 @@ async function replicateUploadedExamUpsertToPeers(
   const peers = getPeerOrigins(req);
   await Promise.allSettled(
     peers.map(async (peer) => {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 3500);
-      try {
-        await fetch(`${peer}/api/uploaded-exams?peerReplicated=1`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: authHeader,
-            'X-Peer-Replicated': '1',
-          },
-          body: JSON.stringify({ exam: examPayload, peerReplicated: true }),
-          signal: controller.signal,
-        });
-      } catch {} finally {
-        clearTimeout(timer);
+      const sendToPeer = async (payloadToSend: any, timeoutMs: number): Promise<boolean> => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const res = await fetch(`${peer}/api/uploaded-exams?peerReplicated=1`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: authHeader,
+              'X-Peer-Replicated': '1',
+            },
+            body: JSON.stringify({ exam: payloadToSend, peerReplicated: true }),
+            signal: controller.signal,
+          });
+          return res.ok;
+        } catch {
+          return false;
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+
+      const fullOk = await sendToPeer(examPayload, 6000);
+      if (!fullOk && examPayload?.attachedFileDataUrl) {
+        const { attachedFileDataUrl: _omitBlob, ...lightPayload } = examPayload;
+        await sendToPeer(lightPayload, 4000);
       }
     })
   );
@@ -5626,7 +5639,8 @@ try {
 app.get('/api/uploaded-exams', async (req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   if (!isPeerReplicatedRequest(req)) {
-    await pullAndMergeUploadedExamsFromCloudSql(false);
+    const forcePull = String(req.query.force || '') === '1';
+    await pullAndMergeUploadedExamsFromCloudSql(forcePull);
   }
   const caller = getVerifiedAuthIdentity(req);
   res.json({ success: true, data: getLightweightUploadedExamsForCaller(caller) });
@@ -5845,8 +5859,12 @@ app.post('/api/uploaded-exams', async (req: Request, res: Response) => {
     ).catch(() => {});
   }
   const callerVisibleList = getLightweightUploadedExamsForCaller(caller);
-  // Chỉ gửi tín hiệu cập nhật nhẹ qua SSE (không phát tán dữ liệu tài liệu riêng tư ra các phiên khác)
-  broadcastSSE('uploaded_exams_updated', { changedAt: Date.now() });
+  // Chỉ gửi tín hiệu cập nhật nhẹ qua SSE (không phát tán nội dung/chủ sở hữu tài liệu riêng tư ra các phiên khác)
+  broadcastSSE('uploaded_exams_updated', {
+    changedAt: Date.now(),
+    category: requestedCategory,
+    action: 'upsert',
+  });
   res.json({ success: true, data: callerVisibleList, exam: normalizedExam });
 });
 
@@ -5949,7 +5967,11 @@ app.delete('/api/uploaded-exams/:id', async (req: Request, res: Response) => {
     replicateUploadedExamDeleteToPeers(canonicalExamId, req),
   ]);
 
-  broadcastSSE('uploaded_exams_updated', { changedAt: Date.now() });
+  broadcastSSE('uploaded_exams_updated', {
+    changedAt: Date.now(),
+    category: targetExam.category || 'reference_exam',
+    action: 'delete',
+  });
   res.json({ success: true, data: getLightweightUploadedExamsForCaller(caller) });
 });
 

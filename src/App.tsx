@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Exam, UserExamAnswers, ExamResultSummary } from './types/exam';
 import { MOCK_EXAMS } from './data/mockExams';
 import { GRADE_10_PRACTICE_EXAMS, GRADE_10_CHAPTER_EXAMS } from './data/grade10PracticeExams';
@@ -80,13 +80,22 @@ export default function App() {
   const [examList, setExamList] = useState<Exam[]>(MOCK_EXAMS);
   const canUserAccessUploadedExam = (exam: ExternalExamItem, user: AuthUser | null): boolean => {
     if (!exam) return false;
-    if (exam.category === 'official_past_year' || exam.isUserUploaded === false) return true;
     const normalizeUserKey = (u?: string) =>
       String(u || '')
         .trim()
         .replace(/^@+/, '')
         .toLowerCase();
     const ownerKey = normalizeUserKey(exam.uploadedBy);
+    // Riêng Thẻ Đề Tham Khảo (reference_exam): CHỈ người dùng đã đăng tài liệu và Admin thấy
+    if (exam.category === 'reference_exam') {
+      if (exam.isUserUploaded === false) return true;
+      if (!user) return false;
+      const currentKey = normalizeUserKey(user.username);
+      const isUserAdmin = user.role === 'admin' || currentKey === 'admin';
+      if (isUserAdmin) return true;
+      return Boolean(ownerKey && ownerKey !== 'guest' && ownerKey === currentKey);
+    }
+    if (exam.category === 'official_past_year' || exam.isUserUploaded === false) return true;
     if (ownerKey === 'admin') return true;
     if (!user) return false;
     const currentKey = normalizeUserKey(user.username);
@@ -108,6 +117,7 @@ export default function App() {
     } catch {}
     return [];
   });
+  const [lastUploadedExamsSyncAt, setLastUploadedExamsSyncAt] = useState<number>(() => Date.now());
   const [activeExam, setActiveExam] = useState<Exam | null>(null);
   const [userAnswers, setUserAnswers] = useState<UserExamAnswers | null>(null);
   const [examResult, setExamResult] = useState<ExamResultSummary | null>(null);
@@ -132,6 +142,73 @@ export default function App() {
     setDownloadRestrictionReason(reason);
     setIsDownloadRestrictedModalOpen(true);
   };
+
+  const purgeUnauthorizedExamCache = (allowedIds: Set<string>) => {
+    try {
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (!k || !k.startsWith('exam_data_')) continue;
+        const examId = k.slice('exam_data_'.length);
+        const val = localStorage.getItem(k);
+        if (!allowedIds.has(examId) || (val && val.length > 80000)) {
+          localStorage.removeItem(k);
+        }
+      }
+    } catch {}
+  };
+
+  const saveUploadedListToStorage = useCallback((list: ExternalExamItem[]) => {
+    try {
+      const allowedIds = new Set(list.map((ex) => ex?.id).filter(Boolean) as string[]);
+      purgeUnauthorizedExamCache(allowedIds);
+      const lightweight = list.map(({ attachedFileDataUrl, ...rest }) => ({
+        ...rest,
+        hasAttachedOriginalFile: Boolean(rest.hasAttachedOriginalFile || attachedFileDataUrl),
+      }));
+      try {
+        localStorage.setItem('agritech_user_uploaded_exams', JSON.stringify(lightweight));
+      } catch {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('exam_data_')) localStorage.removeItem(k);
+        }
+        localStorage.setItem('agritech_user_uploaded_exams', JSON.stringify(lightweight));
+      }
+      lightweight.forEach((ex) => {
+        if (ex && ex.id) {
+          try {
+            localStorage.setItem(`exam_data_${ex.id}`, JSON.stringify(ex));
+          } catch {}
+        }
+      });
+    } catch {}
+  }, []);
+
+  const fetchAuthorizedUploadedExams = useCallback(
+    async (force = false) => {
+      try {
+        const res = await fetch(
+          `/api/uploaded-exams?_t=${Date.now()}${force ? '&force=1' : ''}`,
+          {
+            cache: 'no-store',
+            headers: authService.getAuthHeaders(),
+          }
+        );
+        if (!res.ok) return;
+        const payload = await res.json().catch(() => null);
+        if (payload?.success && Array.isArray(payload.data)) {
+          const activeUser = authService.getCurrentUser();
+          const authorizedList: ExternalExamItem[] = payload.data.filter((ex: ExternalExamItem) =>
+            canUserAccessUploadedExam(ex, activeUser)
+          );
+          setUploadedExams(authorizedList);
+          setLastUploadedExamsSyncAt(Date.now());
+          saveUploadedListToStorage(authorizedList);
+        }
+      } catch {}
+    },
+    [saveUploadedListToStorage]
+  );
 
   // Đồng bộ thời gian thực hạn dùng tài khoản (Tiền nộp, Ngày bắt đầu, Ngày hết hạn) từ Admin
   useEffect(() => {
@@ -211,62 +288,8 @@ export default function App() {
     // Đồng bộ đề ngẫu nhiên vừa tạo trên các thiết bị khác (Android, iOS, Windows, macOS)
     fetchLatestCustomExams();
 
-    const persistUploadedExamsLocally = (list: ExternalExamItem[]) => {
-      try {
-        // Dọn các khóa exam_data_* cũ chứa chuỗi base64 nặng để tránh đầy 5MB localStorage
-        for (let i = localStorage.length - 1; i >= 0; i--) {
-          const k = localStorage.key(i);
-          if (k && k.startsWith('exam_data_')) {
-            const val = localStorage.getItem(k);
-            if (val && val.length > 80000) {
-              localStorage.removeItem(k);
-            }
-          }
-        }
-        const lightweightList = list.map(({ attachedFileDataUrl, ...rest }) => ({
-          ...rest,
-          hasAttachedOriginalFile: Boolean(rest.hasAttachedOriginalFile || attachedFileDataUrl),
-        }));
-        try {
-          localStorage.setItem('agritech_user_uploaded_exams', JSON.stringify(lightweightList));
-        } catch {
-          for (let i = localStorage.length - 1; i >= 0; i--) {
-            const k = localStorage.key(i);
-            if (k && k.startsWith('exam_data_')) localStorage.removeItem(k);
-          }
-          localStorage.setItem('agritech_user_uploaded_exams', JSON.stringify(lightweightList));
-        }
-        lightweightList.forEach((ex) => {
-          if (ex && ex.id) {
-            try {
-              localStorage.setItem(`exam_data_${ex.id}`, JSON.stringify(ex));
-            } catch {}
-          }
-        });
-      } catch {}
-    };
-
-    const fetchAuthorizedUploadedExams = () => {
-      fetch(`/api/uploaded-exams?_t=${Date.now()}`, {
-        cache: 'no-store',
-        headers: authService.getAuthHeaders(),
-      })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((payload) => {
-          if (payload?.success && Array.isArray(payload.data)) {
-            const activeUser = authService.getCurrentUser();
-            const authorizedList: ExternalExamItem[] = payload.data.filter((ex: ExternalExamItem) =>
-              canUserAccessUploadedExam(ex, activeUser)
-            );
-            setUploadedExams(authorizedList);
-            persistUploadedExamsLocally(authorizedList);
-          }
-        })
-        .catch(() => {});
-    };
-
     // Đồng bộ danh sách tài liệu được phép xem/sử dụng theo đúng quyền tài khoản hiện tại
-    fetchAuthorizedUploadedExams();
+    void fetchAuthorizedUploadedExams(true);
 
     const unsubCustomExams = subscribeRealtimeEvent('custom_exams_updated', (payload) => {
       if (Array.isArray(payload) && payload.length > 0) {
@@ -277,8 +300,8 @@ export default function App() {
     });
 
     const unsubUploadedExams = subscribeRealtimeEvent('uploaded_exams_updated', () => {
-      // Máy chủ chỉ phát tín hiệu cập nhật; client tự tải lại danh sách đã lọc đúng quyền trên máy chủ
-      fetchAuthorizedUploadedExams();
+      // Máy chủ chỉ phát tín hiệu cập nhật nhẹ; client tự tải lại danh sách đã lọc đúng quyền trên máy chủ (force=1)
+      void fetchAuthorizedUploadedExams(true);
     });
 
     const unsubMistakes = subscribeRealtimeEvent('mistakes_updated', () => {
@@ -326,7 +349,7 @@ export default function App() {
 
     const unsubSyncAll = subscribeRealtimeEvent('sync_all_updated', () => {
       syncCurrentUserSubscription();
-      fetchAuthorizedUploadedExams();
+      void fetchAuthorizedUploadedExams(true);
       fetchLatestCustomExams();
       syncMistakesFromServer();
     });
@@ -340,7 +363,14 @@ export default function App() {
       unsubDatauser();
       unsubSyncAll();
     };
-  }, [currentUser?.username]);
+  }, [currentUser?.username, fetchAuthorizedUploadedExams]);
+
+  // Làm mới danh sách Đề Tham Khảo / Đề Thi Thử / Đề Chính Thức ngay khi chuyển thẻ
+  useEffect(() => {
+    if (currentTab === 'exams' && tnSubTab !== 'matrix') {
+      void fetchAuthorizedUploadedExams(true);
+    }
+  }, [currentTab, tnSubTab, fetchAuthorizedUploadedExams]);
 
   const handleOpenLoginWithReason = (reason?: string) => {
     setLoginPromptReason(reason || null);
@@ -373,7 +403,11 @@ export default function App() {
 
   const handleLoginSuccess = (user: AuthUser, _isFirstLogin?: boolean) => {
     setCurrentUser(user);
-    setUploadedExams((prev) => prev.filter((ex) => canUserAccessUploadedExam(ex, user)));
+    setUploadedExams((prev) => {
+      const allowed = prev.filter((ex) => canUserAccessUploadedExam(ex, user));
+      saveUploadedListToStorage(allowed);
+      return allowed;
+    });
     setIsLoginModalOpen(false);
     setLoginPromptReason(null);
     if (user.role !== 'admin' && currentTab === 'users') {
@@ -392,14 +426,6 @@ export default function App() {
     authService.logout();
     setCurrentUser(null);
     // Xóa ngay bộ nhớ đệm tài liệu riêng tư của tài khoản vừa đăng xuất
-    try {
-      for (let i = localStorage.length - 1; i >= 0; i--) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith('exam_data_user-exam-')) {
-          localStorage.removeItem(k);
-        }
-      }
-    } catch {}
     setUploadedExams((prev) => {
       const publicOnly = prev.filter((ex) => canUserAccessUploadedExam(ex, null));
       saveUploadedListToStorage(publicOnly);
@@ -408,31 +434,6 @@ export default function App() {
     if (currentTab === 'users') {
       setCurrentTab('exams');
     }
-  };
-
-  const saveUploadedListToStorage = (list: ExternalExamItem[]) => {
-    try {
-      const lightweight = list.map(({ attachedFileDataUrl, ...rest }) => ({
-        ...rest,
-        hasAttachedOriginalFile: Boolean(rest.hasAttachedOriginalFile || attachedFileDataUrl),
-      }));
-      try {
-        localStorage.setItem('agritech_user_uploaded_exams', JSON.stringify(lightweight));
-      } catch {
-        for (let i = localStorage.length - 1; i >= 0; i--) {
-          const k = localStorage.key(i);
-          if (k && k.startsWith('exam_data_')) localStorage.removeItem(k);
-        }
-        localStorage.setItem('agritech_user_uploaded_exams', JSON.stringify(lightweight));
-      }
-      lightweight.forEach((ex) => {
-        if (ex && ex.id) {
-          try {
-            localStorage.setItem(`exam_data_${ex.id}`, JSON.stringify(ex));
-          } catch {}
-        }
-      });
-    } catch {}
   };
 
   const handleUploadExamSuccess = async (newExam: ExternalExamItem) => {
@@ -454,6 +455,7 @@ export default function App() {
 
     const headers = authService.getAuthHeaders({ 'Content-Type': 'application/json' });
     let savedExam: ExternalExamItem = newExam;
+    let authoritativeServerList: ExternalExamItem[] | null = null;
 
     try {
       const res = await fetch('/api/uploaded-exams', {
@@ -482,6 +484,9 @@ export default function App() {
             ),
           };
         }
+        if (Array.isArray(payload?.data)) {
+          authoritativeServerList = payload.data;
+        }
       } else if (newExam.attachedFileDataUrl) {
         // Dự phòng nếu proxy giới hạn dung lượng tệp đính kèm quá lớn: gửi bản đề đã tách câu hỏi nguyên bản không kèm chuỗi base64 tệp gốc
         const { attachedFileDataUrl: _omittedBlob, ...examWithoutHeavyBlob } = newExam;
@@ -500,6 +505,9 @@ export default function App() {
               attachedFileDataUrl: newExam.attachedFileDataUrl,
             };
           }
+          if (Array.isArray(retryPayload?.data)) {
+            authoritativeServerList = retryPayload.data;
+          }
         }
       }
     } catch (err: any) {
@@ -509,14 +517,22 @@ export default function App() {
     }
 
     setUploadedExams((prev) => {
+      const baseList = authoritativeServerList
+        ? authoritativeServerList.filter((ex) => canUserAccessUploadedExam(ex, currentUser))
+        : prev;
       const nextList = [
         savedExam,
-        ...prev.filter((e) => e.id !== savedExam.id),
+        ...baseList.filter((e) => e.id !== savedExam.id),
       ];
       saveUploadedListToStorage(nextList);
       return nextList;
     });
-    notifyLocalDomainChange('uploaded_exams_updated', { changedAt: Date.now() });
+    setLastUploadedExamsSyncAt(Date.now());
+    notifyLocalDomainChange('uploaded_exams_updated', {
+      changedAt: Date.now(),
+      category: savedExam.category,
+      action: 'upsert',
+    });
   };
 
   const handleDeleteUploadedExam = async (examId: string) => {
@@ -2260,6 +2276,8 @@ export default function App() {
                 uploadedExams={uploadedExams}
                 onUploadExamSuccess={handleUploadExamSuccess}
                 onDeleteUploadedExam={handleDeleteUploadedExam}
+                onRefreshUploadedExams={() => fetchAuthorizedUploadedExams(true)}
+                lastSyncedAt={lastUploadedExamsSyncAt}
                 onStartExam={(exam) => handleStartExamAttempt(exam, true)}
                 onAssignQr={(exam) => handleAssignQrAttempt(exam)}
                 onPrintExam={(exam) => handleOpenPrint(exam)}
@@ -2278,6 +2296,8 @@ export default function App() {
                 uploadedExams={uploadedExams}
                 onUploadExamSuccess={handleUploadExamSuccess}
                 onDeleteUploadedExam={handleDeleteUploadedExam}
+                onRefreshUploadedExams={() => fetchAuthorizedUploadedExams(true)}
+                lastSyncedAt={lastUploadedExamsSyncAt}
                 onStartExam={(exam) => handleStartExamAttempt(exam, true)}
                 onAssignQr={(exam) => handleAssignQrAttempt(exam)}
                 onPrintExam={(exam) => handleOpenPrint(exam)}
@@ -2478,6 +2498,8 @@ export default function App() {
               uploadedExams={uploadedExams}
               onUploadExamSuccess={handleUploadExamSuccess}
               onDeleteUploadedExam={handleDeleteUploadedExam}
+              onRefreshUploadedExams={() => fetchAuthorizedUploadedExams(true)}
+              lastSyncedAt={lastUploadedExamsSyncAt}
               onStartExam={(exam) => handleStartExamAttempt(exam, true)}
               onAssignQr={(exam) => handleAssignQrAttempt(exam)}
               onPrintExam={(exam) => handleOpenPrint(exam)}
