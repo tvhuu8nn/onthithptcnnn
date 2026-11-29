@@ -6072,6 +6072,31 @@ async function deleteSubmissionFromCloudSql(subId: string): Promise<void> {
   } catch {}
 }
 
+async function deleteSubmissionsBatchFromCloudSql(subIds: string[]): Promise<void> {
+  const cleanIds = Array.from(
+    new Set(
+      (subIds || [])
+        .map((id) => String(id || '').trim().slice(0, 200))
+        .filter(Boolean)
+    )
+  );
+  if (cleanIds.length === 0) return;
+  const nowMs = Date.now();
+  try {
+    await pgQueryParams(
+      `INSERT INTO agritech_submissions_store (submission_id, teacher_username, submission_json, is_deleted, updated_at)
+       SELECT sid, '', '{}', TRUE, $2
+       FROM jsonb_array_elements_text($1::jsonb) AS sid
+       ON CONFLICT (submission_id) DO UPDATE SET
+         is_deleted = TRUE,
+         updated_at = EXCLUDED.updated_at`,
+      [JSON.stringify(cleanIds), nowMs],
+      false,
+      10000
+    );
+  } catch {}
+}
+
 async function replicateSubmissionUpsertToPeers(sub: any, req?: Request): Promise<void> {
   if (!sub || isPeerReplicatedRequest(req)) return;
   const peers = getPeerOrigins(req);
@@ -6100,6 +6125,10 @@ async function replicateSubmissionUpsertToPeers(sub: any, req?: Request): Promis
 async function replicateSubmissionDeleteToPeers(subId: string, req?: Request): Promise<void> {
   if (!subId || isPeerReplicatedRequest(req)) return;
   const peers = getPeerOrigins(req);
+  const peerHeaders: Record<string, string> = { 'X-Peer-Replicated': '1' };
+  if (typeof req?.headers?.authorization === 'string' && req.headers.authorization.trim()) {
+    peerHeaders.Authorization = req.headers.authorization;
+  }
   await Promise.allSettled(
     peers.map(async (peer) => {
       const controller = new AbortController();
@@ -6107,7 +6136,36 @@ async function replicateSubmissionDeleteToPeers(subId: string, req?: Request): P
       try {
         await fetch(`${peer}/api/submissions/${encodeURIComponent(subId)}?peerReplicated=1`, {
           method: 'DELETE',
-          headers: { 'X-Peer-Replicated': '1' },
+          headers: peerHeaders,
+          signal: controller.signal,
+        });
+      } catch {
+      } finally {
+        clearTimeout(timer);
+      }
+    })
+  );
+}
+
+async function replicateSubmissionsClearToPeers(ids: string[], req?: Request): Promise<void> {
+  if (!ids || ids.length === 0 || isPeerReplicatedRequest(req)) return;
+  const peers = getPeerOrigins(req);
+  const peerHeaders: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'X-Peer-Replicated': '1',
+  };
+  if (typeof req?.headers?.authorization === 'string' && req.headers.authorization.trim()) {
+    peerHeaders.Authorization = req.headers.authorization;
+  }
+  await Promise.allSettled(
+    peers.map(async (peer) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3500);
+      try {
+        await fetch(`${peer}/api/submissions/clear?peerReplicated=1`, {
+          method: 'POST',
+          headers: peerHeaders,
+          body: JSON.stringify({ scope: 'ids', ids }),
           signal: controller.signal,
         });
       } catch {
@@ -6397,24 +6455,180 @@ app.post('/api/submissions', async (req: Request, res: Response) => {
   });
 });
 
-// 5. DELETE a submission
+// 5. DELETE a submission (requires verified authentication & ownership/role check)
 app.delete('/api/submissions/:id', async (req: Request, res: Response) => {
-  const { id } = req.params;
-  if (id) {
-    deletedSubmissionIdsSet.add(String(id));
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const caller = getVerifiedAuthIdentity(req);
+  if (!caller) {
+    return res.status(401).json({
+      success: false,
+      message: 'Vui lòng đăng nhập tài khoản để xóa dữ liệu bài làm!',
+    });
   }
-  inMemorySubmissions = inMemorySubmissions.filter((s) => s.id !== id);
+
+  const cleanId = String(req.params.id || '').trim().slice(0, 200);
+  if (!cleanId) {
+    return res.status(400).json({ success: false, message: 'Thiếu mã bài làm cần xóa.' });
+  }
+
+  const target = inMemorySubmissions.find((s) => s.id === cleanId) as any;
+  if (target && !caller.isAdmin) {
+    const owner = normalizeTeacherUsernameServer(target?.teacherUsername).toLowerCase();
+    const isOwnedByCaller = owner && owner === caller.normalizedUsername;
+    const isUnassigned = !owner;
+    const canDelete = caller.isTeacherOrAdmin ? isOwnedByCaller || isUnassigned : isOwnedByCaller;
+    if (!canDelete) {
+      return res.status(403).json({
+        success: false,
+        message: 'Bạn không có quyền xóa dữ liệu bài làm thuộc tài khoản khác.',
+      });
+    }
+  }
+
+  deletedSubmissionIdsSet.add(cleanId);
+  inMemorySubmissions = inMemorySubmissions.filter((s) => s.id !== cleanId);
   persistSubmissionsToFile();
   if (!isPeerReplicatedRequest(req)) {
-    await deleteSubmissionFromCloudSql(String(id));
-    replicateSubmissionDeleteToPeers(String(id), req).catch(() => {});
+    await deleteSubmissionFromCloudSql(cleanId);
+    replicateSubmissionDeleteToPeers(cleanId, req).catch(() => {});
   }
-  broadcastSSE('submission_deleted', { id });
-  res.json({ success: true, id });
+  broadcastSSE('submission_deleted', { id: cleanId });
+  res.json({ success: true, id: cleanId, data: inMemorySubmissions });
+});
+
+// 5b. Bulk clear submissions (selected IDs, filtered list, current account's submissions, or all eligible)
+app.post('/api/submissions/clear', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const caller = getVerifiedAuthIdentity(req);
+  if (!caller) {
+    return res.status(401).json({
+      success: false,
+      message: 'Vui lòng đăng nhập tài khoản để xóa dữ liệu bài làm!',
+    });
+  }
+
+  const rawScope = String(req.body?.scope || '').trim();
+  if (rawScope !== 'ids' && rawScope !== 'mine' && rawScope !== 'all') {
+    return res.status(400).json({
+      success: false,
+      message: 'Phạm vi xóa dữ liệu bài làm không hợp lệ.',
+    });
+  }
+
+  if (rawScope === 'all' && !caller.isTeacherOrAdmin) {
+    return res.status(403).json({
+      success: false,
+      message: 'Chỉ tài khoản Giáo viên hoặc Quản trị viên mới có quyền xóa toàn bộ dữ liệu bài làm.',
+    });
+  }
+
+  if (!isPeerReplicatedRequest(req)) {
+    await pullAndMergeSubmissionsFromCloudSqlAndPeers(req, false);
+  }
+
+  const canCallerDeleteSub = (sub: any): boolean => {
+    if (caller.isAdmin) return true;
+    const owner = normalizeTeacherUsernameServer(sub?.teacherUsername).toLowerCase();
+    if (owner && owner === caller.normalizedUsername) return true;
+    if (caller.isTeacherOrAdmin && !owner) return true;
+    return false;
+  };
+
+  let targetIds: string[] = [];
+
+  if (rawScope === 'ids') {
+    if (!Array.isArray(req.body?.ids) || req.body.ids.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng chọn ít nhất một bài làm để xóa.',
+      });
+    }
+    const requestedIds: string[] = req.body.ids
+      .slice(0, 5000)
+      .map((id: unknown) => (typeof id === 'string' ? id.trim().slice(0, 200) : ''))
+      .filter((id: string): id is string => id.length > 0);
+    const requestedSet = new Set<string>(requestedIds);
+    if (requestedSet.size === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Danh sách mã bài làm cần xóa không hợp lệ.',
+      });
+    }
+    const matched = inMemorySubmissions.filter(
+      (s) => requestedSet.has(String(s.id)) && canCallerDeleteSub(s)
+    );
+    targetIds = matched.map((s) => String(s.id));
+
+    // Also include requested IDs not currently in memory (e.g., peer replication or already absent locally) when admin/peer
+    if (isPeerReplicatedRequest(req) || caller.isAdmin) {
+      requestedSet.forEach((id) => {
+        if (!targetIds.includes(id)) targetIds.push(id);
+      });
+    } else if (targetIds.length === 0) {
+      const anyExists = inMemorySubmissions.some((s) => requestedSet.has(String(s.id)));
+      if (anyExists) {
+        return res.status(403).json({
+          success: false,
+          message: 'Bạn chỉ có thể xóa các bài làm thuộc tài khoản của mình hoặc dữ liệu mẫu.',
+        });
+      }
+    }
+  } else if (rawScope === 'mine') {
+    targetIds = inMemorySubmissions
+      .filter(
+        (s: any) =>
+          normalizeTeacherUsernameServer(s?.teacherUsername).toLowerCase() ===
+          caller.normalizedUsername
+      )
+      .map((s) => String(s.id));
+  } else if (rawScope === 'all') {
+    targetIds = inMemorySubmissions
+      .filter((s) => canCallerDeleteSub(s))
+      .map((s) => String(s.id));
+  }
+
+  const targetIdSet = new Set(targetIds);
+  targetIds.forEach((id) => deletedSubmissionIdsSet.add(id));
+
+  const beforeCount = inMemorySubmissions.length;
+  inMemorySubmissions = inMemorySubmissions.filter((s) => !targetIdSet.has(String(s.id)));
+  const deletedCount = beforeCount - inMemorySubmissions.length;
+
+  persistSubmissionsToFile();
+
+  if (targetIds.length > 0 && !isPeerReplicatedRequest(req)) {
+    await deleteSubmissionsBatchFromCloudSql(targetIds);
+    replicateSubmissionsClearToPeers(targetIds, req).catch(() => {});
+  }
+
+  if (targetIds.length > 0) {
+    broadcastSSE('submission_deleted', { ids: targetIds, deletedCount });
+  }
+
+  return res.json({
+    success: true,
+    deletedCount,
+    deletedIds: targetIds,
+    remainingCount: inMemorySubmissions.length,
+    data: inMemorySubmissions,
+    message:
+      deletedCount > 0
+        ? `Đã xóa thành công ${deletedCount} dữ liệu bài làm khỏi bảng điểm.`
+        : 'Không có dữ liệu bài làm nào phù hợp để xóa.',
+  });
 });
 
 // 6. Reset submissions to demo data
 app.post('/api/submissions/reset', (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const caller = getVerifiedAuthIdentity(req);
+  if (!caller || !caller.isTeacherOrAdmin) {
+    return res.status(caller ? 403 : 401).json({
+      success: false,
+      message: 'Vui lòng đăng nhập tài khoản Giáo viên hoặc Quản trị viên để khôi phục dữ liệu mẫu!',
+    });
+  }
+  INITIAL_DEMO_SUBMISSIONS.forEach((s) => deletedSubmissionIdsSet.delete(String(s.id)));
   inMemorySubmissions = [...INITIAL_DEMO_SUBMISSIONS];
   persistSubmissionsToFile();
   broadcastSSE('submissions_reset', inMemorySubmissions);

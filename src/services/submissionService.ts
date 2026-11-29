@@ -14,6 +14,47 @@ import {
 } from './realtimeSyncService';
 
 const LOCAL_STORAGE_KEY = 'agritech_student_submissions_db';
+const LOCAL_DELETED_IDS_KEY = 'agritech_deleted_submission_ids_v1';
+
+function getLocalDeletedIds(): Set<string> {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = localStorage.getItem(LOCAL_DELETED_IDS_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return new Set(parsed.map((id) => String(id)));
+    }
+  } catch {
+    // ignore storage parse error
+  }
+  return new Set();
+}
+
+function addLocalDeletedIds(ids: string[]): void {
+  if (typeof window === 'undefined' || ids.length === 0) return;
+  try {
+    const set = getLocalDeletedIds();
+    ids.forEach((id) => {
+      if (id) set.add(String(id));
+    });
+    const arr = Array.from(set).slice(-5000);
+    localStorage.setItem(LOCAL_DELETED_IDS_KEY, JSON.stringify(arr));
+  } catch {
+    // ignore storage quota error
+  }
+}
+
+function removeLocalDeletedIds(ids: string[]): void {
+  if (typeof window === 'undefined' || ids.length === 0) return;
+  try {
+    const set = getLocalDeletedIds();
+    ids.forEach((id) => set.delete(String(id)));
+    localStorage.setItem(LOCAL_DELETED_IDS_KEY, JSON.stringify(Array.from(set)));
+  } catch {
+    // ignore
+  }
+}
 
 /**
  * Khôi phục hoặc lấy chi tiết bài làm của học sinh (đầy đủ 24 câu Phần I và 4 câu Phần II)
@@ -348,20 +389,21 @@ export async function fetchServerSubmissions(force = false): Promise<StudentSubm
       if (data && Array.isArray(data.data)) {
         const serverList: StudentSubmission[] = data.data;
         if (typeof window !== 'undefined') {
-          // Merge with local list to preserve any offline items
+          const deletedSet = getLocalDeletedIds();
           const localList = getAllSubmissions();
           const mergedMap = new Map<string, StudentSubmission>();
-          // Server items are authoritative
-          serverList.forEach((item) => mergedMap.set(item.id, item));
-          // Keep local items if not yet on server, or preserve local examPaper if server item didn't have it
-          localList.forEach((item) => {
-            if (!mergedMap.has(item.id)) {
+          // Server items are authoritative (also exclude any just-deleted local IDs while server replicates)
+          serverList.forEach((item) => {
+            if (!deletedSet.has(item.id)) {
               mergedMap.set(item.id, item);
-            } else {
-              const existing = mergedMap.get(item.id)!;
-              if (!existing.examPaper && item.examPaper) {
-                mergedMap.set(item.id, { ...existing, examPaper: item.examPaper });
-              }
+            }
+          });
+          // Preserve local examPaper detail if server item didn't carry it
+          localList.forEach((item) => {
+            if (deletedSet.has(item.id)) return;
+            const existing = mergedMap.get(item.id);
+            if (existing && !existing.examPaper && item.examPaper) {
+              mergedMap.set(item.id, { ...existing, examPaper: item.examPaper });
             }
           });
           const merged = Array.from(mergedMap.values()).sort(
@@ -419,6 +461,7 @@ export async function sendStudentScoreToAdmin(data: {
   // 1. Lưu ngay vào bộ nhớ máy học sinh và phát sự kiện giao diện
   if (typeof window !== 'undefined') {
     try {
+      removeLocalDeletedIds([newSubmission.id]);
       const current = getAllSubmissions();
       const updated = [newSubmission, ...current.filter((s) => s.id !== newSubmission.id)];
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
@@ -482,22 +525,37 @@ export async function sendStudentScoreToAdmin(data: {
  * Xóa một bài nộp trên máy chủ và bộ nhớ đệm
  */
 export async function deleteSubmission(id: string): Promise<StudentSubmission[]> {
-  // Optimistic local update
-  let updated: StudentSubmission[] = [];
-  if (typeof window !== 'undefined') {
-    const current = getAllSubmissions();
-    updated = current.filter((s) => s.id !== id);
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
-  }
-
-  // Sync to server
+  // Sync to server first so permission errors are respected
   try {
-    await fetch(`/api/submissions/${id}`, {
+    const res = await fetch(`/api/submissions/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers: authService.getAuthHeaders(),
     });
+    if (res.ok) {
+      const payload = await res.json().catch(() => null);
+      addLocalDeletedIds([id]);
+      const nextList: StudentSubmission[] = Array.isArray(payload?.data)
+        ? payload.data
+        : getAllSubmissions().filter((s) => s.id !== id);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(nextList));
+      }
+      notifyLocalDomainChange('submission_deleted', { id });
+      return nextList;
+    }
+    if (res.status === 401 || res.status === 403) {
+      return getAllSubmissions();
+    }
   } catch (e) {
     console.warn('Server delete error:', e);
+  }
+
+  let updated: StudentSubmission[] = [];
+  if (typeof window !== 'undefined') {
+    addLocalDeletedIds([id]);
+    const current = getAllSubmissions();
+    updated = current.filter((s) => s.id !== id);
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
   }
 
   notifyLocalDomainChange('submission_deleted', { id });
@@ -505,7 +563,71 @@ export async function deleteSubmission(id: string): Promise<StudentSubmission[]>
 }
 
 /**
- * Xóa toàn bộ dữ liệu bài nộp (reset về mặc định)
+ * Xóa hàng loạt dữ liệu bài làm (theo danh sách đã chọn, theo tài khoản hiện tại, hoặc toàn bộ bảng điểm)
+ */
+export async function clearSubmissions(options: {
+  scope: 'ids' | 'mine' | 'all';
+  ids?: string[];
+}): Promise<{
+  success: boolean;
+  deletedCount: number;
+  data: StudentSubmission[];
+  message?: string;
+}> {
+  try {
+    const res = await fetch('/api/submissions/clear', {
+      method: 'POST',
+      headers: authService.getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        scope: options.scope,
+        ids: options.ids,
+      }),
+    });
+
+    const payload = await res.json().catch(() => null);
+    if (!res.ok || !payload?.success) {
+      return {
+        success: false,
+        deletedCount: 0,
+        data: getAllSubmissions(),
+        message: payload?.message || 'Không thể xóa dữ liệu bài làm lúc này. Vui lòng thử lại!',
+      };
+    }
+
+    const deletedIds: string[] = Array.isArray(payload.deletedIds)
+      ? payload.deletedIds.map((x: unknown) => String(x))
+      : options.ids || [];
+    const nextList: StudentSubmission[] = Array.isArray(payload.data) ? payload.data : [];
+
+    if (typeof window !== 'undefined') {
+      addLocalDeletedIds(deletedIds);
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(nextList));
+    }
+
+    notifyLocalDomainChange('submission_deleted', {
+      ids: deletedIds,
+      deletedCount: Number(payload.deletedCount) || deletedIds.length,
+    });
+
+    return {
+      success: true,
+      deletedCount: Number(payload.deletedCount) || deletedIds.length,
+      data: nextList,
+      message: payload.message,
+    };
+  } catch (e) {
+    console.warn('Server bulk clear error:', e);
+    return {
+      success: false,
+      deletedCount: 0,
+      data: getAllSubmissions(),
+      message: 'Lỗi kết nối máy chủ khi xóa dữ liệu bài làm.',
+    };
+  }
+}
+
+/**
+ * Khôi phục danh sách dữ liệu bài nộp về mặc định mẫu
  */
 export async function resetSubmissionsToDemo(): Promise<StudentSubmission[]> {
   try {
@@ -517,8 +639,10 @@ export async function resetSubmissionsToDemo(): Promise<StudentSubmission[]> {
       const data = await res.json();
       if (data && Array.isArray(data.data)) {
         if (typeof window !== 'undefined') {
+          removeLocalDeletedIds(DEMO_SUBMISSIONS.map((s) => s.id));
           localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(data.data));
         }
+        notifyLocalDomainChange('submissions_reset', { count: data.data.length });
         return data.data;
       }
     }
@@ -527,6 +651,7 @@ export async function resetSubmissionsToDemo(): Promise<StudentSubmission[]> {
   }
 
   if (typeof window !== 'undefined') {
+    removeLocalDeletedIds(DEMO_SUBMISSIONS.map((s) => s.id));
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(DEMO_SUBMISSIONS));
   }
   return DEMO_SUBMISSIONS;
