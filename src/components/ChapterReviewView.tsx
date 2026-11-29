@@ -910,7 +910,7 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
 
   const bannerDescription =
     utilityView === 'regular_test'
-      ? `Ngân hàng ${totalRegularTestsForActiveGrade} đề Kiểm tra thường xuyên (5 đề/chương · mỗi đề 10 câu) cho ${gradeMeta.bookName} theo tỉ lệ 4:3:3 (Biết 4,0đ · Hiểu 3,0đ · Vận dụng 3,0đ): 6 câu TN (6,0đ) + 4 câu Đúng/Sai (mỗi ý 0,25đ = 4,0đ), hỗ trợ làm bài trực tuyến, giao Mã QR và tải Word (.docx).`
+      ? `Ngân hàng ${totalRegularTestsForActiveGrade} đề Kiểm tra thường xuyên (5 đề/chương · mỗi đề 10 câu) cho ${gradeMeta.bookName}: 8 câu trắc nghiệm nhiều lựa chọn (8,0đ) + 2 câu Đúng/Sai (mỗi ý 0,25đ = 2,0đ), hỗ trợ tải đề lên, làm bài trực tuyến, giao Mã QR và tải Word (.docx).`
       : utilityView === 'khbd'
       ? `Hệ thống Kế hoạch bài dạy chuẩn CV 5512/BGDĐT-GDTrH cho ${gradeMeta.bookName}, tích hợp Năng lực số theo Công văn số 3456/BGDĐT-GDPT (27/06/2025) và Khung nội dung giáo dục AI theo Quyết định số 2422/QĐ-BGDĐT (18/08/2026), hỗ trợ xem chi tiết và tải file Word (.docx).`
       : utilityView === 'download'

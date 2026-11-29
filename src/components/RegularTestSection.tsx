@@ -717,9 +717,9 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
     const lines = [
       `${exam.title} — Mã đề: ${exam.code} (10 câu · Thời gian: ${exam.durationMinutes} phút)`,
       `Ma trận tỉ lệ 4:3:3 (Biết ${exam.matrixSummary.nbScore.toFixed(1).replace('.', ',')}đ · Hiểu ${exam.matrixSummary.thScore.toFixed(1).replace('.', ',')}đ · Vận dụng ${exam.matrixSummary.vdScore.toFixed(1).replace('.', ',')}đ)`,
-      `Cấu trúc: 6 câu Trắc nghiệm (6,0đ · 1,0đ/câu) + 4 câu Đúng/Sai (4,0đ · mỗi ý 0,25đ) = 10,0 điểm`,
+      `Cấu trúc: 8 câu Trắc nghiệm (8,0đ · 1,0đ/câu) + 2 câu Đúng/Sai (2,0đ · mỗi ý 0,25đ) = 10,0 điểm`,
       `============================================================`,
-      `PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn (6 câu · 6,0 điểm — 1,0 điểm/câu)`,
+      `PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn (8 câu · 8,0 điểm — 1,0 điểm/câu)`,
       ...exam.partI.flatMap((q) => [
         `Câu ${q.number} [${q.level}]: ${q.question}`,
         `  A. ${q.options.A}`,
@@ -729,7 +729,7 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
         `  -> Đáp án: ${q.correctAnswer} (${q.explanation})`,
       ]),
       ``,
-      `PHẦN II. Câu trắc nghiệm đúng sai (4 câu · 4,0 điểm — mỗi ý đúng 0,25 điểm)`,
+      `PHẦN II. Câu trắc nghiệm đúng sai (2 câu · 2,0 điểm — mỗi ý đúng 0,25 điểm)`,
       ...exam.partII.flatMap((tf) => [
         `Câu ${tf.number}: ${tf.scenario}`,
         ...tf.statements.map(
@@ -826,18 +826,18 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-200 text-xs font-bold">
                 <Clock className="w-3.5 h-3.5 text-slate-600" />
-                <span>6 câu TN (6,0đ) + 4 câu Đ/S (4,0đ · 0,25đ/ý)</span>
+                <span>8 câu TN (8,0đ) + 2 câu Đ/S (2,0đ · 0,25đ/ý)</span>
               </span>
             </div>
 
             <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">
-              Ngân Hàng Đề Kiểm Tra Thường Xuyên (10 Câu · Tỉ Lệ 4:3:3) — {bookName} (Lớp {activeGrade})
+              Ngân Hàng Đề Kiểm Tra Thường Xuyên (8 Câu TN + 2 Câu Đ/S) — {bookName} (Lớp {activeGrade})
             </h2>
 
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-4xl">
               Gồm <strong>{allGradeTests.length} đề kiểm tra thường xuyên (5 đề/chương)</strong> chỉ sử dụng{' '}
-              <strong>100% nội dung chương trình SGK Công nghệ Lớp {activeGrade} ({bookName})</strong>, chuẩn ma trận tỉ lệ{' '}
-              <strong>4:3:3 (Biết 4,0đ · Hiểu 3,0đ · Vận dụng 3,0đ)</strong>: <strong>6 câu TN (1,0đ/câu) + 4 câu Đúng/Sai (mỗi ý 0,25đ) = 10,0 điểm</strong>. Hỗ trợ{' '}
+              <strong>100% nội dung chương trình SGK Công nghệ Lớp {activeGrade} ({bookName})</strong>, mỗi đề gồm{' '}
+              <strong>8 câu trắc nghiệm nhiều lựa chọn (1,0đ/câu = 8,0đ) + 2 câu Đúng/Sai (mỗi ý 0,25đ = 2,0đ) = 10,0 điểm</strong>. Hỗ trợ{' '}
               <strong>tải đề cá nhân lên (.docx / .pdf / dán trực tiếp)</strong>, <strong>làm bài trực tuyến</strong>,{' '}
               <strong>giao Mã QR chấm tự động</strong> và <strong>tải Word (.docx)</strong>.
             </p>
@@ -1522,8 +1522,8 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
                               Kiểm tra thường xuyên Số 0{exam.testIndexInChapter} – {chapter.chapterNumber}: {chapter.chapterTitle}
                             </h4>
                             <p className="text-xs text-slate-600 mt-1">
-                              <strong>Phần I:</strong> 6 câu TN ({exam.matrixSummary.nb} Biết · {exam.matrixSummary.th} Hiểu · {exam.matrixSummary.vd} VD = 6,0đ) &nbsp;·&nbsp;{' '}
-                              <strong>Phần II:</strong> 4 câu Đ/S (0,25đ/ý = 4,0đ)
+                              <strong>Phần I:</strong> 8 câu TN ({exam.matrixSummary.nb} Biết · {exam.matrixSummary.th} Hiểu · {exam.matrixSummary.vd} VD = 8,0đ) &nbsp;·&nbsp;{' '}
+                              <strong>Phần II:</strong> 2 câu Đ/S (0,25đ/ý = 2,0đ)
                             </p>
                           </div>
 
@@ -1716,10 +1716,10 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
                               </span>
                             </div>
 
-                            {/* Part I: 6 Multiple Choice Questions */}
+                            {/* Part I: 8 Multiple Choice Questions */}
                             <div className="space-y-3">
                               <h5 className="text-xs sm:text-sm font-extrabold text-slate-900 uppercase tracking-wide bg-slate-100 px-3 py-2 rounded-lg border border-slate-200">
-                                Phần I. Câu trắc nghiệm nhiều phương án lựa chọn (6 câu · 6,0 điểm — 1,0 điểm/câu)
+                                Phần I. Câu trắc nghiệm nhiều phương án lựa chọn (8 câu · 8,0 điểm — 1,0 điểm/câu)
                               </h5>
 
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1778,10 +1778,10 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
                               </div>
                             </div>
 
-                            {/* Part II: 4 True/False Questions */}
+                            {/* Part II: 2 True/False Questions */}
                             <div className="space-y-3">
                               <h5 className="text-xs sm:text-sm font-extrabold text-slate-900 uppercase tracking-wide bg-slate-100 px-3 py-2 rounded-lg border border-slate-200">
-                                Phần II. Câu trắc nghiệm đúng sai (4 câu · 4,0 điểm — mỗi ý đúng 0,25 điểm)
+                                Phần II. Câu trắc nghiệm đúng sai (2 câu · 2,0 điểm — mỗi ý đúng 0,25 điểm)
                               </h5>
 
                               <div className="space-y-3">

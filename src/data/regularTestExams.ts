@@ -136,10 +136,10 @@ function convertReviewTf(
 }
 
 /**
- * Tạo 5 Đề Kiểm tra thường xuyên cho mỗi chương (mỗi đề đúng 10 câu · tỉ lệ 4:3:3 · mỗi ý Đ/S = 0,25 điểm):
- *  - Phần I: 6 câu trắc nghiệm ABCD (1,0 điểm/câu = 6,0 điểm) gồm 3 Biết (3,0đ) · 2 Hiểu (2,0đ) · 1 Vận dụng (1,0đ)
- *  - Phần II: 4 câu Đúng/Sai (16 ý × 0,25 điểm/ý = 4,0 điểm) gồm 4 ý Biết (1,0đ) · 4 ý Hiểu (1,0đ) · 8 ý Vận dụng (2,0đ)
- *  - Tổng toàn đề (10 câu · 10,0 điểm): Biết 4,0đ (40%) : Hiểu 3,0đ (30%) : Vận dụng 3,0đ (30%) = chuẩn tỉ lệ 4:3:3!
+ * Tạo 5 Đề Kiểm tra thường xuyên cho mỗi chương (mỗi đề đúng 10 câu · 8 câu TN + 2 câu Đúng/Sai · mỗi ý Đ/S = 0,25 điểm):
+ *  - Phần I: 8 câu trắc nghiệm ABCD (1,0 điểm/câu = 8,0 điểm) bám sát định hướng tỉ lệ 4:3:3 (4 Biết · 2 Hiểu · 2 Vận dụng)
+ *  - Phần II: 2 câu Đúng/Sai (8 ý × 0,25 điểm/ý = 2,0 điểm) gồm 2 ý Biết (0,5đ) · 2 ý Hiểu (0,5đ) · 4 ý Vận dụng (1,0đ)
+ *  - Tổng toàn đề (10 câu · 10,0 điểm): Phần I (8,0đ) + Phần II (2,0đ) = 10,0 điểm!
  */
 function buildChapterRegularTests(
   chapter: ChapterReviewItem,
@@ -244,13 +244,13 @@ function buildChapterRegularTests(
     const code = `TX${chapter.grade}C${chapterNumIdx}0${testIdx}`;
     const examId = `kttx-${chapter.id}-de0${testIdx}`;
 
-    // Chọn 4 câu Phần II (Đúng/Sai — 16 ý × 0,25 điểm = 4,0 điểm)
+    // Chọn 2 câu Phần II (Đúng/Sai — 8 ý × 0,25 điểm = 2,0 điểm)
     const pickedTfs: TrueFalseQuestion[] = [];
     if (tfPool.length > 0) {
       const tfStride = Math.max(1, Math.floor(tfPool.length / REGULAR_TESTS_PER_CHAPTER));
       const tfStart = (testZeroIdx * tfStride) % tfPool.length;
       const usedTfIdx = new Set<number>();
-      for (let step = 0; step < tfPool.length && pickedTfs.length < 4; step++) {
+      for (let step = 0; step < tfPool.length && pickedTfs.length < 2; step++) {
         const idx = (tfStart + step) % tfPool.length;
         if (usedTfIdx.has(idx)) continue;
         usedTfIdx.add(idx);
@@ -276,10 +276,10 @@ function buildChapterRegularTests(
       });
     });
 
-    // Tính số câu Phần I (6 câu × 1,0đ = 6,0đ) sao cho tổng toàn đề đạt ĐÚNG 4,0đ Biết : 3,0đ Hiểu : 3,0đ Vận dụng (4:3:3)
-    const targetNb = Math.max(0, Math.min(6, Math.round(4.0 - tfNb * 0.25)));
-    const targetTh = Math.max(0, Math.min(6 - targetNb, Math.round(3.0 - tfTh * 0.25)));
-    const targetVd = Math.max(0, 6 - targetNb - targetTh);
+    // Tính số câu Phần I (8 câu × 1,0đ = 8,0đ) bám sát ma trận 4:3:3 (ưu tiên giữ chuẩn 3,0đ Vận dụng)
+    const targetVd = Math.max(0, Math.min(8, Math.round(3.0 - tfVd * 0.25)));
+    const targetNb = Math.max(0, Math.min(8 - targetVd, Math.round(4.0 - tfNb * 0.25)));
+    const targetTh = Math.max(0, 8 - targetVd - targetNb);
 
     const usedMcqKeys = new Set<string>();
     const pickedMcqs: MultipleChoiceQuestion[] = [
@@ -288,14 +288,14 @@ function buildChapterRegularTests(
       ...pickFromPoolForTest(vdPool, targetVd, testZeroIdx, usedMcqKeys),
     ];
 
-    if (pickedMcqs.length < 6) {
+    if (pickedMcqs.length < 8) {
       pickedMcqs.push(
-        ...pickFromPoolForTest(allFallback, 6 - pickedMcqs.length, testZeroIdx, usedMcqKeys)
+        ...pickFromPoolForTest(allFallback, 8 - pickedMcqs.length, testZeroIdx, usedMcqKeys)
       );
     }
 
     const sortedPartI = pickedMcqs
-      .slice(0, 6)
+      .slice(0, 8)
       .sort((a, b) => orderRank[a.level] - orderRank[b.level]);
 
     const partI: MultipleChoiceQuestion[] = sortedPartI.map((q, idx) => ({
@@ -316,10 +316,10 @@ function buildChapterRegularTests(
       id: examId,
       code,
       title: `Đề Kiểm Tra Thường Xuyên Số 0${testIdx} – ${chapter.chapterNumber}: ${chapter.chapterTitle} (Lớp ${chapter.grade})`,
-      description: `Bài kiểm tra thường xuyên 10 câu (${semester === 'HK1' ? 'Học kì I' : 'Học kì II'}) chỉ sử dụng 100% nội dung chương trình Lớp ${chapter.grade} — ${chapter.chapterNumber} (${chapter.bookTitle}). Tỉ lệ 4:3:3 (Biết ${nbScore.toFixed(1).replace('.', ',')}đ · Hiểu ${thScore.toFixed(1).replace('.', ',')}đ · Vận dụng ${vdScore.toFixed(1).replace('.', ',')}đ): 6 câu TN (6,0đ) + 4 câu Đúng/Sai (4,0đ · mỗi ý 0,25đ).`,
+      description: `Bài kiểm tra thường xuyên 10 câu (${semester === 'HK1' ? 'Học kì I' : 'Học kì II'}) chỉ sử dụng 100% nội dung chương trình Lớp ${chapter.grade} — ${chapter.chapterNumber} (${chapter.bookTitle}). Cấu trúc 8 câu TN (8,0đ) + 2 câu Đúng/Sai (2,0đ · mỗi ý 0,25đ) · Biết ${nbScore.toFixed(1).replace('.', ',')}đ · Hiểu ${thScore.toFixed(1).replace('.', ',')}đ · Vận dụng ${vdScore.toFixed(1).replace('.', ',')}đ.`,
       durationMinutes: 15,
       year: 2026,
-      source: `Kiểm tra thường xuyên Lớp ${chapter.grade} · 10 câu · Tỉ lệ 4:3:3 · ${chapter.bookTitle}`,
+      source: `Kiểm tra thường xuyên Lớp ${chapter.grade} · 8 câu TN + 2 câu Đ/S · ${chapter.bookTitle}`,
       partI,
       partII,
       partIIScoringMode: 'linear_025',
@@ -480,11 +480,11 @@ export function buildRegularTestWordHtml(
             BẢNG ĐÁP ÁN CHẤM NHANH — MÃ ĐỀ ${escapeHtml(exam.code)}
           </p>
           <p style="margin:0 0 4pt 0; font-size:10.5pt;">
-            <strong>Phần I (6 câu · 1,0 điểm/câu · Tổng 6,0 điểm):</strong>
+            <strong>Phần I (8 câu · 1,0 điểm/câu · Tổng 8,0 điểm):</strong>
             ${exam.partI.map((q) => `${q.number}-${q.correctAnswer}`).join(' &nbsp;|&nbsp; ')}
           </p>
           <p style="margin:0; font-size:10.5pt;">
-            <strong>Phần II (4 câu · mỗi ý đúng 0,25 điểm · 4 ý = 1,0 điểm/câu · Tổng 4,0 điểm):</strong>
+            <strong>Phần II (2 câu · mỗi ý đúng 0,25 điểm · 4 ý = 1,0 điểm/câu · Tổng 2,0 điểm):</strong>
             ${exam.partII
               .map(
                 (tf) =>
@@ -525,17 +525,17 @@ export function buildRegularTestWordHtml(
           </table>
 
           <p style="margin:0 0 6pt 0; font-size:10pt; color:#334155;">
-            <em>Ma trận tỉ lệ 4:3:3 (Biết ${exam.matrixSummary.nbScore.toFixed(1).replace('.', ',')}đ [40%] · Hiểu ${exam.matrixSummary.thScore.toFixed(1).replace('.', ',')}đ [30%] · Vận dụng ${exam.matrixSummary.vdScore.toFixed(1).replace('.', ',')}đ [30%]): Phần I gồm 6 câu trắc nghiệm (${exam.matrixSummary.nb} Biết · ${exam.matrixSummary.th} Hiểu · ${exam.matrixSummary.vd} Vận dụng = 6,0 điểm) + Phần II gồm 4 câu Đúng/Sai (${exam.matrixSummary.tfNb} ý Biết · ${exam.matrixSummary.tfTh} ý Hiểu · ${exam.matrixSummary.tfVd} ý Vận dụng · mỗi ý đúng 0,25 điểm = 4,0 điểm).</em>
+            <em>Ma trận 10 câu · 10,0 điểm (Biết ${exam.matrixSummary.nbScore.toFixed(1).replace('.', ',')}đ · Hiểu ${exam.matrixSummary.thScore.toFixed(1).replace('.', ',')}đ · Vận dụng ${exam.matrixSummary.vdScore.toFixed(1).replace('.', ',')}đ): Phần I gồm 8 câu trắc nghiệm (${exam.matrixSummary.nb} Biết · ${exam.matrixSummary.th} Hiểu · ${exam.matrixSummary.vd} Vận dụng = 8,0 điểm) + Phần II gồm 2 câu Đúng/Sai (${exam.matrixSummary.tfNb} ý Biết · ${exam.matrixSummary.tfTh} ý Hiểu · ${exam.matrixSummary.tfVd} ý Vận dụng · mỗi ý đúng 0,25 điểm = 2,0 điểm).</em>
           </p>
 
           <p style="margin:6pt 0 4pt 0; font-size:11.5pt; font-weight:bold;">
-            PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn (6,0 điểm — 1,0 điểm/câu).
+            PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn (8,0 điểm — 1,0 điểm/câu).
             <span style="font-weight:normal; font-style:italic;"> Thí sinh trả lời từ câu 1 đến câu ${exam.partI.length}. Mỗi câu hỏi thí sinh chỉ chọn một phương án.</span>
           </p>
           ${partIHtml}
 
           <p style="margin:8pt 0 4pt 0; font-size:11.5pt; font-weight:bold;">
-            PHẦN II. Câu trắc nghiệm đúng sai (4,0 điểm — mỗi ý đúng 0,25 điểm).
+            PHẦN II. Câu trắc nghiệm đúng sai (2,0 điểm — mỗi ý đúng 0,25 điểm).
             <span style="font-weight:normal; font-style:italic;"> Thí sinh trả lời từ câu 1 đến câu ${exam.partII.length}. Trong mỗi ý a), b), c), d) ở mỗi câu, thí sinh chọn Đúng hoặc Sai.</span>
           </p>
           ${partIIHtml}
