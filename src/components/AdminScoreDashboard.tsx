@@ -42,6 +42,7 @@ import {
   subscribeRealtimeEvent,
   notifyLocalDomainChange,
 } from '../services/realtimeSyncService';
+import { isRegularTestExam } from '../utils/scoring';
 
 interface ManagedExamSession {
   examId: string;
@@ -1507,6 +1508,33 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
             </div>
 
             {/* Modal Body */}
+            {(() => {
+              const partITotalCount = activeExamPaper.partIDetails.length || 24;
+              const partIIQuestionCount = activeExamPaper.partIIDetails.length;
+              const partIIStatementCount = activeExamPaper.partIIDetails.reduce(
+                (sum, tf) => sum + (Array.isArray(tf.statements) ? tf.statements.length : 4),
+                0
+              );
+              const isKttxSubmission = isRegularTestExam({
+                id: viewingSubmission.examId,
+                code: viewingSubmission.examCode,
+              });
+              const partIPointLabel = isKttxSubmission
+                ? '1,00 điểm/câu · tối đa 8,0đ/8 câu'
+                : partIIQuestionCount > 0 && partITotalCount > 0
+                ? `${(Math.max(0, 10 - partIIQuestionCount) / partITotalCount).toFixed(2).replace('.', ',')} điểm/câu`
+                : partITotalCount > 0
+                ? `${(10 / partITotalCount).toFixed(2).replace('.', ',')} điểm/câu`
+                : '0,25 điểm/câu';
+              const partIPerQBadge = isKttxSubmission
+                ? '+1,00đ'
+                : partIIQuestionCount > 0 && partITotalCount > 0
+                ? `+${(Math.max(0, 10 - partIIQuestionCount) / partITotalCount).toFixed(2).replace('.', ',')}đ`
+                : partITotalCount > 0
+                ? `+${(10 / partITotalCount).toFixed(2).replace('.', ',')}đ`
+                : '+0,25đ';
+
+              return (
             <div className="p-4 sm:p-6 overflow-y-auto space-y-6 bg-slate-50/60">
               {/* Summary Score Bar */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -1530,7 +1558,7 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
                     {viewingSubmission.partIScore.toFixed(2)} đ
                   </div>
                   <span className="text-[11px] text-slate-500">
-                    Đúng <strong>{viewingSubmission.partICorrectCount}</strong> / 24 câu
+                    Đúng <strong>{viewingSubmission.partICorrectCount}</strong> / {partITotalCount} câu
                   </span>
                 </div>
 
@@ -1542,7 +1570,7 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
                     {viewingSubmission.partIIScore.toFixed(2)} đ
                   </div>
                   <span className="text-[11px] text-slate-500">
-                    Đúng <strong>{viewingSubmission.partIICorrectCount}</strong> / 16 ý
+                    Đúng <strong>{viewingSubmission.partIICorrectCount}</strong> / {partIIStatementCount || 16} ý
                   </span>
                 </div>
 
@@ -1580,7 +1608,7 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
                 {/* Part I Quick Grid */}
                 <div>
                   <div className="text-[11px] font-bold text-slate-600 mb-2">
-                    PHẦN I: 24 CÂU TRẮC NGHIỆM NHIỀU PHƯƠNG ÁN LỰA CHỌN (0,25 điểm/câu)
+                    PHẦN I: {partITotalCount} CÂU TRẮC NGHIỆM NHIỀU PHƯƠNG ÁN LỰA CHỌN ({partIPointLabel})
                   </div>
                   <div className="grid grid-cols-4 sm:grid-cols-8 md:grid-cols-12 gap-2">
                     {activeExamPaper.partIDetails.map((item) => (
@@ -1609,9 +1637,11 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
                 </div>
 
                 {/* Part II Quick Grid */}
+                {partIIQuestionCount > 0 && (
                 <div className="pt-2 border-t border-slate-100">
                   <div className="text-[11px] font-bold text-slate-600 mb-2">
-                    PHẦN II: 4 CÂU TRẮC NGHIỆM ĐÚNG / SAI (Tối đa 1,0 điểm/câu)
+                    PHẦN II: {partIIQuestionCount} CÂU TRẮC NGHIỆM ĐÚNG / SAI (
+                    {isKttxSubmission ? 'Mỗi ý nhỏ đúng 0,25 điểm' : 'Tối đa 1,0 điểm/câu · Thang GD&ĐT'})
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     {activeExamPaper.partIIDetails.map((tf) => (
@@ -1655,6 +1685,7 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
                     ))}
                   </div>
                 </div>
+                )}
               </div>
 
               {/* Filter Tabs for Question Details */}
@@ -1702,7 +1733,7 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
               {/* Detailed Part I Questions */}
               <div className="space-y-3">
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-emerald-900 px-1">
-                  I. Chi Tiết Bài Làm Phần I — Trắc Nghiệm 4 Phương Án (24 Câu)
+                  I. Chi Tiết Bài Làm Phần I — Trắc Nghiệm 4 Phương Án ({partITotalCount} Câu · {partIPointLabel})
                 </h4>
                 {activeExamPaper.partIDetails
                   .filter((q) => {
@@ -1734,7 +1765,7 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
                           {q.isCorrect ? (
                             <>
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
-                              <span>Đúng (+0,25đ)</span>
+                              <span>Đúng ({partIPerQBadge})</span>
                             </>
                           ) : (
                             <>
@@ -1804,9 +1835,11 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
               </div>
 
               {/* Detailed Part II Questions */}
+              {partIIQuestionCount > 0 && (
               <div className="space-y-3 pt-2">
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-emerald-900 px-1">
-                  II. Chi Tiết Bài Làm Phần II — Trắc Nghiệm Đúng / Sai (4 Câu - 16 Ý)
+                  II. Chi Tiết Bài Làm Phần II — Trắc Nghiệm Đúng / Sai ({partIIQuestionCount} Câu - {partIIStatementCount} Ý
+                  {isKttxSubmission ? ' · 0,25đ/ý nhỏ' : ''})
                 </h4>
                 {activeExamPaper.partIIDetails
                   .filter((tf) => {
@@ -1898,7 +1931,10 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
                     </div>
                   ))}
               </div>
+              )}
             </div>
+              );
+            })()}
 
             {/* Modal Footer */}
             <div className="px-5 py-3.5 bg-white border-t border-slate-200 flex items-center justify-between text-xs shrink-0">

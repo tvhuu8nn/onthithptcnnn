@@ -322,6 +322,7 @@ function buildChapterRegularTests(
       source: `Kiểm tra thường xuyên Lớp ${chapter.grade} · 8 câu TN + 2 câu Đ/S · ${chapter.bookTitle}`,
       partI,
       partII,
+      category: 'regular_test',
       partIIScoringMode: 'linear_025',
       grade: chapter.grade,
       chapterId: chapter.id,

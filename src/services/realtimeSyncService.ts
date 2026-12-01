@@ -25,6 +25,7 @@ export type SyncDomainEvent =
   | 'submission_added'
   | 'submission_deleted'
   | 'submissions_reset'
+  | 'saved_scores_updated'
   | 'assignment_updated'
   | 'exam_session_ended'
   | 'exam_session_reopened'
@@ -37,6 +38,7 @@ export interface SyncVersionsSnapshot {
   datauser: number;
   uploadedExams: number;
   submissions: number;
+  savedScores?: number;
   assignments: number;
   customExams: number;
   mistakes: number;
@@ -55,6 +57,7 @@ const ALL_SSE_EVENTS: SyncDomainEvent[] = [
   'submission_added',
   'submission_deleted',
   'submissions_reset',
+  'saved_scores_updated',
   'assignment_updated',
   'exam_session_ended',
   'exam_session_reopened',
@@ -294,6 +297,9 @@ class RealtimeSyncHub {
     }
     if (next.submissions > prev.submissions) {
       this.dispatchEvent('submission_added', { changedAt: next.submissions, source: 'version_sync', refreshListOnly: true });
+    }
+    if ((next.savedScores ?? 0) > (prev.savedScores ?? 0)) {
+      this.dispatchEvent('saved_scores_updated', { changedAt: next.savedScores, source: 'version_sync' });
     }
     if (next.assignments > prev.assignments) {
       this.dispatchEvent('assignment_updated', { changedAt: next.assignments, source: 'version_sync' });

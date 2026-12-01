@@ -4,6 +4,7 @@ import {
   extractTableAndCitationFromBlock,
   normalizeExamTableData,
 } from '../data/provincialAndOfficialExams';
+import { getExamScoringConfig } from './scoring';
 
 export interface DownloadExamOptions {
   includeAnswers?: boolean;
@@ -1094,18 +1095,26 @@ export function downloadExamAsWord(exam: Exam, options: DownloadExamOptions = {}
     studentId = '',
   } = options;
 
+  const scoringConfig = getExamScoringConfig(exam);
+  const isRegularTest = scoringConfig.isRegularTest;
+  const pointPerPartILabel = Number(scoringConfig.pointPerPartI.toFixed(2))
+    .toString()
+    .replace('.', ',');
+  const maxPartIPointsLabel = scoringConfig.maxPartIPoints.toFixed(1).replace('.', ',');
+  const maxPartIIPointsLabel = scoringConfig.maxPartIIPoints.toFixed(1).replace('.', ',');
+
   const htmlContent = `
 <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
 <head>
   <meta charset='utf-8'>
-  <title>Đề thi tốt nghiệp THPT - Mã đề ${exam.code}</title>
+  <title>${isRegularTest ? 'Đề kiểm tra thường xuyên' : 'Đề thi tốt nghiệp THPT'} - Mã đề ${exam.code}</title>
 </head>
 <body>
   <!-- Header Quốc Hiệu & Thông Tin Đề -->
   <table class="header-table">
     <tr>
       <td style="width: 50%;" class="text-center">
-        <div class="bold uppercase" style="font-size: 13pt;">ĐỀ THAM KHẢO</div>
+        <div class="bold uppercase" style="font-size: 13pt;">${isRegularTest ? 'KIỂM TRA THƯỜNG XUYÊN' : 'ĐỀ THAM KHẢO'}</div>
         <div style="font-size: 11pt; margin-top: 3pt;">${
           exam.partII.length > 0 && exam.partI.length > 0
             ? `(Đề thi có ${exam.partI.length} câu TN + ${exam.partII.length} câu Đúng/Sai)`
@@ -1116,7 +1125,7 @@ export function downloadExamAsWord(exam: Exam, options: DownloadExamOptions = {}
       </td>
       <td style="width: 50%;" class="text-center">
         <div class="bold uppercase" style="font-size: 12pt;">BÀI THI: CÔNG NGHỆ (NÔNG NGHIỆP)</div>
-        <div class="italic" style="font-size: 12pt;">Thời gian làm bài: ${exam.durationMinutes || 50} phút (không kể phát đề)</div>
+        <div class="italic" style="font-size: 12pt;">Thời gian làm bài: ${exam.durationMinutes || (isRegularTest ? 15 : 50)} phút (không kể phát đề)</div>
         <div class="bold" style="font-size: 14pt; margin-top: 6pt;">
           MÃ ĐỀ THI: ${exam.code}
         </div>
@@ -1143,7 +1152,11 @@ export function downloadExamAsWord(exam: Exam, options: DownloadExamOptions = {}
 
   <!-- PHẦN I -->
   <div class="part-title">
-    PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn (Thí sinh trả lời từ câu 1 đến câu ${exam.partI.length}. Mỗi câu đúng được 0,25 điểm)
+    PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn (Thí sinh trả lời từ câu 1 đến câu ${exam.partI.length}. ${
+      isRegularTest
+        ? `Mỗi câu đúng được ${pointPerPartILabel} điểm, tối đa ${maxPartIPointsLabel} điểm/8 câu`
+        : `Mỗi câu đúng được ${pointPerPartILabel} điểm`
+    })
   </div>
 
   ${exam.partI
@@ -1219,7 +1232,11 @@ export function downloadExamAsWord(exam: Exam, options: DownloadExamOptions = {}
     PHẦN II. Câu trắc nghiệm đúng sai (Thí sinh trả lời từ câu 1 đến câu ${exam.partII.length}. Trong mỗi ý a, b, c, d ở mỗi câu, thí sinh chọn Đúng hoặc Sai)
   </div>
   <p class="italic" style="font-size: 11pt; margin-bottom: 12pt;">
-    * Điểm tối đa mỗi câu là 1,0 điểm (Đúng 1 ý được 0,1đ; Đúng 2 ý được 0,25đ; Đúng 3 ý được 0,5đ; Đúng cả 4 ý được 1,0đ).
+    ${
+      scoringConfig.partIIScoringMode === 'linear_025'
+        ? '* Điểm tối đa mỗi câu là 1,0 điểm — mỗi ý nhỏ đúng được 0,25 điểm (Đúng 1 ý được 0,25đ; Đúng 2 ý được 0,50đ; Đúng 3 ý được 0,75đ; Đúng cả 4 ý được 1,00đ).'
+        : '* Điểm tối đa mỗi câu là 1,0 điểm (Đúng 1 ý được 0,1đ; Đúng 2 ý được 0,25đ; Đúng 3 ý được 0,5đ; Đúng cả 4 ý được 1,0đ).'
+    }
   </p>
 
   ${exam.partII
@@ -1348,7 +1365,11 @@ export function downloadExamAsWord(exam: Exam, options: DownloadExamOptions = {}
       </div>
 
       <div class="bold" style="font-size: 12.5pt; margin-bottom: 6pt;">
-        1. ĐÁP ÁN PHẦN I (${exam.partI.length} CÂU TRẮC NGHIỆM - MỖI CÂU 0,25 ĐIỂM = ${(exam.partI.length * 0.25).toFixed(1).replace('.', ',')} ĐIỂM)
+        1. ĐÁP ÁN PHẦN I (${exam.partI.length} CÂU TRẮC NGHIỆM - ${
+          isRegularTest
+            ? `MỖI CÂU ${pointPerPartILabel} ĐIỂM · TỐI ĐA ${maxPartIPointsLabel} ĐIỂM / 8 CÂU`
+            : `MỖI CÂU ${pointPerPartILabel} ĐIỂM = ${maxPartIPointsLabel} ĐIỂM`
+        })
       </div>
       <table class="key-table">
         ${Array.from({ length: Math.ceil(exam.partI.length / 10) }, (_, rowIdx) => {
@@ -1368,7 +1389,11 @@ export function downloadExamAsWord(exam: Exam, options: DownloadExamOptions = {}
         exam.partII.length > 0
           ? `
       <div class="bold" style="font-size: 12.5pt; margin-top: 14pt; margin-bottom: 6pt;">
-        2. ĐÁP ÁN PHẦN II (${exam.partII.length} CÂU ĐÚNG / SAI - MỖI CÂU 1,0 ĐIỂM = ${(exam.partII.length * 1.0).toFixed(1).replace('.', ',')} ĐIỂM)
+        2. ĐÁP ÁN PHẦN II (${exam.partII.length} CÂU ĐÚNG / SAI - ${
+              scoringConfig.partIIScoringMode === 'linear_025'
+                ? `MỖI Ý NHỎ 0,25 ĐIỂM = ${maxPartIIPointsLabel} ĐIỂM`
+                : `MỖI CÂU 1,0 ĐIỂM = ${maxPartIIPointsLabel} ĐIỂM`
+            })
       </div>
       <table class="key-table">
         <tr>

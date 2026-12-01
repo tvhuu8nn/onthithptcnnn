@@ -143,6 +143,7 @@ export interface Exam {
   partI: MultipleChoiceQuestion[]; // 24 câu (6.0 điểm) hoặc theo cấu trúc đề KTTX
   partII: TrueFalseQuestion[]; // 4 câu (4.0 điểm)
   partIIScoringMode?: 'moet_progressive' | 'linear_025'; // 'moet_progressive': 0.1/0.25/0.5/1.0 | 'linear_025': 0.25đ mỗi ý đúng
+  category?: string; // 'regular_test' cho thẻ Kiểm tra thường xuyên (Lớp 10, 11, 12) | các loại đề TN.THPT giữ nguyên
   partIII?: ShortAnswerQuestion[]; // Phần III: Trả lời ngắn / Tự luận (nếu có trong tài liệu tải lên)
   rawDocumentText?: string; // Nội dung văn bản gốc của tài liệu tải lên (nếu có)
   rawDocumentImages?: Record<string, string>; // Hình ảnh đính kèm tài liệu gốc

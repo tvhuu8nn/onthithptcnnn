@@ -6,6 +6,7 @@ import { downloadExamAsWord, trackDocumentDownload } from '../utils/examDownload
 import { DocumentTable } from './DocumentTable';
 import { DocumentChart } from './DocumentChart';
 import { extractTableAndCitationFromBlock } from '../data/provincialAndOfficialExams';
+import { getExamScoringConfig } from '../utils/scoring';
 
 interface PrintExamModalProps {
   isOpen: boolean;
@@ -32,6 +33,13 @@ export const PrintExamModal: React.FC<PrintExamModalProps> = ({
   const [downloadSuccess, setDownloadSuccess] = useState(false);
 
   if (!isOpen) return null;
+
+  const scoringConfig = getExamScoringConfig(exam);
+  const isRegularTest = scoringConfig.isRegularTest;
+  const pointPerPartILabel = Number(scoringConfig.pointPerPartI.toFixed(2))
+    .toString()
+    .replace('.', ',');
+  const maxPartIPointsLabel = scoringConfig.maxPartIPoints.toFixed(1).replace('.', ',');
 
   const handlePrint = () => {
     if (!canDownloadDocuments) {
@@ -139,7 +147,7 @@ export const PrintExamModal: React.FC<PrintExamModalProps> = ({
           <div className="flex justify-between border-b-2 border-slate-800 pb-4 text-center">
             <div className="text-left flex items-center">
               <p className="font-bold uppercase text-sm sm:text-base">
-                {exam.id.startsWith('kttx-') || (exam as { category?: string }).category === 'regular_test'
+                {isRegularTest
                   ? 'KIỂM TRA THƯỜNG XUYÊN'
                   : 'ĐỀ THAM KHẢO'}
               </p>
@@ -200,7 +208,11 @@ export const PrintExamModal: React.FC<PrintExamModalProps> = ({
           {exam.partI.length > 0 && (
           <div>
             <h3 className="font-bold uppercase text-slate-900 border-b border-slate-300 pb-1 mb-3">
-              PHẦN I. Thí sinh trả lời từ câu 1 đến câu {exam.partI.length}
+              PHẦN I. Thí sinh trả lời từ câu 1 đến câu {exam.partI.length} (
+              {isRegularTest
+                ? `${pointPerPartILabel} điểm/câu · tối đa ${maxPartIPointsLabel} điểm/8 câu`
+                : `${pointPerPartILabel} điểm/câu`}
+              )
             </h3>
             <div className="space-y-4">
               {exam.partI.map((q) => {
@@ -295,7 +307,11 @@ export const PrintExamModal: React.FC<PrintExamModalProps> = ({
           {exam.partII.length > 0 && (
           <div>
             <h3 className="font-bold uppercase text-slate-900 border-b border-slate-300 pb-1 mb-3">
-              PHẦN II. Thí sinh trả lời từ câu 1 đến câu {exam.partII.length} (Trong mỗi ý a, b, c, d ở mỗi câu, chọn Đúng hoặc Sai)
+              PHẦN II. Thí sinh trả lời từ câu 1 đến câu {exam.partII.length} (
+              {scoringConfig.partIIScoringMode === 'linear_025'
+                ? 'Mỗi ý nhỏ đúng 0,25 điểm'
+                : 'Trong mỗi ý a, b, c, d ở mỗi câu, chọn Đúng hoặc Sai'}
+              )
             </h3>
             <div className="space-y-6">
               {exam.partII.map((tfQ) => (

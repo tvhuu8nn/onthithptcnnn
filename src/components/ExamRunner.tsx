@@ -23,6 +23,7 @@ import { TrueFalseScenarioDisplay } from './TrueFalseScenarioDisplay';
 import { DocumentTable } from './DocumentTable';
 import { DocumentChart } from './DocumentChart';
 import { extractTableAndCitationFromBlock } from '../data/provincialAndOfficialExams';
+import { getExamScoringConfig } from '../utils/scoring';
 import { subscribeRealtimeEvent } from '../services/realtimeSyncService';
 
 interface ExamRunnerProps {
@@ -569,9 +570,11 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
   });
 
   const totalQuestions = exam.partI.length + exam.partII.length;
-  const totalPartIIPoints = exam.partII.length * 1.0;
-  const totalPartIPoints = exam.partII.length > 0 ? Math.max(0, 10.0 - totalPartIIPoints) : 10.0;
-  const pointPerPartI = exam.partI.length > 0 ? totalPartIPoints / exam.partI.length : 0;
+  const scoringConfig = getExamScoringConfig(exam);
+  const isRegularTest = scoringConfig.isRegularTest;
+  const totalPartIIPoints = scoringConfig.maxPartIIPoints;
+  const totalPartIPoints = scoringConfig.maxPartIPoints;
+  const pointPerPartI = scoringConfig.pointPerPartI;
   const totalPartIPointsLabel = totalPartIPoints.toFixed(1).replace('.', ',');
   const totalPartIIPointsLabel = totalPartIIPoints.toFixed(1).replace('.', ',');
   const pointPerPartILabel = Number(pointPerPartI.toFixed(2))
@@ -784,7 +787,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
               <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
                 <div>
                   <span className="text-xs font-semibold text-emerald-800">
-                    {exam.id.startsWith('kttx-') || (exam as { category?: string }).category === 'regular_test'
+                    {isRegularTest
                       ? 'KIỂM TRA THƯỜNG XUYÊN'
                       : 'ĐỀ THAM KHẢO'}
                   </span>
@@ -809,9 +812,34 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
               <div className="text-xs text-slate-600 space-y-1">
                 <p>• Thời gian làm bài: <strong>{effectiveDuration} phút</strong>, không kể thời gian phát đề.</p>
                 {exam.partII.length > 0 ? (
-                  <p>• Đề thi gồm 2 phần: <strong>Phần I ({exam.partI.length} câu trắc nghiệm nhiều lựa chọn - {totalPartIPointsLabel} điểm)</strong> và <strong>Phần II ({exam.partII.length} câu trắc nghiệm đúng sai tình huống - {(exam.partII.length * 1.0).toFixed(1).replace('.', ',')} điểm)</strong>.</p>
+                  <p>
+                    • Đề thi gồm 2 phần:{' '}
+                    <strong>
+                      Phần I ({exam.partI.length} câu trắc nghiệm nhiều lựa chọn -{' '}
+                      {isRegularTest
+                        ? `${pointPerPartILabel}đ/câu, tối đa ${totalPartIPointsLabel} điểm / 8 câu`
+                        : `${totalPartIPointsLabel} điểm`}
+                      )
+                    </strong>{' '}
+                    và{' '}
+                    <strong>
+                      Phần II ({exam.partII.length} câu trắc nghiệm đúng sai tình huống -{' '}
+                      {isRegularTest
+                        ? `0,25đ/ý nhỏ = ${totalPartIIPointsLabel} điểm`
+                        : `${totalPartIIPointsLabel} điểm`}
+                      )
+                    </strong>
+                    .
+                  </p>
                 ) : (
-                  <p>• Đề thi gồm: <strong>{exam.partI.length} câu trắc nghiệm nhiều phương án lựa chọn</strong> ({exam.description || 'Bộ sách Kết nối tri thức với cuộc sống'}).</p>
+                  <p>
+                    • Đề thi gồm:{' '}
+                    <strong>
+                      {exam.partI.length} câu trắc nghiệm nhiều phương án lựa chọn
+                      {isRegularTest ? ` (${pointPerPartILabel}đ/câu, tối đa ${totalPartIPointsLabel} điểm / 8 câu)` : ''}
+                    </strong>{' '}
+                    ({exam.description || 'Bộ sách Kết nối tri thức với cuộc sống'}).
+                  </p>
                 )}
                 <p>• Tổng điểm toàn bài: <strong>10,0 điểm</strong>.</p>
               </div>
@@ -828,11 +856,14 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                     </h3>
                     <p className="text-xs text-emerald-900 mt-1 leading-relaxed">
                       Thí sinh trả lời từ <strong>câu 1 đến câu {exam.partI.length}</strong>. Mỗi câu hỏi thí sinh chỉ chọn một phương án.
-                      Mỗi câu trả lời đúng được <strong>{pointPerPartILabel} điểm</strong> (Tổng điểm Phần I: {totalPartIPointsLabel} điểm).
+                      Mỗi câu trả lời đúng được <strong>{pointPerPartILabel} điểm</strong>{' '}
+                      {isRegularTest
+                        ? `(tối đa ${totalPartIPointsLabel} điểm / 8 câu).`
+                        : `(Tổng điểm Phần I: ${totalPartIPointsLabel} điểm).`}
                     </p>
                   </div>
                   <span className="text-xs font-semibold text-emerald-900 shrink-0 tabular-nums">
-                    {exam.partI.length} câu · {totalPartIPointsLabel} điểm
+                    {exam.partI.length} câu · {isRegularTest ? `tối đa ${totalPartIPointsLabel}đ` : `${totalPartIPointsLabel} điểm`}
                   </span>
                 </div>
               </div>
@@ -1018,8 +1049,8 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                       Trong mỗi ý <strong>a), b), c), d)</strong> ở mỗi câu, thí sinh chọn <strong>Đúng</strong> hoặc <strong>Sai</strong>.
                     </p>
                     <p className="text-xs font-semibold text-amber-950 mt-1">
-                      {exam.partIIScoringMode === 'linear_025'
-                        ? 'Thang điểm: Mỗi ý trả lời đúng được 0,25 điểm (Đúng 1 ý: 0,25đ · Đúng 2 ý: 0,50đ · Đúng 3 ý: 0,75đ · Đúng 4 ý: 1,00đ).'
+                      {scoringConfig.partIIScoringMode === 'linear_025'
+                        ? 'Thang điểm: Mỗi ý nhỏ trả lời đúng được 0,25 điểm (Đúng 1 ý: 0,25đ · Đúng 2 ý: 0,50đ · Đúng 3 ý: 0,75đ · Đúng 4 ý: 1,00đ).'
                         : 'Thang điểm: Đúng 1 ý: 0,1 điểm · Đúng 2 ý: 0,25 điểm · Đúng 3 ý: 0,5 điểm · Đúng 4 ý: 1,0 điểm.'}
                     </p>
                   </div>

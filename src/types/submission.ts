@@ -77,3 +77,25 @@ export interface ClassStatisticsSummary {
     from9to10: number; // 9.0 - 10.0
   };
 }
+
+export interface SavedScoreRecord extends StudentSubmission {
+  /** ID bài nộp gốc trên bảng điểm trực tiếp */
+  submissionId: string;
+  /** Thời điểm lưu điểm số vào Sổ Điểm (ISO 8601) */
+  savedAt: string;
+  /** Nguồn lưu: tự động lưu ngay sau khi học sinh nộp bài hoặc giáo viên chủ động lưu */
+  saveSource: 'auto_submit' | 'teacher_manual';
+  /** Tên đợt lưu / kỳ kiểm tra (VD: KTTX lần 1 - Lớp 12A1) */
+  batchName?: string;
+  /** Tài khoản giáo viên đã chủ động lưu điểm */
+  savedByUsername?: string;
+  savedByName?: string;
+}
+
+export interface ScoreSyncState {
+  status: 'idle' | 'syncing' | 'synced' | 'retrying' | 'error';
+  syncedAt?: string;
+  submissionId?: string;
+  savedScoreId?: string;
+  message?: string;
+}

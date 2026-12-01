@@ -12,6 +12,7 @@ import {
   subscribeRealtimeEvent,
   notifyLocalDomainChange,
 } from './realtimeSyncService';
+import { calculatePartIIQuestionScore, getExamScoringConfig } from '../utils/scoring';
 
 const LOCAL_STORAGE_KEY = 'agritech_student_submissions_db';
 const LOCAL_DELETED_IDS_KEY = 'agritech_deleted_submission_ids_v1';
@@ -117,27 +118,32 @@ export function resolveSubmissionExamPaper(submission: StudentSubmission): Stude
     };
   });
 
-  // Reconstruct Part II (16 statements across 4 questions)
-  const totalStmts = 16;
+  // Reconstruct Part II statements based on actual exam structure & scoring mode
+  const scoringCfg = getExamScoringConfig(matchedExam);
+  const totalStmts = matchedExam.partII.reduce(
+    (sum, tf) => sum + (Array.isArray(tf.statements) ? tf.statements.length : 4),
+    0
+  );
   const targetCorrectII = Math.max(0, Math.min(totalStmts, submission.partIICorrectCount));
   const wrongStmtIndices = new Set<number>();
   const wrongCountII = totalStmts - targetCorrectII;
   let stepII = 0;
   while (wrongStmtIndices.size < wrongCountII && stepII < 200) {
-    const candidate = (totalStmts - 1 - ((hash + stepII * 3) % totalStmts) + totalStmts) % totalStmts;
+    const candidate =
+      totalStmts > 0 ? (totalStmts - 1 - ((hash + stepII * 3) % totalStmts) + totalStmts) % totalStmts : 0;
     wrongStmtIndices.add(candidate);
     stepII++;
   }
 
   const partIIMap: Record<string, Record<'a' | 'b' | 'c' | 'd', boolean | null>> = {};
-  const scoreTable: Record<number, number> = { 0: 0, 1: 0.1, 2: 0.25, 3: 0.5, 4: 1.0 };
 
-  const partIIDetails: StudentAnswerPartIIDetail[] = matchedExam.partII.map((tfQ, qIdx) => {
+  let flatOffset = 0;
+  const partIIDetails: StudentAnswerPartIIDetail[] = matchedExam.partII.map((tfQ) => {
     partIIMap[tfQ.id] = { a: null, b: null, c: null, d: null };
     let correctInQuestion = 0;
 
     const statements = tfQ.statements.map((stmt, sIdx) => {
-      const flatIdx = qIdx * 4 + sIdx;
+      const flatIdx = flatOffset + sIdx;
       const isCorrect = !wrongStmtIndices.has(flatIdx);
       if (isCorrect) correctInQuestion++;
       const userChoice = isCorrect ? stmt.isCorrect : !stmt.isCorrect;
@@ -152,13 +158,18 @@ export function resolveSubmissionExamPaper(submission: StudentSubmission): Stude
         explanation: stmt.explanation,
       };
     });
+    flatOffset += tfQ.statements.length;
 
     return {
       questionNumber: tfQ.number,
       questionId: tfQ.id,
       scenarioTitle: tfQ.scenarioTitle,
       scenario: tfQ.scenario,
-      earnedScore: scoreTable[correctInQuestion] ?? 0,
+      earnedScore: calculatePartIIQuestionScore(
+        correctInQuestion,
+        'user_custom',
+        scoringCfg.partIIScoringMode
+      ),
       statements,
     };
   });

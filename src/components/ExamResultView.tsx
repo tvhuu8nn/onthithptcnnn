@@ -16,6 +16,7 @@ import { TrueFalseScenarioDisplay } from './TrueFalseScenarioDisplay';
 import { DocumentTable } from './DocumentTable';
 import { DocumentChart } from './DocumentChart';
 import { extractTableAndCitationFromBlock } from '../data/provincialAndOfficialExams';
+import { getExamScoringConfig } from '../utils/scoring';
 
 interface ExamResultViewProps {
   exam: Exam;
@@ -59,9 +60,10 @@ export const ExamResultView: React.FC<ExamResultViewProps> = ({
   const studentDisplayName = result.studentInfo?.name || answers.studentInfo?.name || 'Học sinh';
   const studentDisplayClass = result.studentInfo?.studentClass || answers.studentInfo?.studentClass || '12A1';
   const totalWrongPartI = exam.partI.length - result.partICorrectCount;
-  const maxPartIIPoints = exam.partII.length * 1.0;
-  const maxPartIPoints = exam.partII.length > 0 ? Math.max(0, 10.0 - maxPartIIPoints) : 10.0;
-  const pointPerPartI = exam.partI.length > 0 ? maxPartIPoints / exam.partI.length : 0;
+  const scoringConfig = getExamScoringConfig(exam);
+  const maxPartIIPoints = scoringConfig.maxPartIIPoints;
+  const maxPartIPoints = scoringConfig.maxPartIPoints;
+  const pointPerPartI = scoringConfig.pointPerPartI;
   const pointPerPartILabel = pointPerPartI.toFixed(2).replace('.', ',');
 
   const handleAskAI = async (

@@ -169,9 +169,6 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
   const [uploadChapterId, setUploadChapterId] = useState<string>('');
   const [uploadSemester, setUploadSemester] = useState<'HK1' | 'HK2'>('HK1');
   const [uploadDuration, setUploadDuration] = useState<number>(15);
-  const [uploadScoringMode, setUploadScoringMode] = useState<'linear_025' | 'moet_progressive'>(
-    'linear_025'
-  );
   const [uploadRawText, setUploadRawText] = useState('');
   const [extractedImages, setExtractedImages] = useState<Record<string, string>>({});
   const [extractedTables, setExtractedTables] = useState<Record<string, ExamTableData>>({});
@@ -320,7 +317,6 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
     setUploadChapterId('');
     setUploadSemester('HK1');
     setUploadDuration(15);
-    setUploadScoringMode('linear_025');
     setUploadRawText('');
     setExtractedImages({});
     setExtractedTables({});
@@ -544,7 +540,7 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
         partI: normalizedPartI,
         partII: normalizedPartII,
         ...(parsed.partIII.length > 0 ? { partIII: parsed.partIII } : {}),
-        partIIScoringMode: uploadScoringMode,
+        partIIScoringMode: 'linear_025',
         rawDocumentText: uploadRawText.trim() ? uploadRawText : undefined,
         ...(Object.keys(extractedImages).length > 0 ? { rawDocumentImages: extractedImages } : {}),
         ...(Object.keys(extractedTables).length > 0 ? { rawDocumentTables: extractedTables } : {}),
@@ -826,7 +822,7 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-200 text-xs font-bold">
                 <Clock className="w-3.5 h-3.5 text-slate-600" />
-                <span>8 câu TN (8,0đ) + 2 câu Đ/S (2,0đ · 0,25đ/ý)</span>
+                <span>TN: 1đ/câu (tối đa 8đ/8 câu) · Đ/S: 0,25đ/ý nhỏ</span>
               </span>
             </div>
 
@@ -836,8 +832,8 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
 
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-4xl">
               Gồm <strong>{allGradeTests.length} đề kiểm tra thường xuyên (5 đề/chương)</strong> chỉ sử dụng{' '}
-              <strong>100% nội dung chương trình SGK Công nghệ Lớp {activeGrade} ({bookName})</strong>, mỗi đề gồm{' '}
-              <strong>8 câu trắc nghiệm nhiều lựa chọn (1,0đ/câu = 8,0đ) + 2 câu Đúng/Sai (mỗi ý 0,25đ = 2,0đ) = 10,0 điểm</strong>. Hỗ trợ{' '}
+              <strong>100% nội dung chương trình SGK Công nghệ Lớp {activeGrade} ({bookName})</strong>, mỗi đề chấm theo công thức:{' '}
+              <strong>trắc nghiệm 1,0đ/câu (tối đa 8,0đ/8 câu) + Đúng/Sai mỗi ý nhỏ 0,25đ/ý (= 2,0đ) = 10,0 điểm</strong>. Hỗ trợ{' '}
               <strong>tải đề cá nhân lên (.docx / .pdf / dán trực tiếp)</strong>, <strong>làm bài trực tuyến</strong>,{' '}
               <strong>giao Mã QR chấm tự động</strong> và <strong>tải Word (.docx)</strong>.
             </p>
@@ -1079,12 +1075,11 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
                         </p>
                       )}
                       <p className="text-xs text-slate-600 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        {exam.partI.length > 0 && <span>Phần I: {exam.partI.length} câu TN</span>}
+                        {exam.partI.length > 0 && (
+                          <span>Phần I: {exam.partI.length} câu TN (1đ/câu · tối đa 8đ/8 câu)</span>
+                        )}
                         {exam.partII.length > 0 && (
-                          <span>
-                            Phần II: {exam.partII.length} câu Đ/S (
-                            {exam.partIIScoringMode === 'linear_025' ? '0,25đ/ý' : 'thang GD&ĐT'})
-                          </span>
+                          <span>Phần II: {exam.partII.length} câu Đ/S (0,25đ/ý nhỏ)</span>
                         )}
                         {exam.partIII && exam.partIII.length > 0 && (
                           <span>Phần III: {exam.partIII.length} câu TLN</span>
@@ -2014,23 +2009,17 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
                 </div>
 
                 <div className="sm:col-span-12">
-                  <label className="block font-bold text-slate-800 mb-1">
-                    Cách chấm điểm Phần II (Câu Đúng/Sai)
-                  </label>
-                  <select
-                    value={uploadScoringMode}
-                    onChange={(e) =>
-                      setUploadScoringMode(e.target.value as 'linear_025' | 'moet_progressive')
-                    }
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-600 text-slate-900 bg-white"
-                  >
-                    <option value="linear_025">
-                      Chuẩn KTTX: Mỗi ý đúng được 0,25 điểm (1 ý: 0,25đ · 2 ý: 0,50đ · 3 ý: 0,75đ · 4 ý: 1,00đ)
-                    </option>
-                    <option value="moet_progressive">
-                      Thang lũy tiến Bộ GD&amp;ĐT (1 ý: 0,10đ · 2 ý: 0,25đ · 3 ý: 0,50đ · 4 ý: 1,00đ)
-                    </option>
-                  </select>
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 space-y-1">
+                    <div className="font-bold text-emerald-900">
+                      Công thức tính điểm chuẩn Kiểm tra thường xuyên (Lớp 10, 11, 12):
+                    </div>
+                    <p className="text-emerald-800 leading-relaxed">
+                      • <strong>Phần I (Trắc nghiệm nhiều lựa chọn):</strong> <strong>1,0 điểm/câu</strong>, tối đa{' '}
+                      <strong>8,0 điểm / 8 câu</strong>.<br />
+                      • <strong>Phần II (Câu Đúng/Sai):</strong> mỗi ý nhỏ đúng được{' '}
+                      <strong>0,25 điểm/ý</strong> (1 ý: 0,25đ · 2 ý: 0,50đ · 3 ý: 0,75đ · 4 ý: 1,00đ).
+                    </p>
+                  </div>
                 </div>
               </div>
 

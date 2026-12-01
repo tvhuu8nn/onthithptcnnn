@@ -5803,6 +5803,7 @@ app.post('/api/uploaded-exams', async (req: Request, res: Response) => {
     id: examId,
     code: String(exam.code || `UP${Date.now().toString().slice(-3)}`),
     category: requestedCategory,
+    ...(requestedCategory === 'regular_test' ? { partIIScoringMode: 'linear_025' } : {}),
     isUserUploaded: true,
     uploadedBy: authoritativeUploader,
     uploadedAt:
@@ -10318,8 +10319,21 @@ function renderStudentExamHtml(exam: any, config: Record<string, any>): string {
         tryNext(0);
       }
 
+      function isRegularTestExamObj(ex) {
+        if (!ex) return false;
+        var cat = String(ex.category || '').toLowerCase().trim();
+        if (cat === 'regular_test') return true;
+        if (ex.partIIScoringMode === 'linear_025') return true;
+        var id = String(ex.id || '').toLowerCase().trim();
+        if (id.indexOf('kttx-') === 0) return true;
+        var code = String(ex.code || '').toUpperCase().trim();
+        if (/^TX(10|11|12)/.test(code)) return true;
+        return false;
+      }
+
       function renderQuestions() {
         var html = '';
+        var isRegularTest = isRegularTestExamObj(exam);
 
         if (exam.partI.length === 0 && exam.partII.length === 0 && exam.partIII.length === 0 && exam.rawDocumentText && String(exam.rawDocumentText).trim().length > 0) {
           html += '<div class="section-banner">';
@@ -10347,7 +10361,11 @@ function renderStudentExamHtml(exam: any, config: Record<string, any>): string {
         if (exam.partI.length > 0) {
           html += '<div class="section-banner">';
           html += '<h2>PHẦN I. TRẮC NGHIỆM NHIỀU PHƯƠNG ÁN LỰA CHỌN (' + exam.partI.length + ' CÂU)</h2>';
-          html += '<p>Thí sinh trả lời từ câu 1 đến câu ' + exam.partI.length + '. Mỗi câu hỏi thí sinh chỉ chọn một phương án đúng nhất (A, B, C hoặc D).</p>';
+          if (isRegularTest) {
+            html += '<p>Thí sinh trả lời từ câu 1 đến câu ' + exam.partI.length + '. Mỗi câu đúng được 1,0 điểm (tối đa 8,0 điểm / 8 câu).</p>';
+          } else {
+            html += '<p>Thí sinh trả lời từ câu 1 đến câu ' + exam.partI.length + '. Mỗi câu hỏi thí sinh chỉ chọn một phương án đúng nhất (A, B, C hoặc D).</p>';
+          }
           html += '</div>';
 
           var letters = ['A', 'B', 'C', 'D'];
@@ -10430,7 +10448,11 @@ function renderStudentExamHtml(exam: any, config: Record<string, any>): string {
         if (Array.isArray(exam.partII) && exam.partII.length > 0) {
           html += '<div class="section-banner">';
           html += '<h2>PHẦN II. CÂU TRẮC NGHIỆM ĐÚNG SAI THEO TÌNH HUỐNG (' + exam.partII.length + ' CÂU)</h2>';
-          html += '<p>Trong mỗi ý a), b), c), d) ở mỗi câu, thí sinh chọn Đúng hoặc Sai.</p>';
+          if (isRegularTest) {
+            html += '<p>Trong mỗi ý a), b), c), d) ở mỗi câu, thí sinh chọn Đúng hoặc Sai. Mỗi ý nhỏ đúng được 0,25 điểm (1 ý: 0,25đ · 2 ý: 0,50đ · 3 ý: 0,75đ · 4 ý: 1,00đ).</p>';
+          } else {
+            html += '<p>Trong mỗi ý a), b), c), d) ở mỗi câu, thí sinh chọn Đúng hoặc Sai. Thang điểm: 1 ý: 0,1đ · 2 ý: 0,25đ · 3 ý: 0,5đ · 4 ý: 1,0đ.</p>';
+          }
           html += '</div>';
 
           for (var j = 0; j < exam.partII.length; j++) {
@@ -10741,8 +10763,13 @@ function renderStudentExamHtml(exam: any, config: Record<string, any>): string {
           localStorage.setItem('student_qr_id', studentId);
         } catch (e) {}
 
+        var isRegularTest = isRegularTestExamObj(exam);
         var hasPartII = Array.isArray(exam.partII) && exam.partII.length > 0;
-        var pointPerPartI = hasPartII ? 0.25 : (exam.partI.length > 0 ? 10 / exam.partI.length : 0.25);
+        var pointPerPartI = isRegularTest
+          ? 1.0
+          : (hasPartII
+              ? (exam.partI.length > 0 ? Math.max(0, 10 - exam.partII.length * 1.0) / exam.partI.length : 0)
+              : (exam.partI.length > 0 ? 10 / exam.partI.length : 0));
 
         var partICorrectCount = 0;
         var partIDetails = [];
@@ -10780,7 +10807,8 @@ function renderStudentExamHtml(exam: any, config: Record<string, any>): string {
           });
         }
 
-        var partIScore = Math.round(partICorrectCount * pointPerPartI * 100) / 100;
+        var rawPartIScore = Math.round(partICorrectCount * pointPerPartI * 100) / 100;
+        var partIScore = isRegularTest ? Math.min(8.0, rawPartIScore) : rawPartIScore;
 
         var scoreTable = { 0: 0, 1: 0.1, 2: 0.25, 3: 0.5, 4: 1.0 };
         var partIICorrectCount = 0;
@@ -10813,7 +10841,9 @@ function renderStudentExamHtml(exam: any, config: Record<string, any>): string {
             });
           }
 
-          var earned = scoreTable[corrInQ] || 0;
+          var earned = isRegularTest
+            ? Math.round(corrInQ * 0.25 * 100) / 100
+            : (scoreTable[corrInQ] || 0);
           partIIScore += earned;
           partIIDetails.push({
             questionNumber: tf.number,
@@ -10826,7 +10856,7 @@ function renderStudentExamHtml(exam: any, config: Record<string, any>): string {
         }
 
         partIIScore = Math.round(partIIScore * 100) / 100;
-        var totalScore = Math.round((partIScore + partIIScore) * 100) / 100;
+        var totalScore = Math.min(10.0, Math.round((partIScore + partIIScore) * 100) / 100);
         var timeSpentSeconds = Math.max(1, totalSeconds - remainingSeconds);
         var rank = getRank(totalScore);
 
