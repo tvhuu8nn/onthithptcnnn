@@ -38,7 +38,13 @@ import {
   ExternalExamItem,
 } from './data/provincialAndOfficialExams';
 import { recordStudentQuestionMistake, syncMistakesFromServer } from './data/mistakesAnalytics';
-import { sendStudentScoreToAdmin } from './services/submissionService';
+import {
+  sendStudentScoreToAdmin,
+  retrySyncSubmission,
+  detectSubmissionExamMeta,
+} from './services/submissionService';
+import { ScoreSyncState, StudentSubmission } from './types/submission';
+import { isRegularTestExam } from './utils/scoring';
 import { authService, getAccountSubscriptionStatus, normalizePaymentAmount } from './services/authService';
 import {
   subscribeRealtimeEvent,
@@ -121,6 +127,8 @@ export default function App() {
   const [activeExam, setActiveExam] = useState<Exam | null>(null);
   const [userAnswers, setUserAnswers] = useState<UserExamAnswers | null>(null);
   const [examResult, setExamResult] = useState<ExamResultSummary | null>(null);
+  const [scoreSyncState, setScoreSyncState] = useState<ScoreSyncState>({ status: 'idle' });
+  const [lastSubmittedRecord, setLastSubmittedRecord] = useState<StudentSubmission | null>(null);
   const [isMatrixModalOpen, setIsMatrixModalOpen] = useState(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [printExamTarget, setPrintExamTarget] = useState<Exam>(MOCK_EXAMS[0]);
@@ -997,38 +1005,97 @@ export default function App() {
       const finalViolations = evaluated.violationCount ?? answers.violationCount ?? 0;
       const isTeacherEnded = Boolean(answers.autoSubmittedByTeacher);
       evaluated.autoSubmittedByTeacher = isTeacherEnded;
-      sendStudentScoreToAdmin({
-        studentName: studentInfo?.name || 'Học sinh',
-        studentClass: studentInfo?.studentClass || '12A1',
-        studentId: studentInfo?.studentId || '',
+
+      const isCurrentUserTeacherOrAdmin = Boolean(
+        currentUser && (currentUser.role === 'teacher' || currentUser.role === 'admin')
+      );
+      const resolvedTeacherUsername =
+        activeAssignedTeacher?.username ||
+        (isCurrentUserTeacherOrAdmin ? currentUser?.username : '') ||
+        '';
+      const resolvedTeacherName =
+        activeAssignedTeacher?.fullName ||
+        (isCurrentUserTeacherOrAdmin ? currentUser?.fullName : '') ||
+        activeAssignedTeacher?.username ||
+        (isCurrentUserTeacherOrAdmin ? currentUser?.username : '') ||
+        '';
+
+      const detectedMeta = detectSubmissionExamMeta({
         examId: activeExam.id,
-        examTitle: activeExam.title,
         examCode: activeExam.code,
-        totalScore: evaluated.totalScore,
-        partIScore: evaluated.partIScore,
-        partIIScore: evaluated.partIIScore,
-        partICorrectCount: evaluated.partICorrectCount,
-        partIICorrectCount: evaluated.partIICorrectStatementsCount,
-        timeSpentSeconds: evaluated.timeSpentSeconds,
-        violationCount: finalViolations,
-        isAutoCollected: finalViolations >= 5 || isTeacherEnded,
-        autoSubmittedByTeacher: isTeacherEnded,
-        teacherUsername: activeAssignedTeacher?.username || currentUser?.username || '',
-        teacherName:
-          activeAssignedTeacher?.fullName ||
-          currentUser?.fullName ||
-          activeAssignedTeacher?.username ||
-          currentUser?.username ||
-          '',
-        examPaper: {
-          partI: answers.partI,
-          partII: answers.partII,
-          partIDetails,
-          partIIDetails,
-        },
+        examTitle: activeExam.title,
+        examCategory: isRegularTestExam(activeExam) ? 'regular_test' : activeExam.category,
+        examGrade: activeExam.grade,
+        partITotalCount: activeExam.partI.length,
+        partIITotalStatements: activeExam.partII.reduce((acc, q) => acc + q.statements.length, 0),
+        studentClass: studentInfo?.studentClass,
       });
+
+      const resolvedStudentName =
+        studentInfo?.name?.trim() || currentUser?.fullName?.trim() || 'Học sinh';
+      const resolvedStudentClass =
+        studentInfo?.studentClass?.trim() ||
+        currentUser?.className?.trim() ||
+        (detectedMeta.examGrade ? `${detectedMeta.examGrade}A1` : '12A1');
+
+      evaluated.studentInfo = {
+        name: resolvedStudentName,
+        studentClass: resolvedStudentClass,
+        studentId: studentInfo?.studentId || '',
+      };
+
+      setScoreSyncState({
+        status: 'syncing',
+        message: 'Đang đồng bộ điểm số về Bảng Điểm theo thời gian thực...',
+      });
+
+      sendStudentScoreToAdmin(
+        {
+          studentName: resolvedStudentName,
+          studentClass: resolvedStudentClass,
+          studentId: studentInfo?.studentId || '',
+          examId: activeExam.id,
+          examTitle: activeExam.title,
+          examCode: activeExam.code,
+          examCategory: detectedMeta.examCategory,
+          examGrade: detectedMeta.examGrade,
+          totalScore: evaluated.totalScore,
+          partIScore: evaluated.partIScore,
+          partIIScore: evaluated.partIIScore,
+          partICorrectCount: evaluated.partICorrectCount,
+          partIICorrectCount: evaluated.partIICorrectStatementsCount,
+          partITotalCount: activeExam.partI.length || detectedMeta.partITotalCount,
+          partIITotalStatements:
+            activeExam.partII.reduce((acc, q) => acc + q.statements.length, 0) ||
+            detectedMeta.partIITotalStatements,
+          timeSpentSeconds: evaluated.timeSpentSeconds,
+          violationCount: finalViolations,
+          isAutoCollected: finalViolations >= 5 || isTeacherEnded,
+          autoSubmittedByTeacher: isTeacherEnded,
+          teacherUsername: resolvedTeacherUsername,
+          teacherName: resolvedTeacherName,
+          submittedByUsername: currentUser?.username || undefined,
+          examPaper: {
+            partI: answers.partI,
+            partII: answers.partII,
+            partIDetails,
+            partIIDetails,
+          },
+        },
+        (nextState) => setScoreSyncState(nextState)
+      )
+        .then((savedRecord) => {
+          setLastSubmittedRecord(savedRecord);
+        })
+        .catch((err) => {
+          console.warn('Failed to send score to admin database', err);
+        });
     } catch (err) {
       console.warn('Failed to send score to admin database', err);
+      setScoreSyncState({
+        status: 'error',
+        message: 'Không thể gửi điểm lên máy chủ. Vui lòng thử đồng bộ lại.',
+      });
     }
 
     setUserAnswers(answers);
@@ -1049,6 +1116,8 @@ export default function App() {
     }
     setUserAnswers(null);
     setExamResult(null);
+    setScoreSyncState({ status: 'idle' });
+    setLastSubmittedRecord(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -1058,6 +1127,8 @@ export default function App() {
     setActiveExamShuffleMeta(null);
     setUserAnswers(null);
     setExamResult(null);
+    setScoreSyncState({ status: 'idle' });
+    setLastSubmittedRecord(null);
     setCurrentStudentInfo(undefined);
     setCustomExamDuration(undefined);
     setActiveTeacherNote(undefined);
@@ -1170,17 +1241,28 @@ export default function App() {
       return;
     }
     const target = targetExam || (examCodeFilter !== 'all' ? examList.find((e) => e.code === examCodeFilter) : null) || examList[0];
+    const targetGradeDefaultClass =
+      target.grade === '10' ? '10A1' : target.grade === '11' ? '11A1' : '12A1';
+    const rawSavedClass = (studentProfile.studentClass || currentUser?.className || '').trim();
+    const resolvedStartClass =
+      isRegularTestExam(target) && target.grade && (!rawSavedClass || rawSavedClass === 'Ôn THPT')
+        ? targetGradeDefaultClass
+        : rawSavedClass || targetGradeDefaultClass;
+
     setActiveExam(target);
+    setActiveAssignedTeacher(undefined);
     setCustomExamDuration(target.durationMinutes || 50);
     setActiveTeacherNote(undefined);
     setStudentEntryConfig(null);
     setCurrentStudentInfo({
-      name: studentProfile.name || '',
-      studentClass: studentProfile.studentClass || '12A1',
+      name: studentProfile.name || currentUser?.fullName || '',
+      studentClass: resolvedStartClass,
       studentId: studentProfile.studentId || '',
     });
     setUserAnswers(null);
     setExamResult(null);
+    setScoreSyncState({ status: 'idle' });
+    setLastSubmittedRecord(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -1414,6 +1496,16 @@ export default function App() {
             exam={activeExam}
             answers={userAnswers}
             result={examResult}
+            syncState={scoreSyncState}
+            onRetrySync={
+              lastSubmittedRecord
+                ? () => {
+                    void retrySyncSubmission(lastSubmittedRecord, (nextState) =>
+                      setScoreSyncState(nextState)
+                    );
+                  }
+                : undefined
+            }
             onRetake={examResult.autoSubmittedByTeacher ? handleExitExam : handleRetakeExam}
             onBackToHome={handleExitExam}
             onPrint={() => handleOpenPrint(activeExam)}

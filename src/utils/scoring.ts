@@ -18,7 +18,7 @@ export interface ExamScoringConfig {
  * - Thẻ TN.THPT và các đề chuẩn THPT trả về false (giữ nguyên thang điểm cũ).
  */
 export function isRegularTestExam(
-  exam?: Partial<Pick<Exam, 'id' | 'code' | 'partIIScoringMode' | 'category'>> | null
+  exam?: Partial<Pick<Exam, 'id' | 'code' | 'title' | 'partIIScoringMode' | 'category'>> | null
 ): boolean {
   if (!exam) return false;
   const category = String(exam.category || '').toLowerCase().trim();
@@ -28,6 +28,8 @@ export function isRegularTestExam(
   if (id.startsWith('kttx-')) return true;
   const code = String(exam.code || '').toUpperCase().trim();
   if (/^TX(10|11|12)/.test(code)) return true;
+  const title = String(exam.title || '').toLowerCase();
+  if (title.includes('kiểm tra thường xuyên')) return true;
   return false;
 }
 

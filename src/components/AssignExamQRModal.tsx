@@ -113,7 +113,15 @@ export const AssignExamQRModal: React.FC<AssignExamQRModalProps> = ({
     if (!isOpen) return;
     setSelectedExam(initialExam);
     const saved = getSavedAssignmentConfig(initialExam);
-    setClassName(saved.className || 'Ôn THPT');
+    const gradeFallbackClass =
+      initialExam.grade === '10'
+        ? '10A1'
+        : initialExam.grade === '11'
+        ? '11A1'
+        : initialExam.grade === '12'
+        ? '12A1'
+        : 'Ôn THPT';
+    setClassName(saved.className || gradeFallbackClass);
     setDurationMinutes(saved.durationMinutes || initialExam.durationMinutes || 50);
     setShuffleQuestions(saved.shuffleQuestions !== false);
     setShuffleOptions(saved.shuffleOptions !== false);
@@ -216,6 +224,15 @@ export const AssignExamQRModal: React.FC<AssignExamQRModalProps> = ({
     if (!found) return;
     setSelectedExam(found);
     const saved = getSavedAssignmentConfig(found);
+    const gradeFallbackClass =
+      found.grade === '10'
+        ? '10A1'
+        : found.grade === '11'
+        ? '11A1'
+        : found.grade === '12'
+        ? '12A1'
+        : 'Ôn THPT';
+    setClassName(saved.className || gradeFallbackClass);
     setDurationMinutes(saved.durationMinutes || found.durationMinutes || 50);
   };
 

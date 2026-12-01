@@ -10,6 +10,7 @@ import {
   exportSubmissionsToCSV,
   subscribeToLiveSubmissions,
   resolveSubmissionExamPaper,
+  detectSubmissionExamMeta,
 } from '../services/submissionService';
 import {
   Download,
@@ -80,9 +81,17 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
   onOpenLogin,
 }) => {
   const [submissions, setSubmissions] = useState<StudentSubmission[]>([]);
-  const [accountScope, setAccountScope] = useState<'mine' | 'all'>(() =>
-    currentUser ? 'mine' : 'all'
+  const isTeacherOrAdmin = Boolean(
+    currentUser && (currentUser.role === 'teacher' || currentUser.role === 'admin')
   );
+  const [accountScope, setAccountScope] = useState<'mine' | 'all'>(() =>
+    currentUser && (currentUser.role === 'teacher' || currentUser.role === 'admin')
+      ? 'mine'
+      : 'all'
+  );
+  const [examCategoryFilter, setExamCategoryFilter] = useState<
+    'all' | 'tn_thpt' | 'regular_all' | 'regular_10' | 'regular_11' | 'regular_12'
+  >('all');
   const [selectedClass, setSelectedClass] = useState<string>('all');
   const [selectedExamCode, setSelectedExamCode] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -100,7 +109,11 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
     submittedAt: string;
     teacherUsername?: string;
     teacherName?: string;
+    examCode?: string;
+    isRegularTest?: boolean;
+    examGrade?: '10' | '11' | '12';
   } | null>(null);
+  const liveAlertTimerRef = React.useRef<number | null>(null);
   const [managedSessions, setManagedSessions] = useState<ManagedExamSession[]>([]);
   const [activeSessionLocks, setActiveSessionLocks] = useState<ActiveSessionLock[]>([]);
   const [isEndSessionModalOpen, setIsEndSessionModalOpen] = useState<boolean>(false);
@@ -118,12 +131,12 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
   const [clearDataError, setClearDataError] = useState<string | null>(null);
 
   useEffect(() => {
-    setAccountScope(currentUser ? 'mine' : 'all');
-  }, [currentUser?.username]);
-
-  const isTeacherOrAdmin = Boolean(
-    currentUser && (currentUser.role === 'teacher' || currentUser.role === 'admin')
-  );
+    setAccountScope(
+      currentUser && (currentUser.role === 'teacher' || currentUser.role === 'admin')
+        ? 'mine'
+        : 'all'
+    );
+  }, [currentUser?.username, currentUser?.role]);
 
   const fetchManagedSessions = React.useCallback(async () => {
     try {
@@ -203,18 +216,32 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
         // Cập nhật ngay vào danh sách hiển thị không cần đợi vòng lặp kế tiếp
         setSubmissions((prev) => [newSub, ...prev.filter((s) => s.id !== newSub.id)]);
 
+        const meta = detectSubmissionExamMeta(newSub);
+        const currentUserKey = normalizeAccountKey(currentUser?.username);
+        const subTeacherKey = normalizeAccountKey(newSub.teacherUsername);
+        const subStudentKey = normalizeAccountKey(newSub.submittedByUsername);
+
         const isForCurrentUser = Boolean(
-          currentUser &&
-            newSub.teacherUsername &&
-            normalizeAccountKey(newSub.teacherUsername) ===
-              normalizeAccountKey(currentUser.username)
+          currentUser && subTeacherKey && subTeacherKey === currentUserKey
+        );
+        const isUnassignedRegularTestForTeacher = Boolean(
+          isTeacherOrAdmin && !subTeacherKey && meta.isRegularTest
+        );
+        const isOwnStudentSubmission = Boolean(
+          currentUser && subStudentKey && subStudentKey === currentUserKey
         );
 
-        if (isForCurrentUser) {
+        if (isForCurrentUser && isTeacherOrAdmin) {
           setAccountScope('mine');
         }
 
-        if (!currentUser || isForCurrentUser || currentUser.role === 'admin') {
+        if (
+          !currentUser ||
+          isForCurrentUser ||
+          isUnassignedRegularTestForTeacher ||
+          isOwnStudentSubmission ||
+          currentUser.role === 'admin'
+        ) {
           setNewlyAddedId(newSub.id);
           setLiveAlert({
             studentName: newSub.studentName,
@@ -223,9 +250,15 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
             submittedAt: newSub.submittedAt,
             teacherUsername: newSub.teacherUsername,
             teacherName: newSub.teacherName,
+            examCode: newSub.examCode,
+            isRegularTest: meta.isRegularTest,
+            examGrade: meta.examGrade,
           });
           setLastSyncedAt(new Date());
-          setTimeout(() => setLiveAlert(null), 9000);
+          if (liveAlertTimerRef.current) {
+            window.clearTimeout(liveAlertTimerRef.current);
+          }
+          liveAlertTimerRef.current = window.setTimeout(() => setLiveAlert(null), 9000);
         }
       },
       (syncedList) => {
@@ -235,27 +268,77 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
     );
 
     return () => {
+      if (liveAlertTimerRef.current) {
+        window.clearTimeout(liveAlertTimerRef.current);
+      }
       unsubscribe();
     };
-  }, [currentUser?.username, currentUser?.role]);
+  }, [currentUser?.username, currentUser?.role, isTeacherOrAdmin]);
 
   const myAccountSubmissions = React.useMemo(() => {
     if (!currentUser) return [];
     const targetUser = normalizeAccountKey(currentUser.username);
-    return submissions.filter(
-      (s) => normalizeAccountKey(s.teacherUsername) === targetUser
-    );
-  }, [submissions, currentUser]);
+    return submissions.filter((s) => {
+      const subTeacher = normalizeAccountKey(s.teacherUsername);
+      if (isTeacherOrAdmin) {
+        // Hiển thị tất cả bài giao bởi giáo viên này + bài Kiểm tra thường xuyên lớp 10/11/12 học sinh nộp trực tiếp trên hệ thống
+        if (subTeacher === targetUser) return true;
+        if (!subTeacher && detectSubmissionExamMeta(s).isRegularTest) return true;
+        return false;
+      }
+      return (
+        subTeacher === targetUser ||
+        normalizeAccountKey(s.submittedByUsername) === targetUser
+      );
+    });
+  }, [submissions, currentUser, isTeacherOrAdmin]);
 
   const baseSubmissions =
     currentUser && accountScope === 'mine' ? myAccountSubmissions : submissions;
 
+  const categoryCounts = React.useMemo(() => {
+    let tn = 0;
+    let regAll = 0;
+    let reg10 = 0;
+    let reg11 = 0;
+    let reg12 = 0;
+    baseSubmissions.forEach((s) => {
+      const meta = detectSubmissionExamMeta(s);
+      if (meta.isRegularTest) {
+        regAll += 1;
+        if (meta.examGrade === '10') reg10 += 1;
+        else if (meta.examGrade === '11') reg11 += 1;
+        else if (meta.examGrade === '12') reg12 += 1;
+      } else {
+        tn += 1;
+      }
+    });
+    return { all: baseSubmissions.length, tn, regAll, reg10, reg11, reg12 };
+  }, [baseSubmissions]);
+
+  const categoryFilteredSubmissions = React.useMemo(() => {
+    if (examCategoryFilter === 'all') return baseSubmissions;
+    return baseSubmissions.filter((s) => {
+      const meta = detectSubmissionExamMeta(s);
+      if (examCategoryFilter === 'tn_thpt') return !meta.isRegularTest;
+      if (examCategoryFilter === 'regular_all') return meta.isRegularTest;
+      if (examCategoryFilter === 'regular_10') return meta.isRegularTest && meta.examGrade === '10';
+      if (examCategoryFilter === 'regular_11') return meta.isRegularTest && meta.examGrade === '11';
+      if (examCategoryFilter === 'regular_12') return meta.isRegularTest && meta.examGrade === '12';
+      return true;
+    });
+  }, [baseSubmissions, examCategoryFilter]);
+
   // Unique classes and exam codes for filtering
-  const availableClasses = Array.from(new Set(baseSubmissions.map((s) => s.studentClass))).filter(Boolean);
-  const availableExamCodes = Array.from(new Set(baseSubmissions.map((s) => s.examCode))).filter(Boolean);
+  const availableClasses = Array.from(
+    new Set(categoryFilteredSubmissions.map((s) => s.studentClass))
+  ).filter(Boolean);
+  const availableExamCodes = Array.from(
+    new Set(categoryFilteredSubmissions.map((s) => s.examCode))
+  ).filter(Boolean);
 
   // Filtered and sorted submissions
-  const filteredSubmissions = baseSubmissions
+  const filteredSubmissions = categoryFilteredSubmissions
     .filter((s) => {
       const matchClass = selectedClass === 'all' || s.studentClass === selectedClass;
       const matchExam = selectedExamCode === 'all' || s.examCode === selectedExamCode;
@@ -914,6 +997,12 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
                 <span className="text-xs font-bold uppercase tracking-wider text-emerald-900 bg-emerald-200/80 px-2 py-0.5 rounded">
                   ✓ Vừa đồng bộ bài làm mới của học sinh
                 </span>
+                {liveAlert.isRegularTest && (
+                  <span className="text-xs font-extrabold text-rose-900 bg-rose-100 border border-rose-300 px-2 py-0.5 rounded">
+                    KTTX{liveAlert.examGrade ? ` Lớp ${liveAlert.examGrade}` : ''}
+                    {liveAlert.examCode ? ` · Mã ${liveAlert.examCode}` : ''}
+                  </span>
+                )}
                 {liveAlert.teacherUsername && (
                   <span className="text-xs font-bold text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded font-mono">
                     Tài khoản giao bài: @{liveAlert.teacherUsername}
@@ -925,8 +1014,16 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
               </div>
               <p className="text-sm font-semibold text-slate-900 mt-0.5">
                 Thí sinh <strong className="text-emerald-900">{liveAlert.studentName}</strong> (Lớp{' '}
-                <strong className="text-emerald-900">{liveAlert.studentClass}</strong>) vừa nộp bài và đạt{' '}
-                <span className="text-emerald-800 font-extrabold text-base">{liveAlert.totalScore}/10,0</span> điểm. Kết quả và chi tiết bài làm đã được đồng bộ vào bảng điểm!
+                <strong className="text-emerald-900">{liveAlert.studentClass}</strong>) vừa nộp{' '}
+                {liveAlert.isRegularTest ? (
+                  <strong className="text-rose-800">
+                    bài Kiểm tra thường xuyên{liveAlert.examGrade ? ` Lớp ${liveAlert.examGrade}` : ''}
+                  </strong>
+                ) : (
+                  'bài thi'
+                )}{' '}
+                và đạt{' '}
+                <span className="text-emerald-800 font-extrabold text-base">{liveAlert.totalScore.toFixed(2)}/10,0</span> điểm. Kết quả đã đồng bộ theo thời gian thực vào bảng điểm!
               </p>
             </div>
           </div>
@@ -1051,67 +1148,111 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
       </div>
 
       {/* Filter and Search Controls */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Class Filter */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 font-medium">Lớp:</span>
-            <select
-              value={selectedClass}
-              onChange={(e) => setSelectedClass(e.target.value)}
-              className="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
-            >
-              <option value="all">Tất cả các lớp ({baseSubmissions.length})</option>
-              {availableClasses.map((cls) => (
-                <option key={cls} value={cls}>
-                  Lớp {cls}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Exam Code Filter */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 font-medium">Mã đề:</span>
-            <select
-              value={selectedExamCode}
-              onChange={(e) => setSelectedExamCode(e.target.value)}
-              className="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
-            >
-              <option value="all">Tất cả mã đề</option>
-              {availableExamCodes.map((code) => (
-                <option key={code} value={code}>
-                  Mã đề {code}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Sort By */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 font-medium">Sắp xếp:</span>
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-              className="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
-            >
-              <option value="scoreDesc">Điểm cao nhất trước</option>
-              <option value="scoreAsc">Điểm thấp nhất trước</option>
-              <option value="timeDesc">Mới nộp bài gần đây</option>
-            </select>
-          </div>
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3 text-xs">
+        {/* Quick Exam Category / Regular Test Grade Filter */}
+        <div className="flex flex-wrap items-center gap-1.5 pb-3 border-b border-slate-100">
+          <span className="text-slate-500 font-bold mr-1">Phân loại đề:</span>
+          {(
+            [
+              { key: 'all', label: 'Tất cả', count: categoryCounts.all, activeCls: 'bg-slate-900 text-white border-slate-900' },
+              { key: 'regular_10', label: 'KTTX Lớp 10', count: categoryCounts.reg10, activeCls: 'bg-rose-700 text-white border-rose-700' },
+              { key: 'regular_11', label: 'KTTX Lớp 11', count: categoryCounts.reg11, activeCls: 'bg-amber-700 text-white border-amber-700' },
+              { key: 'regular_12', label: 'KTTX Lớp 12', count: categoryCounts.reg12, activeCls: 'bg-sky-700 text-white border-sky-700' },
+              { key: 'regular_all', label: 'Tất cả KTTX', count: categoryCounts.regAll, activeCls: 'bg-indigo-700 text-white border-indigo-700' },
+              { key: 'tn_thpt', label: 'TN.THPT', count: categoryCounts.tn, activeCls: 'bg-emerald-700 text-white border-emerald-700' },
+            ] as const
+          ).map((tab) => {
+            const isActive = examCategoryFilter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => {
+                  setExamCategoryFilter(tab.key);
+                  setSelectedClass('all');
+                  setSelectedExamCode('all');
+                }}
+                className={`px-2.5 py-1 rounded-lg font-bold border transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  isActive
+                    ? tab.activeCls
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${
+                    isActive ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
-        {/* Search Input */}
-        <div className="relative min-w-[200px]">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm theo tên học sinh, SBD..."
-            className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:bg-white text-slate-800 placeholder:text-slate-400"
-          />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Class Filter */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 font-medium">Lớp:</span>
+              <select
+                value={selectedClass}
+                onChange={(e) => setSelectedClass(e.target.value)}
+                className="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              >
+                <option value="all">Tất cả các lớp ({categoryFilteredSubmissions.length})</option>
+                {availableClasses.map((cls) => (
+                  <option key={cls} value={cls}>
+                    Lớp {cls}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Exam Code Filter */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 font-medium">Mã đề:</span>
+              <select
+                value={selectedExamCode}
+                onChange={(e) => setSelectedExamCode(e.target.value)}
+                className="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              >
+                <option value="all">Tất cả mã đề</option>
+                {availableExamCodes.map((code) => (
+                  <option key={code} value={code}>
+                    Mã đề {code}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Sort By */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 font-medium">Sắp xếp:</span>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as any)}
+                className="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              >
+                <option value="scoreDesc">Điểm cao nhất trước</option>
+                <option value="scoreAsc">Điểm thấp nhất trước</option>
+                <option value="timeDesc">Mới nộp bài gần đây</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Search Input */}
+          <div className="relative min-w-[200px]">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm theo tên học sinh, SBD..."
+              className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:bg-white text-slate-800 placeholder:text-slate-400"
+            />
+          </div>
         </div>
       </div>
 
@@ -1216,9 +1357,21 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
                 <th className="py-3 px-3.5">Họ và Tên Học Sinh</th>
                 <th className="py-3 px-3.5">Lớp</th>
                 <th className="py-3 px-3.5">SBD</th>
-                <th className="py-3 px-3.5">Mã Đề</th>
-                <th className="py-3 px-3.5 text-right">Phần I (/6,0)</th>
-                <th className="py-3 px-3.5 text-right">Phần II (/4,0)</th>
+                <th className="py-3 px-3.5">Mã Đề / Loại</th>
+                <th className="py-3 px-3.5 text-right">
+                  {examCategoryFilter.startsWith('regular')
+                    ? 'Phần I (/8,0)'
+                    : examCategoryFilter === 'tn_thpt'
+                    ? 'Phần I (/6,0)'
+                    : 'Phần I (TN)'}
+                </th>
+                <th className="py-3 px-3.5 text-right">
+                  {examCategoryFilter.startsWith('regular')
+                    ? 'Phần II (/2,0)'
+                    : examCategoryFilter === 'tn_thpt'
+                    ? 'Phần II (/4,0)'
+                    : 'Phần II (Đ/S)'}
+                </th>
                 <th className="py-3 px-3.5 text-right">Tổng Điểm</th>
                 <th className="py-3 px-3.5 text-center">Xếp Loại</th>
                 <th className="py-3 px-3.5 text-center">Bài Làm Học Sinh</th>
@@ -1346,21 +1499,54 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
                       <td className="py-3 px-3.5 font-mono text-slate-500">
                         {sub.studentId || '—'}
                       </td>
-                      <td className="py-3 px-3.5 font-mono font-bold text-slate-700">
-                        {sub.examCode}
+                      <td className="py-3 px-3.5 font-mono font-bold text-slate-700 whitespace-nowrap">
+                        {(() => {
+                          const rowMeta = detectSubmissionExamMeta(sub);
+                          const badgeCls =
+                            rowMeta.examGrade === '10'
+                              ? 'bg-rose-50 text-rose-800 border-rose-200'
+                              : rowMeta.examGrade === '11'
+                              ? 'bg-amber-50 text-amber-900 border-amber-200'
+                              : rowMeta.examGrade === '12'
+                              ? 'bg-sky-50 text-sky-900 border-sky-200'
+                              : 'bg-indigo-50 text-indigo-800 border-indigo-200';
+                          return (
+                            <div className="flex flex-col items-start gap-0.5">
+                              <span>{sub.examCode}</span>
+                              {rowMeta.isRegularTest ? (
+                                <span
+                                  className={`font-sans text-[10px] font-bold px-1.5 py-0.2 rounded border ${badgeCls}`}
+                                >
+                                  KTTX{rowMeta.examGrade ? ` Lớp ${rowMeta.examGrade}` : ''}
+                                </span>
+                              ) : (
+                                <span className="font-sans text-[10px] font-semibold px-1.5 py-0.2 rounded border bg-emerald-50 text-emerald-800 border-emerald-200">
+                                  TN.THPT
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
-                      <td className="py-3 px-3.5 text-right font-mono tabular-nums">
-                        {sub.partIScore.toFixed(2)}{' '}
-                        <span className="text-[10px] text-slate-400 font-normal">
-                          ({sub.partICorrectCount}/24)
-                        </span>
-                      </td>
-                      <td className="py-3 px-3.5 text-right font-mono tabular-nums">
-                        {sub.partIIScore.toFixed(2)}{' '}
-                        <span className="text-[10px] text-slate-400 font-normal">
-                          ({sub.partIICorrectCount}/16)
-                        </span>
-                      </td>
+                      {(() => {
+                        const rowMeta = detectSubmissionExamMeta(sub);
+                        return (
+                          <>
+                            <td className="py-3 px-3.5 text-right font-mono tabular-nums whitespace-nowrap">
+                              {sub.partIScore.toFixed(2)}{' '}
+                              <span className="text-[10px] text-slate-400 font-normal">
+                                ({sub.partICorrectCount}/{rowMeta.partITotalCount})
+                              </span>
+                            </td>
+                            <td className="py-3 px-3.5 text-right font-mono tabular-nums whitespace-nowrap">
+                              {sub.partIIScore.toFixed(2)}{' '}
+                              <span className="text-[10px] text-slate-400 font-normal">
+                                ({sub.partIICorrectCount}/{rowMeta.partIITotalStatements})
+                              </span>
+                            </td>
+                          </>
+                        );
+                      })()}
                       <td className="py-3 px-3.5 text-right font-mono font-extrabold text-sm tabular-nums">
                         <span
                           className={

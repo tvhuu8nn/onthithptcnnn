@@ -17,11 +17,15 @@ import { DocumentTable } from './DocumentTable';
 import { DocumentChart } from './DocumentChart';
 import { extractTableAndCitationFromBlock } from '../data/provincialAndOfficialExams';
 import { getExamScoringConfig } from '../utils/scoring';
+import { ScoreSyncState } from '../types/submission';
+import { detectSubmissionExamMeta } from '../services/submissionService';
 
 interface ExamResultViewProps {
   exam: Exam;
   answers: UserExamAnswers;
   result: ExamResultSummary;
+  syncState?: ScoreSyncState;
+  onRetrySync?: () => void;
   onRetake: () => void;
   onBackToHome: () => void;
   onPrint: () => void;
@@ -39,6 +43,8 @@ export const ExamResultView: React.FC<ExamResultViewProps> = ({
   exam,
   answers,
   result,
+  syncState,
+  onRetrySync,
   onRetake,
   onBackToHome,
   onPrint,
@@ -157,44 +163,113 @@ export const ExamResultView: React.FC<ExamResultViewProps> = ({
       </div>
 
       {/* Admin Scoreboard Sync Confirmation Card */}
-      <div className="bg-gradient-to-r from-emerald-900 via-emerald-950 to-slate-900 text-white rounded-2xl p-5 border border-emerald-700 shadow-md">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-emerald-700/80 flex items-center justify-center shrink-0 border border-emerald-500 shadow-sm">
-              <CheckCircle2 className="w-6 h-6 text-emerald-200" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-300 bg-emerald-800/80 px-2 py-0.5 rounded border border-emerald-600/50">
-                  ✓ Đã Lưu Vào Thẻ Bảng Điểm
-                </span>
-                <span className="text-xs text-emerald-300/90 font-medium">
-                  Đồng bộ tức thì
-                </span>
+      {(() => {
+        const subMeta = detectSubmissionExamMeta({
+          examId: exam.id,
+          examCode: exam.code,
+          examTitle: exam.title,
+          examCategory: exam.category,
+          examGrade: exam.grade,
+        });
+        const syncStatus = syncState?.status || 'synced';
+        const isError = syncStatus === 'error';
+        const isPending = syncStatus === 'syncing' || syncStatus === 'retrying';
+        const kttxLabel = subMeta.isRegularTest
+          ? `Kiểm tra thường xuyên${subMeta.examGrade ? ` Lớp ${subMeta.examGrade}` : ''}`
+          : 'Đề thi TN.THPT';
+
+        return (
+          <div
+            className={`text-white rounded-2xl p-5 border shadow-md ${
+              isError
+                ? 'bg-gradient-to-r from-amber-900 via-rose-950 to-slate-900 border-amber-500'
+                : 'bg-gradient-to-r from-emerald-900 via-emerald-950 to-slate-900 border-emerald-700'
+            }`}
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start sm:items-center gap-3.5">
+                <div
+                  className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border shadow-sm ${
+                    isError
+                      ? 'bg-amber-700/80 border-amber-400'
+                      : 'bg-emerald-700/80 border-emerald-500'
+                  }`}
+                >
+                  {isPending ? (
+                    <RefreshCw className="w-5 h-5 text-emerald-200 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="w-6 h-6 text-emerald-200" />
+                  )}
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${
+                        isError
+                          ? 'text-amber-200 bg-amber-900/80 border-amber-500/60'
+                          : isPending
+                          ? 'text-sky-200 bg-sky-900/80 border-sky-500/60'
+                          : 'text-emerald-300 bg-emerald-800/80 border-emerald-600/50'
+                      }`}
+                    >
+                      {isError
+                        ? '⚠ Chưa Đồng Bộ Lên Máy Chủ'
+                        : isPending
+                        ? '⏳ Đang Đồng Bộ Về Bảng Điểm...'
+                        : '✓ Đã Đồng Bộ Về Bảng Điểm'}
+                    </span>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-white/10 text-amber-200 border border-white/15">
+                      {kttxLabel}
+                    </span>
+                    {syncState?.syncedAt && !isError && !isPending && (
+                      <span className="text-xs text-emerald-300/90 font-medium">
+                        Thời gian thực · {new Date(syncState.syncedAt).toLocaleTimeString('vi-VN')}
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="text-sm sm:text-base font-bold text-white mt-1">
+                    {isError
+                      ? syncState?.message ||
+                        'Mạng đang chập chờn, điểm tạm lưu trên máy. Nhấn "Gửi Lại Điểm" để đồng bộ về Bảng Điểm.'
+                      : isPending
+                      ? syncState?.message ||
+                        'Đang đồng bộ điểm số và bài làm về Bảng Điểm giáo viên theo thời gian thực...'
+                      : `Điểm số ${kttxLabel} đã được đồng bộ trực tiếp về Bảng Điểm`}
+                  </h2>
+                  <p className="text-xs text-emerald-100/90 mt-0.5">
+                    Thí sinh: <strong className="text-white font-semibold">{studentDisplayName}</strong> · Lớp:{' '}
+                    <strong className="text-white font-semibold">{studentDisplayClass}</strong>
+                    {result.studentInfo?.studentId ? ` · SBD: ${result.studentInfo.studentId}` : ''} · Tổng điểm:{' '}
+                    <span className="font-extrabold text-amber-300 text-sm">{result.totalScore.toFixed(2)}/10,0</span> (Xếp loại {rank.title}).
+                  </p>
+                </div>
               </div>
-              <h2 className="text-sm sm:text-base font-bold text-white mt-1">
-                Điểm số bài thi đã được cập nhật trực tiếp vào hệ thống quản lý của Giáo viên
-              </h2>
-              <p className="text-xs text-emerald-100/90 mt-0.5">
-                Thí sinh: <strong className="text-white font-semibold">{result.studentInfo?.name || 'Học sinh'}</strong> · Lớp:{' '}
-                <strong className="text-white font-semibold">{result.studentInfo?.studentClass || '12A1'}</strong>
-                {result.studentInfo?.studentId ? ` · SBD: ${result.studentInfo.studentId}` : ''} · Tổng điểm:{' '}
-                <span className="font-extrabold text-amber-300 text-sm">{result.totalScore.toFixed(2)}/10,0</span> (Xếp loại {rank.title}).
-              </p>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {isError && onRetrySync && (
+                  <button
+                    type="button"
+                    onClick={onRetrySync}
+                    className="px-4 py-2.5 text-xs font-bold text-amber-950 bg-amber-300 hover:bg-amber-200 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                    <span>Gửi Lại Điểm</span>
+                  </button>
+                )}
+                {onViewAdmin && (
+                  <button
+                    onClick={onViewAdmin}
+                    className="px-4 py-2.5 text-xs font-bold text-emerald-950 bg-emerald-200 hover:bg-emerald-100 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 shrink-0 border border-emerald-300 cursor-pointer"
+                  >
+                    <span>Xem Bảng Điểm</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
-
-          {onViewAdmin && (
-            <button
-              onClick={onViewAdmin}
-              className="px-4 py-2.5 text-xs font-bold text-emerald-950 bg-emerald-200 hover:bg-emerald-100 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 shrink-0 border border-emerald-300 cursor-pointer"
-            >
-              <span>Xem Bảng Điểm</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-      </div>
+        );
+      })()}
 
       {/* Hero Score Overview */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">

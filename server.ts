@@ -6426,19 +6426,80 @@ app.post('/api/submissions', async (req: Request, res: Response) => {
     }
   }
 
+  const rawExamTitle = String(
+    body.examTitle || 'Đề Thi Tốt Nghiệp THPT Môn Công Nghệ Nông Nghiệp'
+  ).trim();
+  const isRegularTestServer =
+    body.examCategory === 'regular_test' ||
+    /^kttx-/i.test(rawExamId) ||
+    /^tx(10|11|12)/i.test(rawExamCode) ||
+    /kiểm tra thường xuyên/i.test(rawExamTitle);
+
+  let detectedExamGrade: '10' | '11' | '12' | undefined;
+  const rawBodyGrade = String(body.examGrade || '').trim();
+  if (rawBodyGrade === '10' || rawBodyGrade === '11' || rawBodyGrade === '12') {
+    detectedExamGrade = rawBodyGrade;
+  } else if (
+    /^tx10/i.test(rawExamCode) ||
+    /kttx-(user-)?10/i.test(rawExamId) ||
+    /lớp\s*10|công nghệ\s*10/i.test(rawExamTitle)
+  ) {
+    detectedExamGrade = '10';
+  } else if (
+    /^tx11/i.test(rawExamCode) ||
+    /kttx-(user-)?11/i.test(rawExamId) ||
+    /lớp\s*11|công nghệ\s*11/i.test(rawExamTitle)
+  ) {
+    detectedExamGrade = '11';
+  } else if (
+    /^tx12/i.test(rawExamCode) ||
+    /kttx-(user-)?12/i.test(rawExamId) ||
+    /lớp\s*12|công nghệ\s*12/i.test(rawExamTitle)
+  ) {
+    detectedExamGrade = '12';
+  } else if (isRegularTestServer) {
+    const clsVal = String(body.studentClass || '').trim();
+    if (/^10/.test(clsVal)) detectedExamGrade = '10';
+    else if (/^11/.test(clsVal)) detectedExamGrade = '11';
+    else if (/^12/.test(clsVal)) detectedExamGrade = '12';
+  }
+
+  const paperPartICount = Array.isArray(body.examPaper?.partIDetails)
+    ? body.examPaper.partIDetails.length
+    : 0;
+  const paperPartIIStatements = Array.isArray(body.examPaper?.partIIDetails)
+    ? body.examPaper.partIIDetails.reduce(
+        (acc: number, q: any) => acc + (Array.isArray(q?.statements) ? q.statements.length : 0),
+        0
+      )
+    : 0;
+  const partITotalCount =
+    (Number(body.partITotalCount) > 0 ? Number(body.partITotalCount) : 0) ||
+    paperPartICount ||
+    (isRegularTestServer ? 8 : 24);
+  const partIITotalStatements =
+    (Number(body.partIITotalStatements) > 0 ? Number(body.partIITotalStatements) : 0) ||
+    paperPartIIStatements ||
+    (isRegularTestServer ? 8 : 16);
+  const submittedByUsername = normalizeTeacherUsernameServer(body.submittedByUsername);
+
   const newSubmission = {
     id: body.id || `sub_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
     studentName: String(body.studentName).trim(),
-    studentClass: String(body.studentClass || 'Ôn THPT').trim(),
+    studentClass: String(body.studentClass || (detectedExamGrade ? `${detectedExamGrade}A1` : 'Ôn THPT')).trim(),
     studentId: body.studentId ? String(body.studentId).trim() : '',
-    examId: body.examId || 'de-chuan-01',
-    examCode: body.examCode || '101',
-    examTitle: body.examTitle || 'Đề Thi Tốt Nghiệp THPT Môn Công Nghệ Nông Nghiệp',
+    examId: rawExamId || 'de-chuan-01',
+    examCode: rawExamCode || '101',
+    examTitle: rawExamTitle,
+    examCategory: isRegularTestServer ? 'regular_test' : 'tn_thpt',
+    examGrade: detectedExamGrade,
     totalScore: Number(body.totalScore) || 0,
     partIScore: Number(body.partIScore) || 0,
     partIIScore: Number(body.partIIScore) || 0,
     partICorrectCount: Number(body.partICorrectCount) || 0,
     partIICorrectCount: Number(body.partIICorrectCount) || 0,
+    partITotalCount,
+    partIITotalStatements,
     timeSpentSeconds: Number(body.timeSpentSeconds) || 0,
     violationCount: Number(body.violationCount) || 0,
     isAutoCollected:
@@ -6448,6 +6509,7 @@ app.post('/api/submissions', async (req: Request, res: Response) => {
     autoSubmittedByTeacher: isAutoCollectedByTeacher,
     teacherUsername: teacherUsername || undefined,
     teacherName: teacherName || undefined,
+    submittedByUsername: submittedByUsername || undefined,
     submittedAt: body.submittedAt || new Date().toISOString(),
     rank: body.rank || 'Trung bình',
     examPaper: body.examPaper || undefined,
@@ -6462,19 +6524,21 @@ app.post('/api/submissions', async (req: Request, res: Response) => {
   ];
   persistSubmissionsToFile();
 
+  // Phát sự kiện thời gian thực ngay lập tức (<5ms) tới tất cả Bảng Điểm đang mở trước khi chờ DB từ xa
+  broadcastSSE('submission_added', newSubmission);
+
   // Lưu ngay vào Cloud SQL dùng chung và đồng bộ sang máy chủ đối ứng (ais-dev <-> ais-pre)
   if (!isPeerReplicatedRequest(req)) {
-    await upsertSubmissionToCloudSql(newSubmission);
+    upsertSubmissionToCloudSql(newSubmission).catch(() => {});
     replicateSubmissionUpsertToPeers(newSubmission, req).catch(() => {});
   }
-
-  // Broadcast to all connected teachers' screens immediately
-  broadcastSSE('submission_added', newSubmission);
 
   res.status(201).json({
     success: true,
     data: newSubmission,
-    message: 'Điểm bài thi đã được lưu và đồng bộ tới bảng điểm của tài khoản giáo viên thành công!',
+    message: isRegularTestServer
+      ? `Điểm Kiểm tra thường xuyên${detectedExamGrade ? ` Lớp ${detectedExamGrade}` : ''} đã được đồng bộ theo thời gian thực về Bảng Điểm!`
+      : 'Điểm bài thi đã được lưu và đồng bộ tới bảng điểm của tài khoản giáo viên thành công!',
   });
 });
 
@@ -10919,6 +10983,25 @@ function renderStudentExamHtml(exam: any, config: Record<string, any>): string {
           ''
         ).trim();
 
+        var resolvedExamGrade = String(exam.grade || '').trim();
+        if (resolvedExamGrade !== '10' && resolvedExamGrade !== '11' && resolvedExamGrade !== '12') {
+          var _idL = String(exam.id || '').toLowerCase();
+          var _cdL = String(exam.code || '').toLowerCase();
+          var _ttL = String(exam.title || '').toLowerCase();
+          if (/^tx10/.test(_cdL) || _idL.indexOf('kttx-10') !== -1 || _idL.indexOf('kttx-user-10') !== -1 || _ttL.indexOf('lớp 10') !== -1) {
+            resolvedExamGrade = '10';
+          } else if (/^tx11/.test(_cdL) || _idL.indexOf('kttx-11') !== -1 || _idL.indexOf('kttx-user-11') !== -1 || _ttL.indexOf('lớp 11') !== -1) {
+            resolvedExamGrade = '11';
+          } else if (/^tx12/.test(_cdL) || _idL.indexOf('kttx-12') !== -1 || _idL.indexOf('kttx-user-12') !== -1 || _ttL.indexOf('lớp 12') !== -1) {
+            resolvedExamGrade = '12';
+          } else {
+            resolvedExamGrade = '';
+          }
+        }
+        var totalPartIStmts = (exam.partII || []).reduce(function(acc, q) {
+          return acc + ((q && q.statements && q.statements.length) || 0);
+        }, 0);
+
         var submissionPayloadObj = {
           id: 'sub_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
           studentName: studentName,
@@ -10927,11 +11010,15 @@ function renderStudentExamHtml(exam: any, config: Record<string, any>): string {
           examId: exam.id,
           examCode: exam.code,
           examTitle: exam.title,
+          examCategory: isRegularTestMode ? 'regular_test' : 'tn_thpt',
+          examGrade: resolvedExamGrade || undefined,
           totalScore: totalScore,
           partIScore: partIScore,
           partIIScore: partIIScore,
           partICorrectCount: partICorrectCount,
           partIICorrectCount: partIICorrectCount,
+          partITotalCount: (exam.partI || []).length || (isRegularTestMode ? 8 : 24),
+          partIITotalStatements: totalPartIStmts || (isRegularTestMode ? 8 : 16),
           timeSpentSeconds: timeSpentSeconds,
           violationCount: violationCount,
           isAutoCollected: Boolean(isAutoCollect || isTeacherEnded || isAutoCollectedBySystem || violationCount >= MAX_VIOLATIONS),

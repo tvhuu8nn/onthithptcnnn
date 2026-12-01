@@ -45,11 +45,15 @@ export interface StudentSubmission {
   examId: string;
   examCode: string;
   examTitle: string;
+  examCategory?: 'regular_test' | 'tn_thpt' | string;
+  examGrade?: '10' | '11' | '12';
   totalScore: number; // / 10.0
-  partIScore: number; // / 6.0
-  partIIScore: number; // / 4.0
-  partICorrectCount: number; // / 24
-  partIICorrectCount: number; // / 16
+  partIScore: number; // / 6.0 (TN.THPT) hoặc / 8.0 (KTTX)
+  partIIScore: number; // / 4.0 (TN.THPT) hoặc / 2.0 (KTTX)
+  partICorrectCount: number; // / 24 (TN.THPT) hoặc / 8 (KTTX)
+  partIICorrectCount: number; // / 16 (TN.THPT) hoặc / 8 (KTTX)
+  partITotalCount?: number;
+  partIITotalStatements?: number;
   timeSpentSeconds: number;
   submittedAt: string; // ISO 8601
   rank: 'Xuất sắc' | 'Giỏi' | 'Khá' | 'Trung bình' | 'Cần cố gắng';
@@ -59,6 +63,7 @@ export interface StudentSubmission {
   autoSubmittedByTeacher?: boolean;
   teacherUsername?: string;
   teacherName?: string;
+  submittedByUsername?: string;
   examPaper?: StudentExamPaper;
 }
 

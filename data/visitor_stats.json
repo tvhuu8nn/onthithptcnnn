@@ -1,5 +1,5 @@
 {
-  "totalVisits": 24,
+  "totalVisits": 27,
   "uniqueVisitorIds": [
     "vis_1795346608331_ayxjh90"
   ],
@@ -8,15 +8,16 @@
     "2026-11-26": 2,
     "2026-11-27": 5,
     "2026-11-28": 4,
-    "2026-11-29": 4
+    "2026-11-29": 4,
+    "2026-11-30": 3
   },
-  "hourlyVisitsDate": "2026-11-26",
+  "hourlyVisitsDate": "2026-12-01",
   "hourlyVisits": {},
   "tabViews": {
     "exams": 19,
     "chapter_review": 1,
-    "mistakes": 1,
-    "admin": 1,
+    "mistakes": 2,
+    "admin": 2,
     "users": 0,
     "traffic": 0,
     "handbook": 0,
@@ -26,10 +27,58 @@
     "official_exams": 1,
     "grade11": 2,
     "grade12": 1,
-    "home": 14,
+    "home": 18,
     "grade10": 5
   },
   "visitLogs": [
+    {
+      "id": "vlog_1796044591369_269",
+      "sessionId": "sess_1796044591483_hqaa97",
+      "visitorId": "vis_1795346608331_ayxjh90",
+      "username": "admin",
+      "fullName": "Trần Văn Hữu",
+      "role": "admin",
+      "studentClass": "Tổ Công Nghệ Nông nghiệp",
+      "tab": "home",
+      "tabLabel": "Trang Chủ",
+      "action": "Nhấp vào link truy cập Web App",
+      "deviceType": "Máy tính (PC/Laptop)",
+      "browser": "Google Chrome",
+      "os": "Windows",
+      "timestamp": "2026-11-30T13:16:31.369Z"
+    },
+    {
+      "id": "vlog_1796039320164_657",
+      "sessionId": "sess_1796039320083_cv7w7b",
+      "visitorId": "vis_1795346608331_ayxjh90",
+      "username": "admin",
+      "fullName": "Trần Văn Hữu",
+      "role": "admin",
+      "studentClass": "Tổ Công Nghệ Nông nghiệp",
+      "tab": "home",
+      "tabLabel": "Trang Chủ",
+      "action": "Nhấp vào link truy cập Web App",
+      "deviceType": "Máy tính (PC/Laptop)",
+      "browser": "Google Chrome",
+      "os": "Windows",
+      "timestamp": "2026-11-30T11:48:40.164Z"
+    },
+    {
+      "id": "vlog_1796039270196_435",
+      "sessionId": "sess_1796039270283_294xk8",
+      "visitorId": "vis_1795346608331_ayxjh90",
+      "username": "admin",
+      "fullName": "Trần Văn Hữu",
+      "role": "admin",
+      "studentClass": "Tổ Công Nghệ Nông nghiệp",
+      "tab": "home",
+      "tabLabel": "Trang Chủ",
+      "action": "Nhấp vào link truy cập Web App",
+      "deviceType": "Máy tính (PC/Laptop)",
+      "browser": "Google Chrome",
+      "os": "Windows",
+      "timestamp": "2026-11-30T11:47:50.195Z"
+    },
     {
       "id": "vlog_1795919186040_342",
       "sessionId": "sess_1795919187195_o4cxm1",

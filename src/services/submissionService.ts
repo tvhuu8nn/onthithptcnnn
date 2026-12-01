@@ -4,6 +4,7 @@ import {
   StudentExamPaper,
   StudentAnswerPartIDetail,
   StudentAnswerPartIIDetail,
+  ScoreSyncState,
 } from '../types/submission';
 import { MOCK_EXAMS } from '../data/mockExams';
 import { ALL_BUILTIN_EXAMS } from '../utils/qrExamShare';
@@ -12,10 +13,107 @@ import {
   subscribeRealtimeEvent,
   notifyLocalDomainChange,
 } from './realtimeSyncService';
-import { calculatePartIIQuestionScore, getExamScoringConfig } from '../utils/scoring';
+import { calculatePartIIQuestionScore, getExamScoringConfig, isRegularTestExam } from '../utils/scoring';
 
 const LOCAL_STORAGE_KEY = 'agritech_student_submissions_db';
 const LOCAL_DELETED_IDS_KEY = 'agritech_deleted_submission_ids_v1';
+
+// Giữ tạm bài nộp vừa gửi trong lúc request POST đang bay lên server để polling không ghi đè mất
+const pendingLocalSubmissionsMap = new Map<string, { submission: StudentSubmission; createdAt: number }>();
+
+export interface SubmissionExamMeta {
+  isRegularTest: boolean;
+  examCategory: 'regular_test' | 'tn_thpt';
+  examGrade?: '10' | '11' | '12';
+  partITotalCount: number;
+  partIITotalStatements: number;
+  partIMaxScore: number;
+  partIIMaxScore: number;
+}
+
+export function detectSubmissionExamMeta(sub: {
+  examId?: string;
+  examCode?: string;
+  examTitle?: string;
+  examCategory?: string;
+  examGrade?: '10' | '11' | '12' | string;
+  partITotalCount?: number;
+  partIITotalStatements?: number;
+  studentClass?: string;
+  examPaper?: StudentExamPaper;
+}): SubmissionExamMeta {
+  const isRegular =
+    sub.examCategory === 'regular_test' ||
+    isRegularTestExam({
+      id: sub.examId,
+      code: sub.examCode,
+      title: sub.examTitle,
+      category: sub.examCategory,
+    });
+
+  let grade: '10' | '11' | '12' | undefined;
+  const rawGrade = String(sub.examGrade || '').trim();
+  if (rawGrade === '10' || rawGrade === '11' || rawGrade === '12') {
+    grade = rawGrade;
+  } else {
+    const idStr = String(sub.examId || '').toLowerCase();
+    const codeStr = String(sub.examCode || '').toUpperCase();
+    const titleStr = String(sub.examTitle || '').toLowerCase();
+    const clsStr = String(sub.studentClass || '').trim();
+    if (
+      /^tx10\b|^tx10/.test(codeStr.toLowerCase()) ||
+      idStr.includes('kttx-10') ||
+      idStr.includes('kttx-user-10') ||
+      titleStr.includes('lớp 10') ||
+      titleStr.includes('công nghệ 10')
+    ) {
+      grade = '10';
+    } else if (
+      /^tx11\b|^tx11/.test(codeStr.toLowerCase()) ||
+      idStr.includes('kttx-11') ||
+      idStr.includes('kttx-user-11') ||
+      titleStr.includes('lớp 11') ||
+      titleStr.includes('công nghệ 11')
+    ) {
+      grade = '11';
+    } else if (
+      /^tx12\b|^tx12/.test(codeStr.toLowerCase()) ||
+      idStr.includes('kttx-12') ||
+      idStr.includes('kttx-user-12') ||
+      titleStr.includes('lớp 12') ||
+      titleStr.includes('công nghệ 12')
+    ) {
+      grade = '12';
+    } else if (isRegular) {
+      if (/^10/i.test(clsStr)) grade = '10';
+      else if (/^11/i.test(clsStr)) grade = '11';
+      else if (/^12/i.test(clsStr)) grade = '12';
+    }
+  }
+
+  const paperPartICount = sub.examPaper?.partIDetails?.length || 0;
+  const paperPartIIStatements =
+    sub.examPaper?.partIIDetails?.reduce((acc, q) => acc + (q.statements?.length || 0), 0) || 0;
+
+  const partITotalCount =
+    (sub.partITotalCount && sub.partITotalCount > 0 ? sub.partITotalCount : 0) ||
+    paperPartICount ||
+    (isRegular ? 8 : 24);
+  const partIITotalStatements =
+    (sub.partIITotalStatements && sub.partIITotalStatements > 0 ? sub.partIITotalStatements : 0) ||
+    paperPartIIStatements ||
+    (isRegular ? 8 : 16);
+
+  return {
+    isRegularTest: isRegular,
+    examCategory: isRegular ? 'regular_test' : 'tn_thpt',
+    examGrade: grade,
+    partITotalCount,
+    partIITotalStatements,
+    partIMaxScore: isRegular ? 8.0 : 6.0,
+    partIIMaxScore: isRegular ? 2.0 : 4.0,
+  };
+}
 
 function getLocalDeletedIds(): Set<string> {
   if (typeof window === 'undefined') return new Set();
@@ -417,6 +515,15 @@ export async function fetchServerSubmissions(force = false): Promise<StudentSubm
               mergedMap.set(item.id, { ...existing, examPaper: item.examPaper });
             }
           });
+          // Preserve any in-flight local submission that hasn't finished POSTing to server yet
+          const nowMs = Date.now();
+          pendingLocalSubmissionsMap.forEach((entry, id) => {
+            if (deletedSet.has(id) || mergedMap.has(id) || nowMs - entry.createdAt > 120_000) {
+              pendingLocalSubmissionsMap.delete(id);
+              return;
+            }
+            mergedMap.set(id, entry.submission);
+          });
           const merged = Array.from(mergedMap.values()).sort(
             (a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()
           );
@@ -433,60 +540,11 @@ export async function fetchServerSubmissions(force = false): Promise<StudentSubm
   return getAllSubmissions();
 }
 
-/**
- * Gửi điểm và bài làm của học sinh về máy chủ quản lý chung của giáo viên
- * (Đồng bộ đa thiết bị: học sinh làm trên điện thoại, giáo viên thấy ngay điểm & bài làm trên máy tính)
- */
-export async function sendStudentScoreToAdmin(data: {
-  studentName: string;
-  studentClass: string;
-  studentId?: string;
-  examId: string;
-  examCode: string;
-  examTitle: string;
-  totalScore: number;
-  partIScore: number;
-  partIIScore: number;
-  partICorrectCount: number;
-  partIICorrectCount: number;
-  timeSpentSeconds: number;
-  violationCount?: number;
-  isAutoCollected?: boolean;
-  autoSubmittedByTeacher?: boolean;
-  teacherUsername?: string;
-  teacherName?: string;
-  examPaper?: StudentExamPaper;
-}): Promise<StudentSubmission> {
-  const normalizedTeacherUsername = data.teacherUsername
-    ? String(data.teacherUsername).replace(/^@+/, '').trim()
-    : undefined;
-
-  const newSubmission: StudentSubmission = {
-    id: `sub_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-    ...data,
-    teacherUsername: normalizedTeacherUsername,
-    submittedAt: new Date().toISOString(),
-    rank: getRankFromScore(data.totalScore),
-  };
-
-  // 1. Lưu ngay vào bộ nhớ máy học sinh và phát sự kiện giao diện
-  if (typeof window !== 'undefined') {
-    try {
-      removeLocalDeletedIds([newSubmission.id]);
-      const current = getAllSubmissions();
-      const updated = [newSubmission, ...current.filter((s) => s.id !== newSubmission.id)];
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
-      window.dispatchEvent(
-        new CustomEvent('student_submission_added', {
-          detail: newSubmission,
-        })
-      );
-    } catch (e) {
-      console.warn('LocalStorage save failed', e);
-    }
-  }
-
-  const bodyStr = JSON.stringify(newSubmission);
+async function postSubmissionToServerWithRetry(
+  submission: StudentSubmission,
+  onSyncStatusChange?: (state: ScoreSyncState) => void
+): Promise<{ synced: boolean; data: StudentSubmission; message?: string }> {
+  const bodyStr = JSON.stringify(submission);
 
   // Đồng bộ chéo sang domain đối ứng (ais-dev <-> ais-pre) để bảng điểm giáo viên luôn nhận ngay lập tức
   if (typeof window !== 'undefined') {
@@ -507,29 +565,177 @@ export async function sendStudentScoreToAdmin(data: {
     } catch {}
   }
 
-  // 2. Gửi ngay lên máy chủ trung tâm để giáo viên nhận điểm & bài làm tức thì
-  try {
-    const res = await fetch('/api/submissions?__storage_access_granted=1', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: bodyStr,
-    });
+  const maxAttempts = 3;
+  let lastErrorMessage = 'Không thể kết nối máy chủ để đồng bộ điểm.';
 
-    if (res.ok) {
-      const result = await res.json();
-      notifyLocalDomainChange('submission_added', result?.data || newSubmission);
-      if (result && result.data) {
-        return result.data;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      onSyncStatusChange?.({
+        status: attempt === 1 ? 'syncing' : 'retrying',
+        submissionId: submission.id,
+        message:
+          attempt === 1
+            ? 'Đang đồng bộ điểm số về Bảng Điểm theo thời gian thực...'
+            : `Đang thử đồng bộ lại về Bảng Điểm (lần ${attempt}/${maxAttempts})...`,
+      });
+
+      const res = await fetch('/api/submissions?__storage_access_granted=1', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: bodyStr,
+      });
+
+      if (res.ok) {
+        const result = await res.json();
+        const savedRecord: StudentSubmission = (result && result.data) || submission;
+        pendingLocalSubmissionsMap.delete(submission.id);
+        if (typeof window !== 'undefined') {
+          try {
+            const current = getAllSubmissions();
+            const updated = [savedRecord, ...current.filter((s) => s.id !== savedRecord.id)];
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
+            window.dispatchEvent(
+              new CustomEvent('student_submission_added', {
+                detail: savedRecord,
+              })
+            );
+          } catch {}
+        }
+        notifyLocalDomainChange('submission_added', savedRecord);
+        onSyncStatusChange?.({
+          status: 'synced',
+          syncedAt: new Date().toISOString(),
+          submissionId: savedRecord.id,
+          message:
+            result?.message ||
+            'Điểm số và bài làm đã được đồng bộ theo thời gian thực về Bảng Điểm!',
+        });
+        return { synced: true, data: savedRecord, message: result?.message };
       }
+
+      const errPayload = await res.json().catch(() => null);
+      if (res.status === 403 && errPayload?.sessionClosed) {
+        lastErrorMessage =
+          errPayload.error || 'Phiên thi đã kết thúc và chốt Bảng Điểm cuối cùng.';
+        break;
+      }
+      lastErrorMessage = errPayload?.error || `Máy chủ phản hồi mã lỗi ${res.status}.`;
+    } catch (err) {
+      console.warn(`Server POST attempt ${attempt} failed:`, err);
+      lastErrorMessage = 'Mạng đang chập chờn, chưa đồng bộ được lên máy chủ trung tâm.';
     }
-  } catch (err) {
-    console.warn('Server POST failed (network offline):', err);
+
+    if (attempt < maxAttempts) {
+      await new Promise((resolve) => setTimeout(resolve, 900 * attempt));
+    }
   }
 
-  notifyLocalDomainChange('submission_added', newSubmission);
-  return newSubmission;
+  notifyLocalDomainChange('submission_added', submission);
+  onSyncStatusChange?.({
+    status: 'error',
+    submissionId: submission.id,
+    message: lastErrorMessage,
+  });
+  return { synced: false, data: submission, message: lastErrorMessage };
+}
+
+/**
+ * Thử gửi đồng bộ lại một bài nộp lên máy chủ (khi mạng bị gián đoạn)
+ */
+export async function retrySyncSubmission(
+  submission: StudentSubmission,
+  onSyncStatusChange?: (state: ScoreSyncState) => void
+): Promise<boolean> {
+  pendingLocalSubmissionsMap.set(submission.id, {
+    submission,
+    createdAt: Date.now(),
+  });
+  const res = await postSubmissionToServerWithRetry(submission, onSyncStatusChange);
+  return res.synced;
+}
+
+/**
+ * Gửi điểm và bài làm của học sinh về máy chủ quản lý chung của giáo viên
+ * (Đồng bộ đa thiết bị theo thời gian thực: học sinh làm trên điện thoại/máy tính, giáo viên thấy ngay điểm & bài làm trên Bảng Điểm)
+ */
+export async function sendStudentScoreToAdmin(
+  data: {
+    studentName: string;
+    studentClass: string;
+    studentId?: string;
+    examId: string;
+    examCode: string;
+    examTitle: string;
+    examCategory?: 'regular_test' | 'tn_thpt' | string;
+    examGrade?: '10' | '11' | '12';
+    totalScore: number;
+    partIScore: number;
+    partIIScore: number;
+    partICorrectCount: number;
+    partIICorrectCount: number;
+    partITotalCount?: number;
+    partIITotalStatements?: number;
+    timeSpentSeconds: number;
+    violationCount?: number;
+    isAutoCollected?: boolean;
+    autoSubmittedByTeacher?: boolean;
+    teacherUsername?: string;
+    teacherName?: string;
+    submittedByUsername?: string;
+    examPaper?: StudentExamPaper;
+  },
+  onSyncStatusChange?: (state: ScoreSyncState) => void
+): Promise<StudentSubmission> {
+  const normalizedTeacherUsername = data.teacherUsername
+    ? String(data.teacherUsername).replace(/^@+/, '').trim()
+    : undefined;
+  const normalizedSubmittedBy = data.submittedByUsername
+    ? String(data.submittedByUsername).replace(/^@+/, '').trim()
+    : undefined;
+
+  const detectedMeta = detectSubmissionExamMeta(data);
+
+  const newSubmission: StudentSubmission = {
+    id: `sub_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    ...data,
+    examCategory: detectedMeta.examCategory,
+    examGrade: data.examGrade || detectedMeta.examGrade,
+    partITotalCount: data.partITotalCount || detectedMeta.partITotalCount,
+    partIITotalStatements: data.partIITotalStatements || detectedMeta.partIITotalStatements,
+    teacherUsername: normalizedTeacherUsername,
+    submittedByUsername: normalizedSubmittedBy,
+    submittedAt: new Date().toISOString(),
+    rank: getRankFromScore(data.totalScore),
+  };
+
+  pendingLocalSubmissionsMap.set(newSubmission.id, {
+    submission: newSubmission,
+    createdAt: Date.now(),
+  });
+
+  // 1. Lưu ngay vào bộ nhớ máy học sinh và phát sự kiện giao diện + cross-tab 0ms
+  if (typeof window !== 'undefined') {
+    try {
+      removeLocalDeletedIds([newSubmission.id]);
+      const current = getAllSubmissions();
+      const updated = [newSubmission, ...current.filter((s) => s.id !== newSubmission.id)];
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
+      window.dispatchEvent(
+        new CustomEvent('student_submission_added', {
+          detail: newSubmission,
+        })
+      );
+      notifyLocalDomainChange('submission_added', newSubmission);
+    } catch (e) {
+      console.warn('LocalStorage save failed', e);
+    }
+  }
+
+  // 2. Gửi ngay lên máy chủ trung tâm (có tự động thử lại nếu mạng chập chờn)
+  const syncRes = await postSubmissionToServerWithRetry(newSubmission, onSyncStatusChange);
+  return syncRes.data;
 }
 
 /**
@@ -801,23 +1007,28 @@ export function exportSubmissionsToCSV(submissions: StudentSubmission[], classNa
     'Ho va Ten Hoc Sinh',
     'Lop',
     'So Bao Danh (SBD)',
+    'Loai De / Khoi',
     'Ma De Thi',
     'Ten De Thi',
-    'Diem Phan I (/6.0)',
-    'So Cau TN Dung (/24)',
-    'Diem Phan II (/4.0)',
-    'So Y D/S Dung (/16)',
+    'Diem Phan I (TN)',
+    'So Cau TN Dung',
+    'Diem Phan II (D/S)',
+    'So Y D/S Dung',
     'Tong Diem (/10.0)',
     'Xep Loai',
     'Thoi Gian Lam Bai (Giay)',
     'Ngay Gio Nop Bai',
     'Tai Khoan Giao Vien Giao Bai',
-    'Bai Lam Phan I (24 Cau)',
-    'Bai Lam Phan II (4 Cau D/S)',
+    'Bai Lam Phan I',
+    'Bai Lam Phan II',
   ];
 
   const rows = submissions.map((s, idx) => {
     const paper = resolveSubmissionExamPaper(s);
+    const meta = detectSubmissionExamMeta(s);
+    const examTypeLabel = meta.isRegularTest
+      ? `KTTX${meta.examGrade ? ` Lop ${meta.examGrade}` : ''}`
+      : 'TN.THPT';
     const partISummary = paper.partIDetails
       .map((d) => `C${d.questionNumber}:${d.selectedAnswer || '-'}(${d.isCorrect ? 'Đ' : 'S'})`)
       .join(' ');
@@ -840,12 +1051,13 @@ export function exportSubmissionsToCSV(submissions: StudentSubmission[], classNa
       `"${s.studentName}"`,
       `"${s.studentClass}"`,
       `"${s.studentId || ''}"`,
+      `"${examTypeLabel}"`,
       `"${s.examCode}"`,
       `"${s.examTitle}"`,
       s.partIScore.toFixed(2),
-      s.partICorrectCount,
+      `"${s.partICorrectCount}/${meta.partITotalCount}"`,
       s.partIIScore.toFixed(2),
-      s.partIICorrectCount,
+      `"${s.partIICorrectCount}/${meta.partIITotalStatements}"`,
       s.totalScore.toFixed(2),
       `"${s.rank}"`,
       s.timeSpentSeconds,
