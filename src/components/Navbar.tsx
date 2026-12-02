@@ -242,31 +242,33 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-slate-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-4 h-16">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between gap-2 sm:gap-4 h-14 lg:h-16">
           {/* Zone 1: Wordmark */}
           <button
             onClick={() => onSelectTab('home')}
-            className="flex items-center gap-2.5 text-left focus:outline-none group shrink-0 cursor-pointer"
+            className="flex items-center gap-2 sm:gap-2.5 text-left focus:outline-none group min-w-0 shrink cursor-pointer"
           >
-            <div className="w-9 h-9 rounded-lg bg-emerald-700 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-emerald-700 text-white flex items-center justify-center font-bold text-sm sm:text-base shadow-sm shrink-0">
               NN
             </div>
             <div className="min-w-0">
-              <span className="text-xs sm:text-sm md:text-base font-extrabold text-emerald-950 tracking-tight block whitespace-nowrap leading-tight">
-                HỌC LIỆU CÔNG NGHỆ NÔNG NGHIỆP THPT
+              <span className="text-xs sm:text-sm font-extrabold text-emerald-950 tracking-tight block truncate leading-tight">
+                <span className="sm:hidden">HỌC LIỆU CNNN THPT</span>
+                <span className="hidden sm:inline lg:hidden 2xl:inline">HỌC LIỆU CÔNG NGHỆ NÔNG NGHIỆP THPT</span>
+                <span className="hidden lg:inline 2xl:hidden">CÔNG NGHỆ NÔNG NGHIỆP THPT</span>
               </span>
-              <span className="text-[10px] sm:text-[11px] text-slate-600 block leading-tight font-medium truncate max-w-[230px] sm:max-w-none">
+              <span className="hidden sm:block lg:hidden 2xl:block text-[10px] sm:text-[11px] text-slate-600 leading-tight font-medium truncate">
                 Hệ Thống Ôn Tập &amp; Luyện Đề Chuẩn Chương Trình GDPT 2018
               </span>
             </div>
           </button>
 
           {/* Zone 2: Navigation links */}
-          <nav className="hidden lg:flex items-center gap-3 xl:gap-4 text-sm font-medium text-slate-600 shrink-0">
+          <nav className="hidden lg:flex items-center gap-3 xl:gap-4 text-[13px] xl:text-sm font-medium text-slate-600 shrink-0">
             <button
               onClick={() => onSelectTab('home')}
-              className={`hover:text-emerald-700 transition-colors whitespace-nowrap shrink-0 pb-0.5 cursor-pointer flex items-center gap-1 ${
+              className={`hover:text-emerald-700 transition-colors whitespace-nowrap shrink-0 py-1 cursor-pointer flex items-center gap-1 ${
                 currentTab === 'home'
                   ? 'text-emerald-700 font-bold border-b-2 border-emerald-600'
                   : 'text-emerald-950 font-semibold'
@@ -278,7 +280,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
             <button
               onClick={() => onSelectTab('grade10')}
-              className={`hover:text-emerald-700 transition-colors whitespace-nowrap shrink-0 pb-0.5 cursor-pointer flex items-center gap-1 ${
+              className={`hover:text-emerald-700 transition-colors whitespace-nowrap shrink-0 py-1 cursor-pointer flex items-center gap-1 ${
                 currentTab === 'grade10'
                   ? 'text-emerald-700 font-bold border-b-2 border-emerald-600'
                   : 'text-emerald-900 font-medium'
@@ -290,7 +292,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
             <button
               onClick={() => onSelectTab('grade11')}
-              className={`hover:text-amber-700 transition-colors whitespace-nowrap shrink-0 pb-0.5 cursor-pointer flex items-center gap-1 ${
+              className={`hover:text-amber-700 transition-colors whitespace-nowrap shrink-0 py-1 cursor-pointer flex items-center gap-1 ${
                 currentTab === 'grade11'
                   ? 'text-amber-700 font-bold border-b-2 border-amber-600'
                   : 'text-amber-900 font-medium'
@@ -302,7 +304,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
             <button
               onClick={() => onSelectTab('grade12')}
-              className={`hover:text-teal-700 transition-colors whitespace-nowrap shrink-0 pb-0.5 cursor-pointer flex items-center gap-1 ${
+              className={`hover:text-teal-700 transition-colors whitespace-nowrap shrink-0 py-1 cursor-pointer flex items-center gap-1 ${
                 currentTab === 'grade12'
                   ? 'text-teal-700 font-bold border-b-2 border-teal-600'
                   : 'text-teal-900 font-medium'
@@ -314,7 +316,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
             <button
               onClick={() => onSelectTab('exams')}
-              className={`hover:text-emerald-700 transition-colors whitespace-nowrap shrink-0 pb-0.5 cursor-pointer flex items-center gap-1.5 ${
+              className={`hover:text-emerald-700 transition-colors whitespace-nowrap shrink-0 py-1 cursor-pointer flex items-center gap-1 ${
                 currentTab === 'exams'
                   ? 'text-emerald-700 font-bold border-b-2 border-emerald-600'
                   : 'text-emerald-950 font-semibold'
@@ -326,7 +328,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
             <button
               onClick={() => onSelectTab('mistakes')}
-              className={`hover:text-rose-700 transition-colors whitespace-nowrap shrink-0 pb-0.5 cursor-pointer ${
+              className={`hover:text-rose-700 transition-colors whitespace-nowrap shrink-0 py-1 cursor-pointer ${
                 currentTab === 'mistakes'
                   ? 'text-rose-700 font-semibold border-b-2 border-rose-600'
                   : 'text-rose-950 font-medium'
@@ -336,7 +338,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
             <button
               onClick={() => onSelectTab('admin')}
-              className={`hover:text-emerald-800 transition-colors whitespace-nowrap shrink-0 pb-0.5 cursor-pointer ${
+              className={`hover:text-emerald-800 transition-colors whitespace-nowrap shrink-0 py-1 cursor-pointer ${
                 currentTab === 'admin'
                   ? 'text-emerald-800 font-semibold border-b-2 border-emerald-700'
                   : 'text-emerald-950 font-medium'
@@ -347,24 +349,24 @@ export const Navbar: React.FC<NavbarProps> = ({
             {currentUser?.role === 'admin' && (
               <button
                 onClick={() => onSelectTab('users')}
-                className={`hover:text-emerald-800 transition-colors whitespace-nowrap shrink-0 pb-0.5 cursor-pointer flex items-center gap-1.5 ${
+                className={`hover:text-emerald-800 transition-colors whitespace-nowrap shrink-0 py-1 cursor-pointer flex items-center gap-1 ${
                   currentTab === 'users'
                     ? 'text-emerald-800 font-semibold border-b-2 border-emerald-700'
                     : 'text-slate-700 font-medium'
                 }`}
               >
-                <Users className="w-4 h-4 text-emerald-700" />
-                <span>Quản Lý Người Dùng</span>
+                <Users className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                <span>Người Dùng</span>
               </button>
             )}
           </nav>
 
           {/* Zone 3: Primary actions & User Auth */}
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {onOpenSponsorQr && (
               <button
                 onClick={onOpenSponsorQr}
-                className="px-2.5 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer text-amber-950 bg-amber-50 border border-amber-300 hover:bg-amber-100 active:scale-95"
+                className="px-2 sm:px-2.5 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer text-amber-950 bg-amber-50 border border-amber-300 hover:bg-amber-100 active:scale-95 shrink-0"
                 title='Quét cú QR nhẹ nhàng, bạn chính thức là "NHÀ TÀI TRỢ THIÊN THẦN" giúp dự án sinh tồn & phát triển'
               >
                 <img
@@ -372,30 +374,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   alt="Mã QR"
                   className="w-5 h-5 object-cover object-center rounded border border-amber-300 bg-white shrink-0"
                 />
-                <span className="hidden sm:inline font-bold">Mã QR</span>
-              </button>
-            )}
-
-            {onGenerateRandomExam && (
-              <button
-                onClick={onGenerateRandomExam}
-                className={`hidden xl:flex px-3 py-1.5 text-xs font-semibold rounded-lg shadow-2xs transition-all items-center gap-1.5 active:scale-95 cursor-pointer border ${
-                  isLoyalMember
-                    ? 'text-amber-900 bg-amber-50 hover:bg-amber-100 border-amber-300'
-                    : 'text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'
-                }`}
-                title={
-                  isLoyalMember
-                    ? 'Gói Giáo viên (50.000đ) đầy đủ tính năng 15 ngày đầu; từ ngày thứ 16 khóa Kho đề và không được tải tài liệu (Cần nâng cấp Giáo viên VIP)'
-                    : 'Tạo 4 đề mới chuẩn ma trận Bộ GD&ĐT'
-                }
-              >
-                {isLoyalMember ? (
-                  <Lock className="w-3.5 h-3.5 text-amber-600" />
-                ) : (
-                  <PlusCircle className="w-3.5 h-3.5 text-emerald-700" />
-                )}
-                <span>Tạo 4 Đề Mới</span>
+                <span className="hidden xl:inline font-bold whitespace-nowrap">Mã QR</span>
               </button>
             )}
 
@@ -403,7 +382,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {onStartExam && (
               <button
                 onClick={onStartExam}
-                className={`hidden sm:flex px-3.5 py-1.5 text-xs font-semibold rounded-lg shadow-sm transition-all items-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95 cursor-pointer ${
+                className={`hidden sm:flex px-3 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg shadow-sm transition-all items-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95 cursor-pointer ${
                   !currentUser || isLoyalMember
                     ? 'text-amber-950 bg-amber-200 hover:bg-amber-300 border border-amber-400'
                     : 'text-white bg-emerald-700 hover:bg-emerald-800'
@@ -417,9 +396,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }
               >
                 {!currentUser || isLoyalMember ? (
-                  <Lock className="w-3.5 h-3.5 text-amber-800" />
+                  <Lock className="w-3.5 h-3.5 text-amber-800 shrink-0" />
                 ) : (
-                  <FileText className="w-3.5 h-3.5" />
+                  <FileText className="w-3.5 h-3.5 shrink-0" />
                 )}
                 <span>Vào Làm Bài</span>
               </button>
@@ -496,8 +475,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                         />
                         <div
                           className={`absolute right-0 mt-2 ${
-                            isEditingProfile || isChangingPassword || isDeletingOwnAccount ? 'w-76 sm:w-84' : 'w-64'
-                          } bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 animate-in fade-in text-xs transition-all max-h-[85vh] overflow-y-auto`}
+                            isEditingProfile || isChangingPassword || isDeletingOwnAccount
+                              ? 'w-[min(calc(100vw-1.5rem),21rem)]'
+                              : 'w-[min(calc(100vw-1.5rem),16.5rem)]'
+                          } bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 animate-in fade-in text-xs transition-all max-h-[82vh] overflow-y-auto`}
                         >
                           <div className="px-3.5 py-2.5 border-b border-slate-100 bg-slate-50/60">
                             <p className="font-bold text-slate-900 text-sm">{currentUser.fullName}</p>
@@ -971,14 +952,17 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Mobile Navigation bar */}
-        <div className="flex lg:hidden items-center justify-around py-2 border-t border-slate-100 text-xs overflow-x-auto gap-2">
+        {/* Mobile & Tablet Navigation bar */}
+        <nav
+          aria-label="Điều hướng chính"
+          className="flex lg:hidden items-center justify-start md:justify-center border-t border-slate-100 text-xs overflow-x-auto no-scrollbar -mx-3 px-3 sm:-mx-6 sm:px-6 gap-1 sm:gap-2 py-1"
+        >
           <button
             onClick={() => onSelectTab('home')}
-            className={`py-1 px-2 whitespace-nowrap flex items-center gap-1 ${
+            className={`min-h-[38px] px-2.5 whitespace-nowrap shrink-0 flex items-center gap-1 border-b-2 transition-colors cursor-pointer ${
               currentTab === 'home'
-                ? 'text-emerald-700 font-bold border-b border-emerald-600'
-                : 'text-emerald-950 font-semibold'
+                ? 'text-emerald-700 font-bold border-emerald-600'
+                : 'text-emerald-950 font-semibold border-transparent'
             }`}
           >
             <Home className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
@@ -986,40 +970,40 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
           <button
             onClick={() => onSelectTab('grade10')}
-            className={`py-1 px-2 whitespace-nowrap flex items-center gap-1 ${
+            className={`min-h-[38px] px-2.5 whitespace-nowrap shrink-0 flex items-center gap-1 border-b-2 transition-colors cursor-pointer ${
               currentTab === 'grade10'
-                ? 'text-emerald-700 font-bold border-b border-emerald-600'
-                : 'text-emerald-900 font-medium'
+                ? 'text-emerald-700 font-bold border-emerald-600'
+                : 'text-emerald-900 font-medium border-transparent'
             }`}
           >
             <span>Lớp 10</span>
           </button>
           <button
             onClick={() => onSelectTab('grade11')}
-            className={`py-1 px-2 whitespace-nowrap flex items-center gap-1 ${
+            className={`min-h-[38px] px-2.5 whitespace-nowrap shrink-0 flex items-center gap-1 border-b-2 transition-colors cursor-pointer ${
               currentTab === 'grade11'
-                ? 'text-amber-700 font-bold border-b border-amber-600'
-                : 'text-amber-900 font-medium'
+                ? 'text-amber-700 font-bold border-amber-600'
+                : 'text-amber-900 font-medium border-transparent'
             }`}
           >
             <span>Lớp 11</span>
           </button>
           <button
             onClick={() => onSelectTab('grade12')}
-            className={`py-1 px-2 whitespace-nowrap flex items-center gap-1 ${
+            className={`min-h-[38px] px-2.5 whitespace-nowrap shrink-0 flex items-center gap-1 border-b-2 transition-colors cursor-pointer ${
               currentTab === 'grade12'
-                ? 'text-teal-700 font-bold border-b border-teal-600'
-                : 'text-teal-900 font-medium'
+                ? 'text-teal-700 font-bold border-teal-600'
+                : 'text-teal-900 font-medium border-transparent'
             }`}
           >
             <span>Lớp 12</span>
           </button>
           <button
             onClick={() => onSelectTab('exams')}
-            className={`py-1 px-2 whitespace-nowrap flex items-center gap-1 ${
+            className={`min-h-[38px] px-2.5 whitespace-nowrap shrink-0 flex items-center gap-1 border-b-2 transition-colors cursor-pointer ${
               currentTab === 'exams'
-                ? 'text-emerald-700 font-bold border-b border-emerald-600'
-                : 'text-emerald-950 font-semibold'
+                ? 'text-emerald-700 font-bold border-emerald-600'
+                : 'text-emerald-950 font-semibold border-transparent'
             }`}
           >
             <GraduationCap className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
@@ -1027,16 +1011,20 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
           <button
             onClick={() => onSelectTab('mistakes')}
-            className={`py-1 px-2 whitespace-nowrap ${
-              currentTab === 'mistakes' ? 'text-rose-700 font-bold border-b border-rose-600' : 'text-slate-600'
+            className={`min-h-[38px] px-2.5 whitespace-nowrap shrink-0 flex items-center border-b-2 transition-colors cursor-pointer ${
+              currentTab === 'mistakes'
+                ? 'text-rose-700 font-bold border-rose-600'
+                : 'text-slate-600 font-medium border-transparent'
             }`}
           >
             Câu Sai
           </button>
           <button
             onClick={() => onSelectTab('admin')}
-            className={`py-1 px-2 whitespace-nowrap ${
-              currentTab === 'admin' ? 'text-emerald-800 font-bold border-b border-emerald-700' : 'text-slate-600'
+            className={`min-h-[38px] px-2.5 whitespace-nowrap shrink-0 flex items-center border-b-2 transition-colors cursor-pointer ${
+              currentTab === 'admin'
+                ? 'text-emerald-800 font-bold border-emerald-700'
+                : 'text-slate-600 font-medium border-transparent'
             }`}
           >
             Bảng Điểm
@@ -1044,14 +1032,16 @@ export const Navbar: React.FC<NavbarProps> = ({
           {currentUser?.role === 'admin' && (
             <button
               onClick={() => onSelectTab('users')}
-              className={`py-1 px-2 whitespace-nowrap ${
-                currentTab === 'users' ? 'text-emerald-800 font-bold border-b border-emerald-700' : 'text-slate-600'
+              className={`min-h-[38px] px-2.5 whitespace-nowrap shrink-0 flex items-center border-b-2 transition-colors cursor-pointer ${
+                currentTab === 'users'
+                  ? 'text-emerald-800 font-bold border-emerald-700'
+                  : 'text-slate-600 font-medium border-transparent'
               }`}
             >
               Người Dùng
             </button>
           )}
-        </div>
+        </nav>
       </div>
     </header>
   );

@@ -73,12 +73,12 @@ export const ExamCard: React.FC<ExamCardProps> = ({
         </div>
       </div>
 
-      <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 flex-wrap">
+      <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
           {onAssignQr && (
             <button
               onClick={() => onAssignQr(exam)}
-              className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1 transition-colors shadow-2xs cursor-pointer ${
+              className={`px-2.5 py-2 min-h-[36px] text-xs font-semibold rounded-lg flex items-center gap-1 whitespace-nowrap transition-colors shadow-2xs cursor-pointer ${
                 isLockedCard
                   ? 'text-amber-900 bg-amber-50 border border-amber-300 hover:bg-amber-100'
                   : 'text-emerald-800 bg-white border border-emerald-300 hover:bg-emerald-50'
@@ -92,9 +92,9 @@ export const ExamCard: React.FC<ExamCardProps> = ({
               }
             >
               {isGuest || isLockedCard ? (
-                <Lock className="w-3.5 h-3.5 text-amber-600" />
+                <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
               ) : (
-                <QrCode className="w-3.5 h-3.5 text-emerald-700" />
+                <QrCode className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
               )}
               <span>Mã QR</span>
             </button>
@@ -102,7 +102,7 @@ export const ExamCard: React.FC<ExamCardProps> = ({
 
           <button
             onClick={() => onDownloadExam(exam)}
-            className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1 transition-colors shadow-2xs cursor-pointer ${
+            className={`px-2.5 py-2 min-h-[36px] text-xs font-semibold rounded-lg flex items-center gap-1 whitespace-nowrap transition-colors shadow-2xs cursor-pointer ${
               (!isGuest && !canDownload) || isLockedCard
                 ? 'text-amber-900 bg-amber-50 border border-amber-300 hover:bg-amber-100'
                 : 'text-emerald-900 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100'
@@ -116,9 +116,9 @@ export const ExamCard: React.FC<ExamCardProps> = ({
             }
           >
             {isGuest || !canDownload || isLockedCard ? (
-              <Lock className="w-3.5 h-3.5 text-amber-600" />
+              <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
             ) : (
-              <Download className="w-3.5 h-3.5 text-emerald-700" />
+              <Download className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
             )}
             <span>Tải Đề</span>
           </button>
@@ -126,7 +126,7 @@ export const ExamCard: React.FC<ExamCardProps> = ({
 
         <button
           onClick={() => onStartExam(exam)}
-          className={`px-3.5 py-1.5 text-xs font-bold active:scale-95 transition-all rounded-lg flex items-center gap-1.5 shadow-2xs group-hover:shadow-sm cursor-pointer ${
+          className={`px-3.5 py-2 min-h-[36px] text-xs font-bold active:scale-95 transition-all rounded-lg flex items-center gap-1.5 whitespace-nowrap shadow-2xs group-hover:shadow-sm cursor-pointer ml-auto ${
             isStartLocked
               ? 'text-amber-950 bg-amber-200 hover:bg-amber-300 border border-amber-400'
               : 'text-white bg-emerald-700 hover:bg-emerald-800'
@@ -141,13 +141,13 @@ export const ExamCard: React.FC<ExamCardProps> = ({
         >
           {isStartLocked ? (
             <>
-              <Lock className="w-3.5 h-3.5 text-amber-800" />
-              <span>{isGuest && requireLoginForExam ? 'Đăng nhập để làm bài' : 'Làm Bài'}</span>
+              <Lock className="w-3.5 h-3.5 text-amber-800 shrink-0" />
+              <span>{isGuest && requireLoginForExam ? 'Đăng nhập để làm' : 'Làm Bài'}</span>
             </>
           ) : (
             <>
               <span>Làm Bài</span>
-              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform shrink-0" />
             </>
           )}
         </button>

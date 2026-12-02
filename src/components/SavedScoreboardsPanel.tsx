@@ -612,34 +612,34 @@ export const SavedScoreboardsPanel: React.FC<SavedScoreboardsPanelProps> = ({
               Phổ Điểm Bản Lưu
             </h3>
           </div>
-          <div className="grid grid-cols-5 gap-2 text-center text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 text-center text-xs">
             <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-100">
               <span className="text-rose-700 block font-bold text-[11px]">Dưới 5,0</span>
-              <strong className="text-base font-mono text-rose-900 block mt-0.5">
+              <strong className="text-base font-mono tabular-nums text-rose-900 block mt-0.5">
                 {detailStats.scoreDistribution.under5} HS
               </strong>
             </div>
             <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-100">
               <span className="text-amber-700 block font-bold text-[11px]">5,0 - 6,4</span>
-              <strong className="text-base font-mono text-amber-900 block mt-0.5">
+              <strong className="text-base font-mono tabular-nums text-amber-900 block mt-0.5">
                 {detailStats.scoreDistribution.from5to65} HS
               </strong>
             </div>
             <div className="p-2.5 rounded-lg bg-sky-50 border border-sky-100">
               <span className="text-sky-700 block font-bold text-[11px]">6,5 - 7,9</span>
-              <strong className="text-base font-mono text-sky-900 block mt-0.5">
+              <strong className="text-base font-mono tabular-nums text-sky-900 block mt-0.5">
                 {detailStats.scoreDistribution.from65to8} HS
               </strong>
             </div>
             <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-100">
               <span className="text-emerald-700 block font-bold text-[11px]">8,0 - 8,9</span>
-              <strong className="text-base font-mono text-emerald-900 block mt-0.5">
+              <strong className="text-base font-mono tabular-nums text-emerald-900 block mt-0.5">
                 {detailStats.scoreDistribution.from8to9} HS
               </strong>
             </div>
-            <div className="p-2.5 rounded-lg bg-teal-50 border border-teal-100">
+            <div className="p-2.5 rounded-lg bg-teal-50 border border-teal-100 col-span-2 sm:col-span-2 lg:col-span-1">
               <span className="text-teal-700 block font-bold text-[11px]">9,0 - 10,0</span>
-              <strong className="text-base font-mono text-teal-900 block mt-0.5">
+              <strong className="text-base font-mono tabular-nums text-teal-900 block mt-0.5">
                 {detailStats.scoreDistribution.from9to10} HS
               </strong>
             </div>

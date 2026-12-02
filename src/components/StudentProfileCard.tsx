@@ -66,16 +66,16 @@ export const StudentProfileCard: React.FC<StudentProfileCardProps> = ({
           <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold shrink-0">
             <UserCheck className="w-5 h-5 text-emerald-700" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-tight">
-                Thẻ Học Sinh Tự Nhập Họ Tên & Lớp
+                Thẻ Học Sinh Tự Nhập Họ Tên &amp; Lớp
               </h3>
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                Tự nhập thông tin
+              <span className="text-[11px] font-semibold text-emerald-700">
+                · Tự nhập thông tin
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 mt-0.5">
+            <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 leading-relaxed">
               Học sinh tự điền họ tên và lớp. Thông tin này sẽ tự động gắn vào bài thi, phiếu kết quả và Bảng Điểm Quản Trị của Thầy/Cô.
             </p>
           </div>
@@ -223,12 +223,12 @@ export const StudentProfileCard: React.FC<StudentProfileCardProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-            <span className="text-[11px] text-emerald-800 font-medium">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+            <span className="text-[11px] sm:text-xs text-emerald-800 font-medium leading-relaxed">
               ✓ Thông tin sẽ được lưu trên máy của em và tự động điền khi vào làm bất kỳ bài thi nào.
             </span>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-end gap-2 shrink-0">
               {profile.name && (
                 <button
                   type="button"
@@ -239,14 +239,14 @@ export const StudentProfileCard: React.FC<StudentProfileCardProps> = ({
                     setIsEditing(false);
                     setValidationError('');
                   }}
-                  className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors text-xs font-medium"
+                  className="px-3.5 py-2 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors text-xs font-medium cursor-pointer"
                 >
                   Hủy bỏ
                 </button>
               )}
               <button
                 type="submit"
-                className="px-4 py-2 font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors shadow-2xs text-xs active:scale-95"
+                className="w-full sm:w-auto px-4 py-2.5 font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors shadow-2xs text-xs active:scale-95 cursor-pointer"
               >
                 Lưu Thẻ Thí Sinh
               </button>

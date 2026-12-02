@@ -805,64 +805,51 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-7">
       {/* Top Banner and Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 uppercase tracking-wide mb-1">
-            <ShieldCheck className="w-4 h-4 text-emerald-700" />
-            <span>Trung Tâm Quản Lý Giáo Viên & Khảo Thí</span>
+      <div className="space-y-4 border-b border-slate-200 pb-5">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800 uppercase tracking-wide mb-1">
+              <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span>Trung Tâm Quản Lý Giáo Viên &amp; Khảo Thí</span>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
+              Bảng Điểm &amp; Lưu Trữ Bài Làm Học Sinh
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600 mt-1">
+              Theo dõi phổ điểm, kết quả thi và xem lại chi tiết toàn bộ bài làm của từng học sinh nộp về hệ thống.
+            </p>
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
-            Bảng Điểm & Lưu Trữ Bài Làm Học Sinh
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600 mt-1">
-            Theo dõi phổ điểm, kết quả thi và xem lại chi tiết toàn bộ bài làm của từng học sinh nộp về hệ thống.
-          </p>
-          <div className="flex flex-wrap items-center gap-2 mt-2">
-            {!currentUser && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
-                <Lock className="w-3 h-3 text-amber-700" />
-                <span>Chế độ chỉ xem (Đăng nhập để thao tác dữ liệu)</span>
-              </span>
-            )}
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
-              <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
-              <Wifi className="w-3 h-3 text-emerald-700" />
-              <span>Đồng bộ điểm & bài làm trực tiếp</span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 shrink-0">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
+              <Wifi className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+              <span>Đồng bộ điểm &amp; bài làm trực tiếp</span>
             </span>
-            <span className="text-[11px] text-slate-500">
-              Cập nhật lần cuối: {lastSyncedAt.toLocaleTimeString('vi-VN')}
+            <span aria-hidden="true">·</span>
+            <span className="tabular-nums">
+              Cập nhật: {lastSyncedAt.toLocaleTimeString('vi-VN')}
             </span>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
           {(!currentUser || isTeacherOrAdmin) && (
             <button
               type="button"
               onClick={openEndSessionModal}
-              className="px-3.5 py-2 text-xs font-extrabold text-white bg-rose-600 hover:bg-rose-700 rounded-lg transition-colors flex items-center gap-1.5 shadow-sm border border-rose-700 cursor-pointer"
+              className="min-h-[40px] px-3 sm:px-3.5 py-2 text-xs font-extrabold text-white bg-rose-600 hover:bg-rose-700 rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-sm border border-rose-700 cursor-pointer whitespace-nowrap"
               title="Dừng đồng hồ đếm ngược, tự động thu bài học sinh chưa kịp nộp, khóa link QR và chốt Bảng Điểm cuối cùng"
             >
               <StopCircle className="w-4 h-4 text-white shrink-0" />
-              <span>Kết thúc bài thi ngay</span>
+              <span className="truncate">Kết thúc bài thi</span>
             </button>
           )}
-          <button
-            onClick={handleManualRefresh}
-            disabled={isSyncing}
-            className="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
-            title="Làm mới bảng điểm từ máy chủ trung tâm"
-          >
-            <RefreshCw className={`w-4 h-4 text-emerald-700 ${isSyncing ? 'animate-spin' : ''}`} />
-            <span>{isSyncing ? 'Đang tải...' : 'Làm Mới'}</span>
-          </button>
           <button
             type="button"
             disabled={myAccountSubmissions.length === 0}
             onClick={() => setIsSaveModalOpen(true)}
-            className="px-3.5 py-2 text-xs font-extrabold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors flex items-center gap-1.5 shadow-sm border border-emerald-800 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            className="min-h-[40px] px-3 sm:px-3.5 py-2 text-xs font-extrabold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-sm border border-emerald-800 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
             title={
               myAccountSubmissions.length > 0
                 ? 'Lưu cố định bảng điểm hiện tại vào kho lưu trữ để xem lại bất cứ lúc nào'
@@ -870,31 +857,40 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
             }
           >
             <Save className="w-4 h-4 text-amber-300 shrink-0" />
-            <span>Lưu Bảng Điểm</span>
+            <span className="truncate">Lưu Bảng Điểm</span>
+          </button>
+          <button
+            onClick={handleManualRefresh}
+            disabled={isSyncing}
+            className="min-h-[40px] px-3 sm:px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-2xs disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            title="Làm mới bảng điểm từ máy chủ trung tâm"
+          >
+            <RefreshCw className={`w-4 h-4 text-emerald-700 shrink-0 ${isSyncing ? 'animate-spin' : ''}`} />
+            <span>{isSyncing ? 'Đang tải...' : 'Làm Mới'}</span>
           </button>
           <button
             onClick={handleExportCSV}
-            className="px-3.5 py-2 text-xs font-bold text-emerald-950 bg-emerald-100 hover:bg-emerald-200 rounded-lg transition-colors flex items-center gap-1.5 shadow-2xs border border-emerald-300"
+            className="min-h-[40px] px-3 sm:px-3.5 py-2 text-xs font-bold text-emerald-950 bg-emerald-100 hover:bg-emerald-200 rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-2xs border border-emerald-300 cursor-pointer whitespace-nowrap"
             title="Tải bảng điểm kèm bài làm Excel (file CSV tiếng Việt)"
           >
-            <Download className="w-4 h-4 text-emerald-800" />
-            <span>Xuất Excel (Kèm Bài Làm)</span>
+            <Download className="w-4 h-4 text-emerald-800 shrink-0" />
+            <span className="truncate">Xuất Excel</span>
           </button>
           <button
             onClick={handlePrint}
-            className="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors flex items-center gap-1.5 shadow-2xs"
+            className="min-h-[40px] px-3 sm:px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap"
           >
-            <Printer className="w-4 h-4 text-slate-600" />
-            <span>In Bảng Điểm</span>
+            <Printer className="w-4 h-4 text-slate-600 shrink-0" />
+            <span className="truncate">In Bảng Điểm</span>
           </button>
           <button
             type="button"
             onClick={() => openClearDataModal()}
-            className="px-3.5 py-2 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-300 rounded-lg transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer"
+            className="min-h-[40px] px-3 sm:px-3.5 py-2 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-300 rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap"
             title="Xóa dữ liệu bài làm của học sinh thuộc tài khoản của bạn"
           >
-            <Trash2 className="w-4 h-4 text-rose-600" />
-            <span>Xóa Dữ Liệu Bài Làm</span>
+            <Trash2 className="w-4 h-4 text-rose-600 shrink-0" />
+            <span className="truncate">Xóa Dữ Liệu</span>
           </button>
         </div>
       </div>
@@ -1014,21 +1010,21 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
       </div>
 
       {/* Mode Switcher: Live Scoreboard vs Saved Scoreboards Archive */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-2 rounded-2xl border border-slate-200 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white p-2 rounded-2xl border border-slate-200 shadow-2xs">
+        <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setDashboardView('live')}
-            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-2 cursor-pointer ${
+            className={`min-h-[42px] px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap ${
               dashboardView === 'live'
                 ? 'bg-emerald-800 text-white shadow-xs'
                 : 'text-slate-700 hover:bg-slate-100'
             }`}
           >
-            <Wifi className={`w-4 h-4 ${dashboardView === 'live' ? 'text-emerald-300' : 'text-emerald-700'}`} />
-            <span>Bảng Điểm Trực Tiếp</span>
+            <Wifi className={`w-4 h-4 shrink-0 ${dashboardView === 'live' ? 'text-emerald-300' : 'text-emerald-700'}`} />
+            <span className="truncate">Trực Tiếp</span>
             <span
-              className={`px-2 py-0.5 rounded-full text-[11px] font-mono ${
+              className={`px-1.5 py-0.5 rounded-full text-[11px] font-mono tabular-nums ${
                 dashboardView === 'live'
                   ? 'bg-emerald-950 text-amber-300'
                   : 'bg-slate-200 text-slate-700'
@@ -1041,16 +1037,16 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
           <button
             type="button"
             onClick={() => setDashboardView('saved')}
-            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-2 cursor-pointer ${
+            className={`min-h-[42px] px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap ${
               dashboardView === 'saved'
                 ? 'bg-emerald-800 text-white shadow-xs'
                 : 'text-slate-700 hover:bg-slate-100'
             }`}
           >
-            <Archive className={`w-4 h-4 ${dashboardView === 'saved' ? 'text-amber-300' : 'text-emerald-700'}`} />
-            <span>Bảng Điểm Đã Lưu</span>
+            <Archive className={`w-4 h-4 shrink-0 ${dashboardView === 'saved' ? 'text-amber-300' : 'text-emerald-700'}`} />
+            <span className="truncate">Đã Lưu</span>
             <span
-              className={`px-2 py-0.5 rounded-full text-[11px] font-mono ${
+              className={`px-1.5 py-0.5 rounded-full text-[11px] font-mono tabular-nums ${
                 dashboardView === 'saved'
                   ? 'bg-emerald-950 text-amber-300'
                   : 'bg-emerald-100 text-emerald-800'
@@ -1061,8 +1057,8 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
           </button>
         </div>
 
-        <div className="text-[11px] text-slate-500 px-2 hidden md:flex items-center gap-1.5">
-          <BookmarkCheck className="w-3.5 h-3.5 text-emerald-700" />
+        <div className="text-[11px] text-slate-500 px-2 hidden lg:flex items-center gap-1.5">
+          <BookmarkCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
           <span>Bảng điểm đã lưu được lưu giữ lâu dài để mở xem lại bất cứ lúc nào</span>
         </div>
       </div>
@@ -1138,43 +1134,43 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
       )}
 
       {/* Class Statistics Overview Cards (KPIs) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs">
-          <span className="text-slate-500 text-xs font-medium block">Tổng Thí Sinh Nộp Bài</span>
-          <div className="mt-2 text-3xl font-extrabold text-slate-900 tabular-nums">
-            {stats.totalStudents}
-          </div>
-          <span className="text-[11px] text-slate-400 mt-1 block">Đã lưu điểm & bài làm</span>
-        </div>
-
-        <div className="bg-white p-5 rounded-xl border border-emerald-200 shadow-2xs bg-emerald-50/20">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div className="bg-emerald-50/40 p-4 sm:p-5 rounded-xl border border-emerald-200 shadow-2xs col-span-2 lg:col-span-1">
           <span className="text-emerald-800 text-xs font-bold block">Điểm Trung Bình (ĐTB)</span>
-          <div className="mt-2 text-3xl font-extrabold text-emerald-800 tabular-nums">
+          <div className="mt-1.5 text-2xl sm:text-3xl font-extrabold text-emerald-800 tabular-nums">
             {stats.averageScore.toFixed(2)}
           </div>
           <span className="text-[11px] text-emerald-700 mt-1 block">Thang điểm 10,0</span>
         </div>
 
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs">
-          <span className="text-slate-500 text-xs font-medium block">Điểm Cao Nhất / Thấp Nhất</span>
-          <div className="mt-2 text-2xl font-extrabold text-slate-900 tabular-nums">
+        <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-2xs">
+          <span className="text-slate-500 text-xs font-medium block">Tổng Thí Sinh</span>
+          <div className="mt-1.5 text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">
+            {stats.totalStudents}
+          </div>
+          <span className="text-[11px] text-slate-400 mt-1 block">Đã lưu điểm &amp; bài làm</span>
+        </div>
+
+        <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-2xs">
+          <span className="text-slate-500 text-xs font-medium block">Cao Nhất / Thấp Nhất</span>
+          <div className="mt-1.5 text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">
             <span className="text-emerald-700">{stats.highestScore.toFixed(2)}</span> /{' '}
             <span className="text-rose-700">{stats.lowestScore.toFixed(2)}</span>
           </div>
           <span className="text-[11px] text-slate-400 mt-1 block">Biên độ điểm toàn lớp</span>
         </div>
 
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs">
-          <span className="text-slate-500 text-xs font-medium block">Tỉ Lệ Đạt (≥ 5,0 điểm)</span>
-          <div className="mt-2 text-3xl font-extrabold text-sky-800 tabular-nums">
+        <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-2xs">
+          <span className="text-slate-500 text-xs font-medium block">Tỉ Lệ Đạt (≥ 5,0 đ)</span>
+          <div className="mt-1.5 text-2xl sm:text-3xl font-extrabold text-sky-800 tabular-nums">
             {stats.passRate}%
           </div>
           <span className="text-[11px] text-slate-400 mt-1 block">Đạt chuẩn xét tốt nghiệp</span>
         </div>
 
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs">
-          <span className="text-slate-500 text-xs font-medium block">Tỉ Lệ Giỏi (≥ 8,0 điểm)</span>
-          <div className="mt-2 text-3xl font-extrabold text-amber-700 tabular-nums">
+        <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-2xs">
+          <span className="text-slate-500 text-xs font-medium block">Tỉ Lệ Giỏi (≥ 8,0 đ)</span>
+          <div className="mt-1.5 text-2xl sm:text-3xl font-extrabold text-amber-700 tabular-nums">
             {stats.goodRate}%
           </div>
           <span className="text-[11px] text-slate-400 mt-1 block">Điểm xét tuyển đại học</span>
@@ -1182,12 +1178,12 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
       </div>
 
       {/* Score Distribution Visual Histogram */}
-      <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs space-y-3">
-        <div className="flex items-center justify-between">
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <BarChart3 className="w-4 h-4 text-emerald-700" />
+            <BarChart3 className="w-4 h-4 text-emerald-700 shrink-0" />
             <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-              Phổ Điểm Toàn Lớp (Score Distribution)
+              Phổ Điểm Toàn Lớp
             </h3>
           </div>
           <span className="text-xs text-slate-500 font-medium">
@@ -1195,53 +1191,53 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
           </span>
         </div>
 
-        <div className="grid grid-cols-5 gap-2 pt-1 text-center text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-1 text-center text-xs">
           <div className="p-3 rounded-lg bg-rose-50 border border-rose-100">
             <span className="text-rose-700 block font-bold text-[11px]">Dưới 5,0 đ</span>
-            <strong className="text-base sm:text-lg font-mono text-rose-900 block mt-1">
+            <strong className="text-base sm:text-lg font-mono tabular-nums text-rose-900 block mt-1">
               {stats.scoreDistribution.under5} HS
             </strong>
-            <span className="text-[10px] text-rose-600">
+            <span className="text-[10px] text-rose-600 tabular-nums">
               {stats.totalStudents ? ((stats.scoreDistribution.under5 / stats.totalStudents) * 100).toFixed(0) : 0}%
             </span>
           </div>
 
           <div className="p-3 rounded-lg bg-amber-50 border border-amber-100">
             <span className="text-amber-700 block font-bold text-[11px]">5,0 - 6,4 đ</span>
-            <strong className="text-base sm:text-lg font-mono text-amber-900 block mt-1">
+            <strong className="text-base sm:text-lg font-mono tabular-nums text-amber-900 block mt-1">
               {stats.scoreDistribution.from5to65} HS
             </strong>
-            <span className="text-[10px] text-amber-600">
+            <span className="text-[10px] text-amber-600 tabular-nums">
               {stats.totalStudents ? ((stats.scoreDistribution.from5to65 / stats.totalStudents) * 100).toFixed(0) : 0}%
             </span>
           </div>
 
           <div className="p-3 rounded-lg bg-sky-50 border border-sky-100">
             <span className="text-sky-700 block font-bold text-[11px]">6,5 - 7,9 đ</span>
-            <strong className="text-base sm:text-lg font-mono text-sky-900 block mt-1">
+            <strong className="text-base sm:text-lg font-mono tabular-nums text-sky-900 block mt-1">
               {stats.scoreDistribution.from65to8} HS
             </strong>
-            <span className="text-[10px] text-sky-600">
+            <span className="text-[10px] text-sky-600 tabular-nums">
               {stats.totalStudents ? ((stats.scoreDistribution.from65to8 / stats.totalStudents) * 100).toFixed(0) : 0}%
             </span>
           </div>
 
           <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-100">
             <span className="text-emerald-700 block font-bold text-[11px]">8,0 - 8,9 đ</span>
-            <strong className="text-base sm:text-lg font-mono text-emerald-900 block mt-1">
+            <strong className="text-base sm:text-lg font-mono tabular-nums text-emerald-900 block mt-1">
               {stats.scoreDistribution.from8to9} HS
             </strong>
-            <span className="text-[10px] text-emerald-600">
+            <span className="text-[10px] text-emerald-600 tabular-nums">
               {stats.totalStudents ? ((stats.scoreDistribution.from8to9 / stats.totalStudents) * 100).toFixed(0) : 0}%
             </span>
           </div>
 
-          <div className="p-3 rounded-lg bg-teal-50 border border-teal-100">
+          <div className="p-3 rounded-lg bg-teal-50 border border-teal-100 col-span-2 sm:col-span-2 lg:col-span-1">
             <span className="text-teal-700 block font-bold text-[11px]">9,0 - 10,0 đ</span>
-            <strong className="text-base sm:text-lg font-mono text-teal-900 block mt-1">
+            <strong className="text-base sm:text-lg font-mono tabular-nums text-teal-900 block mt-1">
               {stats.scoreDistribution.from9to10} HS
             </strong>
-            <span className="text-[10px] text-teal-600">
+            <span className="text-[10px] text-teal-600 tabular-nums">
               {stats.totalStudents ? ((stats.scoreDistribution.from9to10 / stats.totalStudents) * 100).toFixed(0) : 0}%
             </span>
           </div>

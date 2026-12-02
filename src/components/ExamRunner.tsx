@@ -599,23 +599,24 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
     <div className="min-h-screen bg-slate-50 text-slate-900 pb-24">
       {/* Sticky Exam Progress & Timer Header */}
       <div className="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
             <button
               onClick={() => setIsExitConfirmModalOpen(true)}
-              className="text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors shrink-0 cursor-pointer"
+              className="text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors shrink-0 cursor-pointer py-1.5 px-1.5 sm:px-2 rounded-lg hover:bg-slate-100 whitespace-nowrap"
             >
-              ← Rời thi
+              <span className="sm:hidden">← Thoát</span>
+              <span className="hidden sm:inline">← Rời thi</span>
             </button>
-            <span className="text-slate-300">|</span>
-            <div className="min-w-0">
-              <h1 className="text-xs sm:text-sm font-bold text-slate-900 truncate max-w-[140px] sm:max-w-xs md:max-w-md">
+            <span className="text-slate-300 hidden sm:inline">|</span>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-xs sm:text-sm font-bold text-slate-900 truncate">
                 {exam.title}
               </h1>
               <p className="text-[11px] sm:text-xs text-slate-500 truncate">
                 Mã đề: <strong className="font-mono text-emerald-800">{exam.code}</strong> · {effectiveDuration}p
                 {studentInfo?.name && (
-                  <span className="font-semibold text-emerald-800 ml-1 hidden sm:inline">
+                  <span className="font-semibold text-emerald-800 ml-1 hidden md:inline">
                     · Thí sinh: {studentInfo.name} ({studentInfo.studentClass})
                   </span>
                 )}
@@ -623,22 +624,22 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             {/* Teacher Quick Share QR for the currently open exam */}
             {onAssignQr && (
               <button
                 type="button"
                 onClick={() => onAssignQr(exam)}
-                className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 transition-colors cursor-pointer"
+                className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 transition-colors cursor-pointer whitespace-nowrap"
                 title={`Lấy Mã QR đồng bộ đúng đề đang mở (Mã đề ${exam.code}) cho học sinh`}
               >
-                <QrCode className="w-3.5 h-3.5 text-emerald-700" />
+                <QrCode className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                 <span>Mã QR ({exam.code})</span>
               </button>
             )}
 
             {/* Progress counter */}
-            <div className="hidden md:flex items-center gap-2 text-xs text-slate-600 font-medium">
+            <div className="hidden lg:flex items-center gap-2 text-xs text-slate-600 font-medium whitespace-nowrap">
               <span>Đã làm:</span>
               <span className="tabular-nums font-bold text-emerald-700">
                 {partIAnsweredCount}/{exam.partI.length} câu TN
@@ -651,33 +652,34 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
               <button
                 type="button"
                 onClick={() => setIsViolationModalOpen(true)}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 animate-pulse transition-all shadow-2xs cursor-pointer"
+                className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 animate-pulse transition-all shadow-2xs cursor-pointer whitespace-nowrap"
                 title="Cảnh báo vi phạm quy chế làm bài (Đủ 5 lần hệ thống tự động nộp bài)"
               >
                 <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
                 <span className="hidden sm:inline">Cảnh báo:</span>
-                <span>{violationCount}/{MAX_VIOLATIONS} lần</span>
+                <span>{violationCount}/{MAX_VIOLATIONS}</span>
               </button>
             )}
 
             {/* Countdown timer */}
             <div
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border font-mono font-bold text-sm tabular-nums transition-colors ${
+              className={`flex items-center gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border font-mono font-bold text-xs sm:text-sm tabular-nums transition-colors ${
                 isTimeCritical
                   ? 'bg-rose-50 border-rose-200 text-rose-700 animate-pulse'
                   : 'bg-slate-100 border-slate-200 text-slate-800'
               }`}
             >
-              <Clock className="w-4 h-4 text-current" />
+              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-current shrink-0" />
               <span>{formatTime(secondsRemaining)}</span>
             </div>
 
             {/* Submit button */}
             <button
               onClick={() => setIsSubmitModalOpen(true)}
-              className="px-4 py-2 text-xs sm:text-sm font-bold text-white bg-emerald-700 hover:bg-emerald-800 active:scale-95 transition-all rounded-lg shadow-sm whitespace-nowrap"
+              className="px-3 sm:px-4 py-1.5 sm:py-2 min-h-[36px] text-xs sm:text-sm font-bold text-white bg-emerald-700 hover:bg-emerald-800 active:scale-95 transition-all rounded-lg shadow-sm whitespace-nowrap cursor-pointer"
             >
-              Nộp Bài Thi
+              <span className="sm:hidden">Nộp Bài</span>
+              <span className="hidden sm:inline">Nộp Bài Thi</span>
             </button>
           </div>
         </div>
@@ -1465,7 +1467,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
       </div>
 
       {/* Smartphone / Tablet Fixed Bottom Quick Bar */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-xs border-t border-slate-200 px-3 py-2.5 shadow-lg flex items-center justify-between gap-2">
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-xs border-t border-slate-200 px-3 pt-2.5 pb-safe shadow-lg flex items-center justify-between gap-2">
         <div className="text-xs min-w-0">
           <div className="font-bold text-slate-900 truncate">
             Đã làm:{' '}
@@ -1484,14 +1486,14 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
           <button
             type="button"
             onClick={() => scrollToQuestion('question-palette-sidebar')}
-            className="px-3 py-2 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 cursor-pointer"
+            className="min-h-[40px] px-3 py-2 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 cursor-pointer whitespace-nowrap"
           >
             Bảng câu hỏi
           </button>
           <button
             type="button"
             onClick={() => setIsSubmitModalOpen(true)}
-            className="px-3.5 py-2 rounded-lg text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 shadow-xs cursor-pointer"
+            className="min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 shadow-xs cursor-pointer whitespace-nowrap"
           >
             Nộp Bài
           </button>

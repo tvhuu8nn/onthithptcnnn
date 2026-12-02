@@ -1669,64 +1669,55 @@ export default function App() {
         }
 
         return (
-          <div className="bg-emerald-950/95 border-b border-emerald-800/80 text-emerald-100 px-4 py-1.5 sm:px-6 text-[11px] sm:text-xs">
-            <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-3">
+          <div className="bg-emerald-950/95 border-b border-emerald-800/80 text-emerald-100 px-3 sm:px-6 py-2 text-[11px] sm:text-xs">
+            <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
-                  <CreditCard className="w-3.5 h-3.5 text-amber-300" />
+                  <CreditCard className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                   <span>Thẻ tiền nộp: <strong className="text-white">{sub.paymentLabel}</strong> ({sub.validityDays} ngày)</span>
                 </span>
-                <span className="text-emerald-700">|</span>
+                <span className="hidden sm:inline text-emerald-700" aria-hidden="true">·</span>
                 <span className="inline-flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Ngày bắt đầu: <strong className="text-white font-mono">{sub.startDateVN}</strong></span>
+                  <Calendar className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>Bắt đầu: <strong className="text-white font-mono">{sub.startDateVN}</strong></span>
                 </span>
-                <span className="text-emerald-700">|</span>
+                <span className="hidden sm:inline text-emerald-700" aria-hidden="true">·</span>
                 <span className="inline-flex items-center gap-1">
-                  <Clock className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Ngày hết hạn: <strong className="text-amber-300 font-mono">{sub.expiresAtVN}</strong></span>
+                  <Clock className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>Hết hạn: <strong className="text-amber-300 font-mono">{sub.expiresAtVN}</strong></span>
                 </span>
                 {sub.isFreeTrialTier && (
-                  <>
-                    <span className="text-emerald-700">|</span>
-                    <span
-                      className={`inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full ${
-                        sub.freeTrialDownloadsRemaining > 0
-                          ? 'bg-purple-500/20 text-purple-200 border border-purple-400/50'
-                          : 'bg-rose-500/20 text-rose-200 border border-rose-400/50'
-                      }`}
-                    >
-                      🎁 Trải nghiệm (free · 7 ngày) · Chỉ 3 lượt tải tài liệu ({sub.freeTrialDownloadsUsed}/{sub.maxFreeTrialDownloads} lượt · Còn {sub.freeTrialDownloadsRemaining}) · Không được tải KHBD · Giao bài QR không giới hạn
-                    </span>
-                  </>
+                  <span
+                    className={`inline-flex items-center gap-1 font-bold px-2.5 py-0.5 rounded-lg leading-snug ${
+                      sub.freeTrialDownloadsRemaining > 0
+                        ? 'bg-purple-500/20 text-purple-200 border border-purple-400/40'
+                        : 'bg-rose-500/20 text-rose-200 border border-rose-400/40'
+                    }`}
+                  >
+                    🎁 Trải nghiệm (free · 7 ngày) · {sub.freeTrialDownloadsUsed}/{sub.maxFreeTrialDownloads} lượt tải (Còn {sub.freeTrialDownloadsRemaining}) · Không tải KHBD · QR không giới hạn
+                  </span>
                 )}
                 {sub.isStudentMemberTier && (
-                  <>
-                    <span className="text-emerald-700">|</span>
-                    <span className="inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/50">
-                      🎓 Học sinh VIP (100.000đ · hạn dùng 365 ngày) · Không được giao bài cho thành viên khác
-                    </span>
-                  </>
+                  <span className="inline-flex items-center gap-1 font-bold px-2.5 py-0.5 rounded-lg bg-sky-500/20 text-sky-200 border border-sky-400/40 leading-snug">
+                    🎓 Học sinh VIP (100.000đ · 365 ngày) · Không giao bài cho thành viên khác
+                  </span>
                 )}
                 {!sub.isStudentMemberTier && !sub.isFreeTrialTier && sub.paymentAmount <= 50000 && (
-                  <>
-                    <span className="text-emerald-700">|</span>
-                    <span
-                      className={`inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full ${
-                        sub.canDownloadDocuments
-                          ? 'bg-emerald-800/80 text-emerald-200 border border-emerald-600'
-                          : 'bg-amber-500/20 text-amber-300 border border-amber-400/50'
-                      }`}
-                    >
-                      {sub.canDownloadDocuments
-                        ? `Đầy đủ tính năng 15 ngày đầu (Còn ${sub.fullAccessRemainingDays} ngày)`
-                        : 'Từ ngày thứ 16: Khóa Kho đề & Không được tải tài liệu'}
-                    </span>
-                  </>
+                  <span
+                    className={`inline-flex items-center gap-1 font-bold px-2.5 py-0.5 rounded-lg leading-snug ${
+                      sub.canDownloadDocuments
+                        ? 'bg-emerald-800/80 text-emerald-200 border border-emerald-600'
+                        : 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
+                    }`}
+                  >
+                    {sub.canDownloadDocuments
+                      ? `Đầy đủ tính năng 15 ngày đầu (Còn ${sub.fullAccessRemainingDays} ngày)`
+                      : 'Từ ngày thứ 16: Khóa Kho đề & Không được tải tài liệu'}
+                  </span>
                 )}
               </div>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-800/90 border border-emerald-600 text-emerald-200 font-mono font-bold">
-                Hạn dùng còn {sub.remainingDays} ngày
+              <span className="self-start sm:self-auto px-2.5 py-0.5 rounded-lg bg-emerald-800/90 border border-emerald-600 text-emerald-200 font-mono font-bold whitespace-nowrap shrink-0">
+                Còn {sub.remainingDays} ngày
               </span>
             </div>
           </div>
@@ -1773,12 +1764,13 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* Block B: Thanh công cụ thao tác nhanh */}
-                  <div className="lg:col-span-12 lg:row-start-2 pt-4 border-t border-emerald-700/60">
-                    <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                  {/* Block B: Thanh công cụ thao tác nhanh cân đối trên PC & Mobile */}
+                  <div className="lg:col-span-12 lg:row-start-2 pt-4 border-t border-emerald-700/60 space-y-2.5">
+                    {/* Hàng thao tác chính: 3 cột đều nhau trên Desktop, xếp dọc gọn trên Mobile */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       <button
                         onClick={() => handleAssignQrAttempt(currentSelectedExam)}
-                        className={`px-4 py-2.5 text-xs sm:text-sm font-bold active:scale-95 transition-all rounded-lg shadow-sm flex items-center gap-2 cursor-pointer ${
+                        className={`w-full min-h-[44px] px-4 py-2.5 text-xs sm:text-sm font-bold active:scale-[0.98] transition-all rounded-xl shadow-sm flex items-center justify-center gap-2 cursor-pointer text-center ${
                           isLoyalMember || isStudentMemberTier
                             ? 'text-amber-950 bg-amber-200 hover:bg-amber-300 border border-amber-400'
                             : 'text-white bg-emerald-600 hover:bg-emerald-500'
@@ -1792,12 +1784,12 @@ export default function App() {
                         }
                       >
                         {isLoyalMember || isStudentMemberTier ? <Lock className="w-4 h-4 text-amber-800 shrink-0" /> : <QrCode className="w-4 h-4 shrink-0" />}
-                        <span>Giao Đề Qua Mã QR Cho Học Sinh</span>
+                        <span className="truncate">Giao Đề Qua Mã QR Cho Học Sinh</span>
                       </button>
 
                       <button
                         onClick={handleGenerateRandomExam}
-                        className={`px-3.5 py-2.5 text-xs sm:text-sm font-bold active:scale-95 transition-all rounded-lg shadow-sm flex items-center gap-2 cursor-pointer ${
+                        className={`w-full min-h-[44px] px-4 py-2.5 text-xs sm:text-sm font-bold active:scale-[0.98] transition-all rounded-xl shadow-sm flex items-center justify-center gap-2 cursor-pointer text-center ${
                           isLoyalMember
                             ? 'text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-300'
                             : 'text-emerald-950 bg-white hover:bg-emerald-50'
@@ -1813,7 +1805,7 @@ export default function App() {
                         ) : (
                           <PlusCircle className="w-4 h-4 text-emerald-800 shrink-0" />
                         )}
-                        <span>Tạo 1 Đề Thi Ngẫu Nhiên Mới</span>
+                        <span className="truncate">Tạo 1 Đề Thi Ngẫu Nhiên Mới</span>
                       </button>
 
                       <button
@@ -1823,51 +1815,26 @@ export default function App() {
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                           window.setTimeout(() => setReferenceUploadTrigger((c) => c + 1), 60);
                         }}
-                        className="px-3.5 py-2.5 text-xs sm:text-sm font-bold text-slate-950 bg-teal-300 hover:bg-teal-200 active:scale-95 transition-all rounded-lg shadow-sm flex items-center gap-1.5 cursor-pointer"
+                        className="w-full min-h-[44px] px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-950 bg-teal-300 hover:bg-teal-200 active:scale-[0.98] transition-all rounded-xl shadow-sm flex items-center justify-center gap-2 cursor-pointer text-center"
                         title="Giáo viên đăng tài liệu / đề tham khảo (.docx, .pdf, .txt) lên thẻ TN.THPT"
                       >
                         <UploadCloud className="w-4 h-4 text-slate-900 shrink-0" />
-                        <span>Đăng Tài Liệu Đề Tham Khảo</span>
+                        <span className="truncate">Đăng Tài Liệu Đề Tham Khảo</span>
                       </button>
+                    </div>
 
-                      {currentUser?.role === 'admin' && (
-                        <button
-                          onClick={() => setCurrentTab('users')}
-                          className="px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-emerald-950 bg-emerald-300 hover:bg-emerald-200 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
-                          title="Quản lý danh sách tài khoản học sinh, giáo viên và quản trị viên"
-                        >
-                          <Users className="w-4 h-4 text-emerald-900 shrink-0" />
-                          <span>Quản Lý Người Dùng</span>
-                        </button>
-                      )}
-
-                      <button
-                        onClick={() => setCurrentTab('mistakes')}
-                        className="px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-rose-200 bg-rose-950/70 hover:bg-rose-900 border border-rose-800/80 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Flame className="w-4 h-4 text-rose-400 shrink-0" />
-                        <span>Câu Học Sinh Hay Sai (Bẫy Đề)</span>
-                      </button>
-
-                      <button
-                        onClick={() => handleOpenPrint(currentSelectedExam)}
-                        className="px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-emerald-100 bg-emerald-800/80 hover:bg-emerald-800 border border-emerald-700/80 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
-                        title="Tải đề thi về máy tính dưới dạng file Word (.docx) hoặc In/Lưu PDF"
-                      >
-                        <Download className="w-4 h-4 text-emerald-300 shrink-0" />
-                        <span>Tải Đề Về Máy (.docx / PDF)</span>
-                      </button>
-
+                    {/* Hàng truy cập nhanh: Lưới đối xứng 2 cột trên Mobile · 3 cột trên Tablet · 5 cột trên Desktop */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
                       <button
                         onClick={() => {
                           setCurrentTab('exams');
                           setTnSubTab('provincial');
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className="px-3.5 py-2.5 text-xs sm:text-sm font-bold text-slate-950 bg-indigo-400 hover:bg-indigo-300 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+                        className="min-h-[42px] px-3 py-2 text-xs font-bold text-slate-950 bg-indigo-300 hover:bg-indigo-200 rounded-lg shadow-2xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-center"
                       >
-                        <Building2 className="w-4 h-4 text-slate-900 shrink-0" />
-                        <span>Đề Thi Thử Các Tỉnh (Tải Đề Lên)</span>
+                        <Building2 className="w-3.5 h-3.5 text-slate-900 shrink-0" />
+                        <span className="truncate">Đề Thi Thử Các Tỉnh</span>
                       </button>
 
                       <button
@@ -1876,10 +1843,35 @@ export default function App() {
                           setTnSubTab('official');
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className="px-3.5 py-2.5 text-xs sm:text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+                        className="min-h-[42px] px-3 py-2 text-xs font-bold text-slate-950 bg-amber-300 hover:bg-amber-200 rounded-lg shadow-2xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-center"
                       >
-                        <Award className="w-4 h-4 text-slate-900 shrink-0" />
-                        <span>Đề Chính Thức Các Năm (Tải Đề Lên)</span>
+                        <Award className="w-3.5 h-3.5 text-slate-900 shrink-0" />
+                        <span className="truncate">Đề Chính Thức Các Năm</span>
+                      </button>
+
+                      <button
+                        onClick={() => handleOpenPrint(currentSelectedExam)}
+                        className="min-h-[42px] px-3 py-2 text-xs font-semibold text-emerald-100 bg-emerald-800/80 hover:bg-emerald-800 border border-emerald-700/80 rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-center"
+                        title="Tải đề thi về máy tính dưới dạng file Word (.docx) hoặc In/Lưu PDF"
+                      >
+                        <Download className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                        <span className="truncate">Tải Đề (.docx / PDF)</span>
+                      </button>
+
+                      <button
+                        onClick={() => setCurrentTab('mistakes')}
+                        className="min-h-[42px] px-3 py-2 text-xs font-semibold text-rose-100 bg-rose-950/75 hover:bg-rose-900 border border-rose-800/80 rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-center"
+                      >
+                        <Flame className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                        <span className="truncate">Câu Hay Sai (Bẫy Đề)</span>
+                      </button>
+
+                      <button
+                        onClick={() => setCurrentTab('admin')}
+                        className="min-h-[42px] px-3 py-2 text-xs font-semibold text-emerald-100 bg-emerald-800/80 hover:bg-emerald-800 border border-emerald-700/80 rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-center"
+                      >
+                        <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                        <span className="truncate">Bảng Điểm</span>
                       </button>
 
                       <button
@@ -1887,10 +1879,10 @@ export default function App() {
                           setCurrentTab('grade10');
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className="px-3.5 py-2.5 text-xs sm:text-sm font-bold text-emerald-950 bg-emerald-300 hover:bg-emerald-200 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+                        className="min-h-[42px] px-3 py-2 text-xs font-bold text-emerald-950 bg-emerald-300 hover:bg-emerald-200 rounded-lg shadow-2xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-center"
                       >
-                        <BookOpen className="w-4 h-4 text-emerald-900 shrink-0" />
-                        <span>Lớp 10 (Trồng Trọt)</span>
+                        <BookOpen className="w-3.5 h-3.5 text-emerald-900 shrink-0" />
+                        <span className="truncate">Lớp 10 (Trồng Trọt)</span>
                       </button>
 
                       <button
@@ -1898,10 +1890,10 @@ export default function App() {
                           setCurrentTab('grade11');
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className="px-3.5 py-2.5 text-xs sm:text-sm font-bold text-amber-950 bg-amber-300 hover:bg-amber-200 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+                        className="min-h-[42px] px-3 py-2 text-xs font-bold text-amber-950 bg-amber-200 hover:bg-amber-100 rounded-lg shadow-2xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-center"
                       >
-                        <BookOpen className="w-4 h-4 text-amber-900 shrink-0" />
-                        <span>Lớp 11 (Chăn Nuôi)</span>
+                        <BookOpen className="w-3.5 h-3.5 text-amber-900 shrink-0" />
+                        <span className="truncate">Lớp 11 (Chăn Nuôi)</span>
                       </button>
 
                       <button
@@ -1909,18 +1901,10 @@ export default function App() {
                           setCurrentTab('grade12');
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className="px-3.5 py-2.5 text-xs sm:text-sm font-bold text-teal-950 bg-teal-300 hover:bg-teal-200 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+                        className="min-h-[42px] px-3 py-2 text-xs font-bold text-teal-950 bg-teal-200 hover:bg-teal-100 rounded-lg shadow-2xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-center"
                       >
-                        <BookOpen className="w-4 h-4 text-teal-900 shrink-0" />
-                        <span>Lớp 12 (Lâm Nghiệp &amp; Thủy Sản)</span>
-                      </button>
-
-                      <button
-                        onClick={() => setCurrentTab('admin')}
-                        className="px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-emerald-100 bg-emerald-800/80 hover:bg-emerald-800 border border-emerald-700/80 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <FileSpreadsheet className="w-4 h-4 text-emerald-300 shrink-0" />
-                        <span>Bảng Điểm</span>
+                        <BookOpen className="w-3.5 h-3.5 text-teal-900 shrink-0" />
+                        <span className="truncate">Lớp 12 (Lâm &amp; Thủy Sản)</span>
                       </button>
 
                       <button
@@ -1929,11 +1913,24 @@ export default function App() {
                           setTnSubTab('matrix');
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className="px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-emerald-800/80 hover:bg-emerald-800 border border-emerald-700/80 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+                        className={`min-h-[42px] px-3 py-2 text-xs font-semibold text-white bg-emerald-800/80 hover:bg-emerald-800 border border-emerald-700/80 rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-center ${
+                          currentUser?.role === 'admin' ? '' : 'col-span-2 sm:col-span-1 lg:col-span-2'
+                        }`}
                       >
-                        <Layers className="w-4 h-4 shrink-0" />
-                        <span>Xem Ma Trận &amp; Thang Điểm</span>
+                        <Layers className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">Xem Ma Trận &amp; Thang Điểm</span>
                       </button>
+
+                      {currentUser?.role === 'admin' && (
+                        <button
+                          onClick={() => setCurrentTab('users')}
+                          className="min-h-[42px] px-3 py-2 text-xs font-bold text-emerald-950 bg-emerald-200 hover:bg-emerald-100 rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs text-center"
+                          title="Quản lý danh sách tài khoản học sinh, giáo viên và quản trị viên"
+                        >
+                          <Users className="w-3.5 h-3.5 text-emerald-900 shrink-0" />
+                          <span className="truncate">Quản Lý Người Dùng</span>
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -1941,22 +1938,22 @@ export default function App() {
                   <div className="lg:col-span-4 lg:col-start-9 lg:row-start-1 flex flex-col justify-between gap-3">
                     <div
                       onClick={() => setIsSponsorQrModalOpen(true)}
-                      className="bg-emerald-950/70 hover:bg-emerald-950/90 backdrop-blur-xs p-3.5 rounded-2xl border border-amber-400/60 shadow-md flex flex-col gap-2.5 cursor-pointer transition-all group"
+                      className="bg-emerald-950/75 hover:bg-emerald-950/90 backdrop-blur-xs p-3.5 sm:p-4 rounded-2xl border border-amber-400/60 shadow-md flex flex-col gap-2.5 cursor-pointer transition-all group"
                       title="Bấm để mở mã QR Nhà tài trợ thiên thần"
                     >
                       <div className="flex items-center justify-between gap-3">
-                        <div className="space-y-1.5 flex-1 min-w-0 flex flex-col items-center justify-center text-center">
-                          <div className="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-md bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10px] font-bold uppercase tracking-wider">
+                        <div className="space-y-1 flex-1 min-w-0">
+                          <div className="inline-flex items-center gap-1 text-amber-300 text-[10px] font-bold uppercase tracking-wider">
                             <Sparkles className="w-3 h-3 text-amber-300 shrink-0" />
                             <span>Mã QR Tài Trợ</span>
                           </div>
-                          <p className="text-[11px] sm:text-xs font-semibold text-emerald-50 leading-snug text-center">
+                          <p className="text-[11px] sm:text-xs font-semibold text-emerald-50 leading-snug">
                             Quét cú QR nhẹ nhàng, bạn chính thức là &quot;NHÀ TÀI TRỢ THIÊN THẦN&quot; giúp dự án sinh tồn &amp; phát triển
                           </p>
                         </div>
 
                         <div className="shrink-0 flex flex-col items-center gap-1">
-                          <div className="w-16 h-16 sm:w-20 sm:h-20 bg-white rounded-xl p-1 border-2 border-amber-300 shadow-sm overflow-hidden flex items-center justify-center group-hover:scale-105 transition-transform">
+                          <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] bg-white rounded-xl p-1 border-2 border-amber-300 shadow-sm overflow-hidden flex items-center justify-center group-hover:scale-105 transition-transform">
                             <img
                               src="/assets/aistudio/df666ece8b190b475208_a4469d11.jpg"
                               alt='Quét cú QR nhẹ nhàng, bạn chính thức là "NHÀ TÀI TRỢ THIÊN THẦN" giúp dự án sinh tồn & phát triển'
@@ -1970,40 +1967,49 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div className="pt-2 border-t border-emerald-800/80 space-y-1 text-[11px]">
-                        <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/30 text-cyan-100">
-                          <span className="font-bold text-cyan-200">💎 Giáo viên VIP 200000đ</span>
-                          <span className="font-mono font-semibold text-white">Hạn dùng 365 ngày · Mở khóa toàn bộ tính năng</span>
+                      <div className="pt-2 border-t border-emerald-800/80 space-y-1.5 text-[11px]">
+                        <div className="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-400/30 text-cyan-100">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-cyan-200">💎 Giáo viên VIP</span>
+                            <span className="font-mono font-extrabold text-white tabular-nums">200.000đ · 365 ngày</span>
+                          </div>
+                          <p className="text-[10px] text-cyan-100/90 mt-0.5">Mở khóa toàn bộ tính năng &amp; kho tài liệu</p>
                         </div>
-                        <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-100">
-                          <span className="font-bold text-sky-200">🎓 Học sinh VIP 100000đ</span>
-                          <span className="font-mono font-semibold text-white">Hạn dùng 365 ngày · Không được giao bài cho thành viên khác</span>
+                        <div className="px-2.5 py-1.5 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-100">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-sky-200">🎓 Học sinh VIP</span>
+                            <span className="font-mono font-extrabold text-white tabular-nums">100.000đ · 365 ngày</span>
+                          </div>
+                          <p className="text-[10px] text-sky-100/90 mt-0.5">Ôn luyện &amp; tải đề (không giao bài cho người khác)</p>
                         </div>
-                        <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-purple-500/15 border border-purple-400/30 text-purple-100">
-                          <span className="font-bold text-purple-200">🎁 Trải nghiệm (free)</span>
-                          <span className="font-mono font-semibold text-white">Hạn 7 ngày · Chỉ 3 lượt tải tài liệu · Không được tải KHBD</span>
+                        <div className="px-2.5 py-1.5 rounded-lg bg-purple-500/15 border border-purple-400/30 text-purple-100">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-purple-200">🎁 Trải nghiệm (Free)</span>
+                            <span className="font-mono font-extrabold text-white tabular-nums">7 ngày</span>
+                          </div>
+                          <p className="text-[10px] text-purple-100/90 mt-0.5">3 lượt tải tài liệu · Không tải KHBD · QR không giới hạn</p>
                         </div>
                       </div>
                     </div>
 
-                    <div className="bg-emerald-800/50 backdrop-blur-xs p-4 sm:p-5 rounded-2xl border border-emerald-700/60 space-y-2.5 text-xs flex-1 flex flex-col justify-center">
-                      <span className="font-bold uppercase tracking-wider text-emerald-200 block">
+                    <div className="bg-emerald-800/50 backdrop-blur-xs p-4 rounded-2xl border border-emerald-700/60 space-y-2 text-xs flex-1 flex flex-col justify-center">
+                      <span className="font-bold uppercase tracking-wider text-emerald-200 block text-[11px]">
                         Cấu Trúc Đề Thi Chuẩn
                       </span>
-                      <div className="space-y-2 divide-y divide-emerald-700/60">
-                        <div className="pt-1 flex justify-between items-center">
+                      <div className="space-y-1.5 divide-y divide-emerald-700/60">
+                        <div className="pt-1 flex justify-between items-center gap-2">
                           <span className="text-emerald-100">Thời gian làm bài:</span>
-                          <strong className="text-white font-mono tabular-nums text-sm">50 phút</strong>
+                          <strong className="text-white font-mono tabular-nums text-xs sm:text-sm">50 phút</strong>
                         </div>
-                        <div className="pt-2 flex justify-between items-center">
+                        <div className="pt-1.5 flex justify-between items-center gap-2">
                           <span className="text-emerald-100">Phần I (Trắc nghiệm):</span>
                           <strong className="text-white tabular-nums">24 câu (6,0 điểm)</strong>
                         </div>
-                        <div className="pt-2 flex justify-between items-center">
+                        <div className="pt-1.5 flex justify-between items-center gap-2">
                           <span className="text-emerald-100">Phần II (Đúng / Sai):</span>
                           <strong className="text-white tabular-nums">4 câu (4,0 điểm)</strong>
                         </div>
-                        <div className="pt-2 flex justify-between items-center">
+                        <div className="pt-1.5 flex justify-between items-center gap-2">
                           <span className="text-emerald-100">Số lượt làm bài:</span>
                           <strong className="text-amber-300 font-bold">Không giới hạn</strong>
                         </div>
@@ -2221,7 +2227,7 @@ export default function App() {
           <div className="pb-16">
             {/* Thanh phân mục trong thẻ TN.THPT: Đề Tham Khảo · Đề Thi Thử · Đề Chính Thức · Ma Trận Đề */}
             <div className="bg-white border-b border-slate-200 shadow-2xs">
-              <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
                 <div className="flex items-center gap-2 text-xs font-extrabold text-emerald-950 uppercase tracking-wide shrink-0">
                   <span className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center border border-emerald-200">
                     <GraduationCap className="w-4 h-4" />
@@ -2229,7 +2235,7 @@ export default function App() {
                   <span>Ôn Thi TN.THPT</span>
                 </div>
 
-                <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-0.5 sm:pb-0">
+                <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar w-full md:w-auto pb-0.5 md:pb-0">
                   <button
                     type="button"
                     onClick={() => {
@@ -2999,18 +3005,27 @@ export default function App() {
             </div>
 
             {/* Các hạng mức thành viên trong Modal */}
-            <div className="space-y-2 text-xs sm:text-sm">
-              <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-950 font-bold shadow-2xs">
-                <span>💎 Giáo viên VIP 200000đ</span>
-                <span className="font-mono text-cyan-800 text-right">Hạn dùng 365 ngày · Mở khóa toàn bộ tính năng</span>
+            <div className="space-y-2 text-xs">
+              <div className="px-3.5 py-2.5 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-950 shadow-2xs">
+                <div className="flex items-center justify-between gap-2 font-bold">
+                  <span>💎 Giáo viên VIP</span>
+                  <span className="font-mono text-cyan-800 tabular-nums">200.000đ · 365 ngày</span>
+                </div>
+                <p className="text-[11px] text-cyan-800 mt-0.5">Mở khóa toàn bộ tính năng &amp; kho tài liệu</p>
               </div>
-              <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-950 font-bold shadow-2xs">
-                <span>🎓 Học sinh VIP 100000đ</span>
-                <span className="font-mono text-sky-800 text-right">Hạn dùng 365 ngày · Không được giao bài cho thành viên khác</span>
+              <div className="px-3.5 py-2.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-950 shadow-2xs">
+                <div className="flex items-center justify-between gap-2 font-bold">
+                  <span>🎓 Học sinh VIP</span>
+                  <span className="font-mono text-sky-800 tabular-nums">100.000đ · 365 ngày</span>
+                </div>
+                <p className="text-[11px] text-sky-800 mt-0.5">Ôn luyện &amp; tải đề · Không được giao bài cho thành viên khác</p>
               </div>
-              <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-purple-50 border border-purple-200 text-purple-950 font-bold shadow-2xs">
-                <span>🎁 Trải nghiệm (free)</span>
-                <span className="font-mono text-purple-800 text-right">Hạn 7 ngày · Chỉ 3 lượt tải tài liệu · Không được tải KHBD</span>
+              <div className="px-3.5 py-2.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-950 shadow-2xs">
+                <div className="flex items-center justify-between gap-2 font-bold">
+                  <span>🎁 Trải nghiệm (Free)</span>
+                  <span className="font-mono text-purple-800 tabular-nums">7 ngày</span>
+                </div>
+                <p className="text-[11px] text-purple-800 mt-0.5">Chỉ 3 lượt tải tài liệu · Không được tải KHBD</p>
               </div>
             </div>
 
@@ -3119,20 +3134,21 @@ export default function App() {
       )}
 
       {/* Clean Footer */}
-      <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>HỌC LIỆU CÔNG NGHỆ NÔNG NGHIỆP THPT · Hệ Thống Ôn Tập &amp; Luyện Đề Chuẩn Chương Trình GDPT 2018</span>
-          <div className="flex flex-wrap items-center justify-center gap-3 text-slate-500">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold text-[11px]">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Đồng bộ đa nền tảng: Android · iOS · Windows</span>
+      <footer className="border-t border-slate-200 bg-white py-5 sm:py-6 text-center md:text-left text-xs text-slate-500">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-3">
+          <span className="font-medium text-slate-600 leading-relaxed">
+            HỌC LIỆU CÔNG NGHỆ NÔNG NGHIỆP THPT · Hệ Thống Ôn Tập &amp; Luyện Đề Chuẩn Chương Trình GDPT 2018
+          </span>
+          <div className="flex flex-wrap items-center justify-center md:justify-end gap-x-2.5 gap-y-1 text-slate-500 shrink-0">
+            <span className="font-semibold text-emerald-800">
+              Đồng bộ Android · iOS · Windows
             </span>
             <span aria-hidden="true">·</span>
-            <span>SGK Kết Nối Tri Thức Với Cuộc Sống</span>
+            <span>SGK Kết Nối Tri Thức</span>
             <span aria-hidden="true">·</span>
             <button
               onClick={() => setIsMatrixModalOpen(true)}
-              className="text-slate-600 hover:text-emerald-700 transition-colors cursor-pointer"
+              className="text-slate-700 font-semibold hover:text-emerald-700 underline underline-offset-2 transition-colors cursor-pointer"
             >
               Ma trận đề thi
             </button>

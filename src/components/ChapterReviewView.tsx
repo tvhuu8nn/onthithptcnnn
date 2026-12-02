@@ -926,154 +926,170 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5 sm:space-y-6">
       {/* Dynamic Emerald Top Banner Header (tự động cập nhật theo khối lớp & tab con) */}
-      <div className="bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-900 rounded-2xl p-5 sm:p-7 lg:p-8 text-white shadow-md border border-emerald-700/60">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 lg:gap-6">
-          <div className="space-y-2.5 max-w-3xl">
-            <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-emerald-100 text-[11px] sm:text-xs font-semibold backdrop-blur-xs">
-              <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-              <span>
-                {gradeMeta.gradeLabel} · {gradeMeta.bookName} · SGK Kết nối tri thức
-              </span>
-            </div>
-            <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-tight">
-              {bannerHeading}
-            </h1>
-            <p className="text-xs sm:text-sm text-emerald-100/95 leading-relaxed">
-              {bannerDescription}
-            </p>
+      <div className="bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-900 rounded-2xl p-4 sm:p-6 lg:p-7 text-white shadow-md border border-emerald-700/60 space-y-5">
+        <div className="space-y-2 max-w-4xl">
+          <div className="flex flex-wrap items-center gap-1.5 text-emerald-200 text-[11px] sm:text-xs font-semibold">
+            <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span>
+              {gradeMeta.gradeLabel} · {gradeMeta.bookName} · SGK Kết nối tri thức
+            </span>
           </div>
+          <h1 className="text-lg sm:text-2xl lg:text-[26px] font-extrabold tracking-tight leading-snug [text-wrap:balance]">
+            {bannerHeading}
+          </h1>
+          <p className="text-xs sm:text-sm text-emerald-100/95 leading-relaxed">
+            {bannerDescription}
+          </p>
+        </div>
 
-          {/* 6 Quick Mode & Utility Stat Cards (Ôn tập chương, Luyện đề, Kiểm tra thường xuyên, KHBD, Thẻ Tải Về, Tài Liệu GV) */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6 gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setUtilityView('none');
-                onChangeMode?.('review');
-              }}
-              className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                utilityView === 'none' && activeMode === 'review'
-                  ? 'bg-white text-emerald-950 border-white shadow-md'
-                  : 'bg-white/10 text-white border-white/20 hover:bg-white/20'
-              }`}
-            >
-              <span className="text-[11px] font-bold uppercase opacity-80 flex items-center gap-1">
-                <BookOpen className="w-3 h-3 shrink-0" /> Ôn tập chương
-              </span>
-              <span className="text-base sm:text-lg font-extrabold block mt-0.5">
+        {/* 6 Quick Mode & Utility Stat Cards — Full-width balanced grid (2 cols Mobile · 3 cols Tablet · 6 cols Desktop) */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-4 border-t border-white/15">
+          <button
+            type="button"
+            onClick={() => {
+              setUtilityView('none');
+              onChangeMode?.('review');
+            }}
+            className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between min-h-[82px] ${
+              utilityView === 'none' && activeMode === 'review'
+                ? 'bg-white text-emerald-950 border-white shadow-md'
+                : 'bg-white/10 text-white border-white/20 hover:bg-white/20'
+            }`}
+          >
+            <span className="text-[11px] font-bold uppercase opacity-85 flex items-center gap-1 leading-tight">
+              <BookOpen className="w-3 h-3 shrink-0" />
+              <span className="truncate">Ôn tập chương</span>
+            </span>
+            <div>
+              <span className="text-sm sm:text-base font-extrabold block mt-1 tabular-nums">
                 {gradeMeta.chapterCount} Chương
               </span>
-              <span className="text-[11px] opacity-85 block">Sơ đồ &amp; kiến thức SGK</span>
-            </button>
+              <span className="text-[11px] opacity-85 block truncate">Sơ đồ &amp; kiến thức SGK</span>
+            </div>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setUtilityView('none');
-                onChangeMode?.('practice');
-              }}
-              className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                utilityView === 'none' && activeMode === 'practice'
-                  ? 'bg-white text-emerald-950 border-white shadow-md'
-                  : 'bg-white/10 text-white border-white/20 hover:bg-white/20'
-              }`}
-            >
-              <span className="text-[11px] font-bold uppercase opacity-80 flex items-center gap-1">
-                <PenTool className="w-3 h-3 shrink-0" /> Luyện đề
-              </span>
-              <span className="text-base sm:text-lg font-extrabold block mt-0.5">
+          <button
+            type="button"
+            onClick={() => {
+              setUtilityView('none');
+              onChangeMode?.('practice');
+            }}
+            className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between min-h-[82px] ${
+              utilityView === 'none' && activeMode === 'practice'
+                ? 'bg-white text-emerald-950 border-white shadow-md'
+                : 'bg-white/10 text-white border-white/20 hover:bg-white/20'
+            }`}
+          >
+            <span className="text-[11px] font-bold uppercase opacity-85 flex items-center gap-1 leading-tight">
+              <PenTool className="w-3 h-3 shrink-0" />
+              <span className="truncate">Luyện đề</span>
+            </span>
+            <div>
+              <span className="text-sm sm:text-base font-extrabold block mt-1 tabular-nums">
                 {gradeMeta.totalExams} Đề thi
               </span>
-              <span className="text-[11px] opacity-85 block">
+              <span className="text-[11px] opacity-85 block truncate">
                 {gradeMeta.examsPerChapter} đề / chương
               </span>
-            </button>
+            </div>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setUtilityView(utilityView === 'regular_test' ? 'none' : 'regular_test');
-              }}
-              className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                utilityView === 'regular_test'
-                  ? 'bg-rose-200 text-rose-950 border-rose-100 shadow-md'
-                  : 'bg-rose-500/30 text-rose-100 border-rose-300/40 hover:bg-rose-500/45'
-              }`}
-            >
-              <span className="text-[11px] font-bold uppercase flex items-center gap-1">
-                <FileCheck2 className="w-3 h-3 shrink-0" /> Kiểm tra TX
-              </span>
-              <span className="text-base sm:text-lg font-extrabold block mt-0.5">
+          <button
+            type="button"
+            onClick={() => {
+              setUtilityView(utilityView === 'regular_test' ? 'none' : 'regular_test');
+            }}
+            className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between min-h-[82px] ${
+              utilityView === 'regular_test'
+                ? 'bg-rose-200 text-rose-950 border-rose-100 shadow-md'
+                : 'bg-rose-500/30 text-rose-100 border-rose-300/40 hover:bg-rose-500/45'
+            }`}
+          >
+            <span className="text-[11px] font-bold uppercase flex items-center gap-1 leading-tight">
+              <FileCheck2 className="w-3 h-3 shrink-0" />
+              <span className="truncate">Kiểm tra TX</span>
+            </span>
+            <div>
+              <span className="text-sm sm:text-base font-extrabold block mt-1 tabular-nums">
                 {totalRegularTestsForActiveGrade} Đề (10 câu)
               </span>
-              <span className="text-[11px] opacity-90 block">5 đề/chương · 4:3:3</span>
-            </button>
+              <span className="text-[11px] opacity-90 block truncate">5 đề/chương · 4:3:3</span>
+            </div>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setUtilityView(utilityView === 'khbd' ? 'none' : 'khbd');
-              }}
-              className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                utilityView === 'khbd'
-                  ? 'bg-indigo-200 text-indigo-950 border-indigo-100 shadow-md'
-                  : 'bg-indigo-500/30 text-indigo-100 border-indigo-300/40 hover:bg-indigo-500/45'
-              }`}
-            >
-              <span className="text-[11px] font-bold uppercase flex items-center gap-1">
-                <ClipboardList className="w-3 h-3 shrink-0" /> KHBD
-              </span>
-              <span className="text-base sm:text-lg font-extrabold block mt-0.5">
+          <button
+            type="button"
+            onClick={() => {
+              setUtilityView(utilityView === 'khbd' ? 'none' : 'khbd');
+            }}
+            className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between min-h-[82px] ${
+              utilityView === 'khbd'
+                ? 'bg-indigo-200 text-indigo-950 border-indigo-100 shadow-md'
+                : 'bg-indigo-500/30 text-indigo-100 border-indigo-300/40 hover:bg-indigo-500/45'
+            }`}
+          >
+            <span className="text-[11px] font-bold uppercase flex items-center gap-1 leading-tight">
+              <ClipboardList className="w-3 h-3 shrink-0" />
+              <span className="truncate">KHBD</span>
+            </span>
+            <div>
+              <span className="text-sm sm:text-base font-extrabold block mt-1 tabular-nums">
                 {totalLessonsForActiveGrade} Bài
               </span>
-              <span className="text-[11px] opacity-90 block">5512 · NLS 3456 · AI 2422</span>
-            </button>
+              <span className="text-[11px] opacity-90 block truncate">5512 · NLS · AI</span>
+            </div>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setUtilityView(utilityView === 'download' ? 'none' : 'download');
-                setDownloadGradeFilter(activeGrade);
-              }}
-              className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                utilityView === 'download'
-                  ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-md'
-                  : 'bg-amber-500/25 text-amber-100 border-amber-300/40 hover:bg-amber-500/35'
-              }`}
-            >
-              <span className="text-[11px] font-bold uppercase flex items-center gap-1">
-                <Download className="w-3 h-3 shrink-0" /> Thẻ Tải Về
-              </span>
-              <span className="text-base sm:text-lg font-extrabold block mt-0.5">Tải Word</span>
-              <span className="text-[11px] opacity-90 block">Đề cương &amp; Đề ôn</span>
-            </button>
+          <button
+            type="button"
+            onClick={() => {
+              setUtilityView(utilityView === 'download' ? 'none' : 'download');
+              setDownloadGradeFilter(activeGrade);
+            }}
+            className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between min-h-[82px] ${
+              utilityView === 'download'
+                ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-md'
+                : 'bg-amber-500/25 text-amber-100 border-amber-300/40 hover:bg-amber-500/35'
+            }`}
+          >
+            <span className="text-[11px] font-bold uppercase flex items-center gap-1 leading-tight">
+              <Download className="w-3 h-3 shrink-0" />
+              <span className="truncate">Thẻ Tải Về</span>
+            </span>
+            <div>
+              <span className="text-sm sm:text-base font-extrabold block mt-1">Tải Word</span>
+              <span className="text-[11px] opacity-90 block truncate">Đề cương &amp; Đề ôn</span>
+            </div>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                if (utilityView !== 'teacher_docs' && !currentUser && onRequireLogin) {
-                  onRequireLogin(
-                    'Chỉ người dùng là Giáo viên mới được đăng tài liệu lên hệ thống! Vui lòng đăng nhập tài khoản Giáo viên.'
-                  );
-                  return;
-                }
-                setUtilityView(utilityView === 'teacher_docs' ? 'none' : 'teacher_docs');
-              }}
-              className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                utilityView === 'teacher_docs'
-                  ? 'bg-cyan-300 text-slate-950 border-cyan-200 shadow-md'
-                  : 'bg-cyan-500/25 text-cyan-100 border-cyan-300/40 hover:bg-cyan-500/35'
-              }`}
-            >
-              <span className="text-[11px] font-bold uppercase flex items-center gap-1">
-                <UploadCloud className="w-3 h-3 shrink-0" /> Tài Liệu GV
-              </span>
-              <span className="text-base sm:text-lg font-extrabold block mt-0.5">
+          <button
+            type="button"
+            onClick={() => {
+              if (utilityView !== 'teacher_docs' && !currentUser && onRequireLogin) {
+                onRequireLogin(
+                  'Chỉ người dùng là Giáo viên mới được đăng tài liệu lên hệ thống! Vui lòng đăng nhập tài khoản Giáo viên.'
+                );
+                return;
+              }
+              setUtilityView(utilityView === 'teacher_docs' ? 'none' : 'teacher_docs');
+            }}
+            className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between min-h-[82px] ${
+              utilityView === 'teacher_docs'
+                ? 'bg-cyan-300 text-slate-950 border-cyan-200 shadow-md'
+                : 'bg-cyan-500/25 text-cyan-100 border-cyan-300/40 hover:bg-cyan-500/35'
+            }`}
+          >
+            <span className="text-[11px] font-bold uppercase flex items-center gap-1 leading-tight">
+              <UploadCloud className="w-3 h-3 shrink-0" />
+              <span className="truncate">Tài Liệu GV</span>
+            </span>
+            <div>
+              <span className="text-sm sm:text-base font-extrabold block mt-1">
                 {currentUser?.role === 'admin' ? 'Khai Thác' : 'Đăng Đề'}
               </span>
-              <span className="text-[11px] opacity-90 block">Dành cho Giáo viên</span>
-            </button>
-          </div>
+              <span className="text-[11px] opacity-90 block truncate">Dành cho Giáo viên</span>
+            </div>
+          </button>
         </div>
       </div>
 
