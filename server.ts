@@ -17,6 +17,21 @@ app.disable('x-powered-by');
 const AUTH_HMAC_SECRET =
   process.env.AUTH_HMAC_SECRET || 'agritech_kntt_2026_hmac_security_key_9f8e7d6c5b4a';
 
+const PEER_SYNC_SECRET = crypto
+  .createHmac('sha256', AUTH_HMAC_SECRET)
+  .update('agritech_peer_sync_v1')
+  .digest('hex');
+
+function isVerifiedPeerRequest(req?: Request): boolean {
+  if (!req) return false;
+  const provided = String(req.headers['x-peer-secret'] || '').trim();
+  if (!provided) return false;
+  const a = Buffer.from(provided, 'utf-8');
+  const b = Buffer.from(PEER_SYNC_SECRET, 'utf-8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 function signAuthToken(username: string, role: string): string {
   const payload = Buffer.from(
     JSON.stringify({
@@ -165,10 +180,10 @@ app.use(express.urlencoded({ limit: '50mb', extended: true }));
 // Security & CORS middleware
 app.use((req: Request, res: Response, next: NextFunction) => {
   res.header('Access-Control-Allow-Origin', '*');
-  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   res.header(
     'Access-Control-Allow-Headers',
-    'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Admin-Role, X-Auth-Username, X-Auth-Role, X-Peer-Replicated, Cache-Control, Pragma'
+    'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Admin-Role, X-Auth-Username, X-Auth-Role, X-Peer-Replicated, X-Peer-Secret, Cache-Control, Pragma'
   );
   res.header('X-Content-Type-Options', 'nosniff');
   res.header('X-XSS-Protection', '1; mode=block');
@@ -180,9 +195,10 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
-// Storage path for shared student submissions across all devices
+// Storage path for shared student submissions & saved scoreboards across all devices
 const DATA_DIR = path.resolve(__dirname, 'data');
 const SUBMISSIONS_FILE = path.join(DATA_DIR, 'submissions.json');
+const SAVED_SCOREBOARDS_FILE = path.join(DATA_DIR, 'saved_scoreboards.json');
 
 // Initial seed submissions so teacher dashboard always has meaningful demo baseline
 const INITIAL_DEMO_SUBMISSIONS = [
@@ -397,11 +413,14 @@ loadSubmissionsFromFile();
 
 // Active SSE clients for real-time broadcast across all devices & platforms
 const sseClients = new Set<Response>();
+// Maps each active SSE response to its verified normalized owner username (null for unauthenticated clients)
+const sseClientOwners = new Map<Response, string | null>();
 
 type SyncDomainKey =
   | 'datauser'
   | 'uploadedExams'
   | 'submissions'
+  | 'savedScores'
   | 'assignments'
   | 'customExams'
   | 'mistakes'
@@ -411,6 +430,7 @@ const syncVersions: Record<SyncDomainKey, number> = {
   datauser: Date.now(),
   uploadedExams: Date.now(),
   submissions: Date.now(),
+  savedScores: Date.now(),
   assignments: Date.now(),
   customExams: Date.now(),
   mistakes: Date.now(),
@@ -431,6 +451,8 @@ function broadcastSSE(eventType: string, data: any) {
     eventType === 'submissions_reset'
   ) {
     touchSyncVersion('submissions', now);
+  } else if (eventType === 'saved_scores_updated') {
+    touchSyncVersion('savedScores', now);
   } else if (
     eventType === 'assignment_updated' ||
     eventType === 'exam_session_ended' ||
@@ -444,12 +466,37 @@ function broadcastSSE(eventType: string, data: any) {
     (Object.keys(syncVersions) as SyncDomainKey[]).forEach((k) => touchSyncVersion(k, now));
   }
 
+  const isSubmissionAdd = eventType === 'submission_added';
+  const isSubmissionMutation =
+    eventType === 'submission_deleted' || eventType === 'submissions_reset';
+  const isSavedScoreEvent = eventType === 'saved_scores_updated';
+  const targetOwner =
+    isSubmissionAdd || isSubmissionMutation
+      ? normalizeOwnerUsername(data?.teacherUsername)
+      : isSavedScoreEvent
+      ? normalizeOwnerUsername(data?.ownerUsername)
+      : '';
+
   const payload = `event: ${eventType}\ndata: ${JSON.stringify(data)}\n\n`;
   sseClients.forEach((client) => {
+    // Strict per-user isolation for student score & saved scoreboard events:
+    // ONLY the verified account that owns the data receives its events.
+    if (isSubmissionAdd || isSavedScoreEvent) {
+      const clientOwner = sseClientOwners.get(client);
+      if (!clientOwner || !targetOwner || clientOwner !== targetOwner) {
+        return;
+      }
+    } else if (isSubmissionMutation) {
+      const clientOwner = sseClientOwners.get(client);
+      if (!clientOwner) return;
+      if (targetOwner && clientOwner !== targetOwner) return;
+    }
+
     try {
       client.write(payload);
     } catch {
       sseClients.delete(client);
+      sseClientOwners.delete(client);
     }
   });
 }
@@ -1279,6 +1326,13 @@ async function ensureSharedCloudSqlStore(): Promise<void> {
         is_deleted BOOLEAN DEFAULT FALSE,
         updated_at BIGINT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS agritech_saved_scoreboards_store (
+        scoreboard_id VARCHAR(200) PRIMARY KEY,
+        owner_username VARCHAR(120) NOT NULL,
+        scoreboard_json TEXT NOT NULL,
+        is_deleted BOOLEAN DEFAULT FALSE,
+        updated_at BIGINT NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS agritech_custom_exams_store (
         exam_id VARCHAR(200) PRIMARY KEY,
         exam_json TEXT NOT NULL,
@@ -1298,6 +1352,7 @@ async function ensureSharedCloudSqlStore(): Promise<void> {
       GRANT ALL PRIVILEGES ON TABLE agritech_qr_assignments_store TO PUBLIC;
       GRANT ALL PRIVILEGES ON TABLE agritech_uploaded_exams_store TO PUBLIC;
       GRANT ALL PRIVILEGES ON TABLE agritech_submissions_store TO PUBLIC;
+      GRANT ALL PRIVILEGES ON TABLE agritech_saved_scoreboards_store TO PUBLIC;
       GRANT ALL PRIVILEGES ON TABLE agritech_custom_exams_store TO PUBLIC;
       GRANT ALL PRIVILEGES ON TABLE agritech_mistakes_store TO PUBLIC;
       GRANT ALL PRIVILEGES ON TABLE agritech_visitor_stats_store TO PUBLIC;
@@ -1769,6 +1824,7 @@ async function checkCloudSqlWatermarksAndBroadcast(force = false): Promise<strin
       `SELECT 'datauser' AS k, COALESCE(MAX(updated_at), 0)::text AS v, COUNT(*)::text AS c FROM agritech_datauser_store
        UNION ALL SELECT 'uploaded_exams', COALESCE(MAX(updated_at), 0)::text, COUNT(*)::text FROM agritech_uploaded_exams_store
        UNION ALL SELECT 'submissions', COALESCE(MAX(updated_at), 0)::text, COUNT(*)::text FROM agritech_submissions_store
+       UNION ALL SELECT 'saved_scoreboards', COALESCE(MAX(updated_at), 0)::text, COUNT(*)::text FROM agritech_saved_scoreboards_store
        UNION ALL SELECT 'assignments', COALESCE(MAX(updated_at), 0)::text, COUNT(*)::text FROM agritech_qr_assignments_store
        UNION ALL SELECT 'custom_exams', COALESCE(MAX(updated_at), 0)::text, COUNT(*)::text FROM agritech_custom_exams_store
        UNION ALL SELECT 'mistakes', COALESCE(MAX(updated_at), 0)::text, COUNT(*)::text FROM agritech_mistakes_store
@@ -1814,6 +1870,10 @@ async function checkCloudSqlWatermarksAndBroadcast(force = false): Promise<strin
           await pullAndMergeSubmissionsFromCloudSqlAndPeers(undefined, true);
           changedDomains.push('submissions');
           touchSyncVersion('submissions');
+        } else if (domainKey === 'saved_scoreboards') {
+          await pullAndMergeSavedScoreboardsFromCloudSqlAndPeers(undefined, true);
+          changedDomains.push('savedScores');
+          touchSyncVersion('savedScores');
         } else if (domainKey === 'assignments') {
           await loadAssignmentsFromCloudSql();
           changedDomains.push('assignments');
@@ -1931,6 +1991,14 @@ async function runFullTwoWayCloudSync(): Promise<{
     await upsertSubmissionToCloudSql(sub);
   }
   persistSubmissionsToFile();
+
+  // 4b. Kho Bảng Điểm Đã Lưu của từng tài khoản
+  await pullAndMergeSavedScoreboardsFromCloudSqlAndPeers(undefined, true);
+  for (const sb of inMemorySavedScoreboards) {
+    if (!sb?.id || deletedSavedScoreboardIdsSet.has(String(sb.id))) continue;
+    await upsertSavedScoreboardToCloudSql(sb);
+  }
+  persistSavedScoreboardsToFile();
 
   // 5. Đề thi ngẫu nhiên (Custom Exams)
   await pullAndMergeCustomExamsFromCloudSql(true);
@@ -6026,10 +6094,23 @@ app.get('/api/submissions/stream', (req: Request, res: Response) => {
     'Connection': 'keep-alive',
     'X-Accel-Buffering': 'no',
   });
-  res.write(`data: ${JSON.stringify({ type: 'connected', total: inMemorySubmissions.length })}\n\n`);
+
+  const rawToken =
+    (typeof req.headers.authorization === 'string' && req.headers.authorization.trim()) ||
+    (typeof req.query.token === 'string' ? req.query.token.trim() : '');
+  const verified = verifyAuthToken(rawToken);
+  const ownerKey = verified?.u ? normalizeOwnerUsername(verified.u) : null;
+  const scopedCount = ownerKey
+    ? inMemorySubmissions.filter(
+        (s: any) => normalizeTeacherUsernameServer(s?.teacherUsername).toLowerCase() === ownerKey
+      ).length
+    : 0;
+
+  res.write(`data: ${JSON.stringify({ type: 'connected', total: scopedCount, authenticated: Boolean(ownerKey) })}\n\n`);
   res.write(`event: sync_versions\ndata: ${JSON.stringify(syncVersions)}\n\n`);
 
   sseClients.add(res);
+  sseClientOwners.set(res, ownerKey);
 
   // Send periodic keep-alive ping every 15s so mobile carrier NAT / Cloud Run proxies stay alive
   const keepAlive = setInterval(() => {
@@ -6038,12 +6119,14 @@ app.get('/api/submissions/stream', (req: Request, res: Response) => {
     } catch {
       clearInterval(keepAlive);
       sseClients.delete(res);
+      sseClientOwners.delete(res);
     }
   }, 15000);
 
   req.on('close', () => {
     clearInterval(keepAlive);
     sseClients.delete(res);
+    sseClientOwners.delete(res);
   });
 });
 
@@ -6133,6 +6216,7 @@ async function replicateSubmissionUpsertToPeers(sub: any, req?: Request): Promis
           headers: {
             'Content-Type': 'application/json',
             'X-Peer-Replicated': '1',
+            'X-Peer-Secret': PEER_SYNC_SECRET,
           },
           body: JSON.stringify({ ...sub, peerReplicated: true }),
           signal: controller.signal,
@@ -6148,7 +6232,10 @@ async function replicateSubmissionUpsertToPeers(sub: any, req?: Request): Promis
 async function replicateSubmissionDeleteToPeers(subId: string, req?: Request): Promise<void> {
   if (!subId || isPeerReplicatedRequest(req)) return;
   const peers = getPeerOrigins(req);
-  const peerHeaders: Record<string, string> = { 'X-Peer-Replicated': '1' };
+  const peerHeaders: Record<string, string> = {
+    'X-Peer-Replicated': '1',
+    'X-Peer-Secret': PEER_SYNC_SECRET,
+  };
   if (typeof req?.headers?.authorization === 'string' && req.headers.authorization.trim()) {
     peerHeaders.Authorization = req.headers.authorization;
   }
@@ -6176,6 +6263,7 @@ async function replicateSubmissionsClearToPeers(ids: string[], req?: Request): P
   const peerHeaders: Record<string, string> = {
     'Content-Type': 'application/json',
     'X-Peer-Replicated': '1',
+    'X-Peer-Secret': PEER_SYNC_SECRET,
   };
   if (typeof req?.headers?.authorization === 'string' && req.headers.authorization.trim()) {
     peerHeaders.Authorization = req.headers.authorization;
@@ -6261,7 +6349,10 @@ async function pullAndMergeSubmissionsFromCloudSqlAndPeers(
       const timer = setTimeout(() => controller.abort(), 2000);
       try {
         const peerRes = await fetch(`${peer}/api/submissions?peerReplicated=1`, {
-          headers: { 'X-Peer-Replicated': '1' },
+          headers: {
+            'X-Peer-Replicated': '1',
+            'X-Peer-Secret': PEER_SYNC_SECRET,
+          },
           signal: controller.signal,
         });
         clearTimeout(timer);
@@ -6305,17 +6396,47 @@ async function pullAndMergeSubmissionsFromCloudSqlAndPeers(
   }
 }
 
-// 3. GET all submissions across all students & devices
+function getScopedSubmissionsForOwner(ownerNormalizedUsername: string) {
+  const target = normalizeOwnerUsername(ownerNormalizedUsername);
+  if (!target) return [];
+  return inMemorySubmissions.filter(
+    (s: any) => normalizeTeacherUsernameServer(s?.teacherUsername).toLowerCase() === target
+  );
+}
+
+// 3. GET submissions strictly isolated to the authenticated assigning user
 app.get('/api/submissions', async (req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+
+  // Verified server-to-server peer sync (ais-dev <-> ais-pre)
+  if (isVerifiedPeerRequest(req)) {
+    return res.json({
+      success: true,
+      count: inMemorySubmissions.length,
+      data: inMemorySubmissions,
+    });
+  }
+
+  const caller = getVerifiedAuthIdentity(req);
+  if (!caller) {
+    return res.json({
+      success: true,
+      count: 0,
+      data: [],
+      requiresAuth: true,
+    });
+  }
+
   if (!isPeerReplicatedRequest(req)) {
     const forceRefresh = String(req.query.force || '') === '1';
     await pullAndMergeSubmissionsFromCloudSqlAndPeers(req, forceRefresh);
   }
-  res.json({
+
+  const scoped = getScopedSubmissionsForOwner(caller.normalizedUsername);
+  return res.json({
     success: true,
-    count: inMemorySubmissions.length,
-    data: inMemorySubmissions,
+    count: scoped.length,
+    data: scoped,
   });
 });
 
@@ -6389,6 +6510,14 @@ app.post('/api/submissions', async (req: Request, res: Response) => {
         if (!teacherName && latestActive.config.teacherName) {
           teacherName = String(latestActive.config.teacherName).trim();
         }
+      }
+    }
+
+    // Fallback cuối cùng: nếu người dùng đang đăng nhập tự làm/nộp đề trực tiếp trong ứng dụng, gắn về chính tài khoản của họ
+    if (!teacherUsername) {
+      const verifiedSubmitter = getVerifiedAuthIdentity(req);
+      if (verifiedSubmitter?.normalizedUsername) {
+        teacherUsername = verifiedSubmitter.normalizedUsername;
       }
     }
   }
@@ -6524,13 +6653,18 @@ app.post('/api/submissions', async (req: Request, res: Response) => {
   ];
   persistSubmissionsToFile();
 
-  // Phát sự kiện thời gian thực ngay lập tức (<5ms) tới tất cả Bảng Điểm đang mở trước khi chờ DB từ xa
+  // Phát sự kiện thời gian thực ngay lập tức (<5ms) tới đúng Bảng Điểm của người giao đề trước khi chờ DB từ xa
   broadcastSSE('submission_added', newSubmission);
 
-  // Lưu ngay vào Cloud SQL dùng chung và đồng bộ sang máy chủ đối ứng (ais-dev <-> ais-pre)
+  // Chờ lưu vào Cloud SQL dùng chung và đồng bộ sang máy chủ đối ứng (ais-dev <-> ais-pre) trước khi đóng HTTP response (tránh Cloud Run bóp CPU ngầm)
   if (!isPeerReplicatedRequest(req)) {
-    upsertSubmissionToCloudSql(newSubmission).catch(() => {});
-    replicateSubmissionUpsertToPeers(newSubmission, req).catch(() => {});
+    await Promise.race([
+      Promise.allSettled([
+        upsertSubmissionToCloudSql(newSubmission),
+        replicateSubmissionUpsertToPeers(newSubmission, req),
+      ]),
+      new Promise((resolve) => setTimeout(resolve, 2500)),
+    ]);
   }
 
   res.status(201).json({
@@ -6542,11 +6676,12 @@ app.post('/api/submissions', async (req: Request, res: Response) => {
   });
 });
 
-// 5. DELETE a submission (requires verified authentication & ownership/role check)
+// 5. DELETE a submission (requires verified authentication & strict per-user ownership)
 app.delete('/api/submissions/:id', async (req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const isPeer = isVerifiedPeerRequest(req);
   const caller = getVerifiedAuthIdentity(req);
-  if (!caller) {
+  if (!caller && !isPeer) {
     return res.status(401).json({
       success: false,
       message: 'Vui lòng đăng nhập tài khoản để xóa dữ liệu bài làm!',
@@ -6559,15 +6694,12 @@ app.delete('/api/submissions/:id', async (req: Request, res: Response) => {
   }
 
   const target = inMemorySubmissions.find((s) => s.id === cleanId) as any;
-  if (target && !caller.isAdmin) {
-    const owner = normalizeTeacherUsernameServer(target?.teacherUsername).toLowerCase();
-    const isOwnedByCaller = owner && owner === caller.normalizedUsername;
-    const isUnassigned = !owner;
-    const canDelete = caller.isTeacherOrAdmin ? isOwnedByCaller || isUnassigned : isOwnedByCaller;
-    if (!canDelete) {
+  const targetOwner = normalizeTeacherUsernameServer(target?.teacherUsername).toLowerCase();
+  if (target && !isPeer && caller) {
+    if (!targetOwner || targetOwner !== caller.normalizedUsername) {
       return res.status(403).json({
         success: false,
-        message: 'Bạn không có quyền xóa dữ liệu bài làm thuộc tài khoản khác.',
+        message: 'Bạn chỉ có quyền xóa dữ liệu bài làm của học sinh do tài khoản của bạn giao đề.',
       });
     }
   }
@@ -6576,18 +6708,26 @@ app.delete('/api/submissions/:id', async (req: Request, res: Response) => {
   inMemorySubmissions = inMemorySubmissions.filter((s) => s.id !== cleanId);
   persistSubmissionsToFile();
   if (!isPeerReplicatedRequest(req)) {
-    await deleteSubmissionFromCloudSql(cleanId);
-    replicateSubmissionDeleteToPeers(cleanId, req).catch(() => {});
+    await Promise.race([
+      Promise.allSettled([
+        deleteSubmissionFromCloudSql(cleanId),
+        replicateSubmissionDeleteToPeers(cleanId, req),
+      ]),
+      new Promise((resolve) => setTimeout(resolve, 2500)),
+    ]);
   }
-  broadcastSSE('submission_deleted', { id: cleanId });
-  res.json({ success: true, id: cleanId, data: inMemorySubmissions });
+  const notifyOwner = caller?.normalizedUsername || targetOwner;
+  broadcastSSE('submission_deleted', { id: cleanId, teacherUsername: notifyOwner });
+  const scoped = caller ? getScopedSubmissionsForOwner(caller.normalizedUsername) : [];
+  res.json({ success: true, id: cleanId, data: scoped });
 });
 
-// 5b. Bulk clear submissions (selected IDs, filtered list, current account's submissions, or all eligible)
+// 5b. Bulk clear submissions (strictly scoped to current account's students)
 app.post('/api/submissions/clear', async (req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const isPeer = isVerifiedPeerRequest(req);
   const caller = getVerifiedAuthIdentity(req);
-  if (!caller) {
+  if (!caller && !isPeer) {
     return res.status(401).json({
       success: false,
       message: 'Vui lòng đăng nhập tài khoản để xóa dữ liệu bài làm!',
@@ -6602,23 +6742,15 @@ app.post('/api/submissions/clear', async (req: Request, res: Response) => {
     });
   }
 
-  if (rawScope === 'all' && !caller.isTeacherOrAdmin) {
-    return res.status(403).json({
-      success: false,
-      message: 'Chỉ tài khoản Giáo viên hoặc Quản trị viên mới có quyền xóa toàn bộ dữ liệu bài làm.',
-    });
-  }
-
   if (!isPeerReplicatedRequest(req)) {
     await pullAndMergeSubmissionsFromCloudSqlAndPeers(req, false);
   }
 
   const canCallerDeleteSub = (sub: any): boolean => {
-    if (caller.isAdmin) return true;
+    if (isPeer) return true;
+    if (!caller) return false;
     const owner = normalizeTeacherUsernameServer(sub?.teacherUsername).toLowerCase();
-    if (owner && owner === caller.normalizedUsername) return true;
-    if (caller.isTeacherOrAdmin && !owner) return true;
-    return false;
+    return Boolean(owner && owner === caller.normalizedUsername);
   };
 
   let targetIds: string[] = [];
@@ -6646,8 +6778,7 @@ app.post('/api/submissions/clear', async (req: Request, res: Response) => {
     );
     targetIds = matched.map((s) => String(s.id));
 
-    // Also include requested IDs not currently in memory (e.g., peer replication or already absent locally) when admin/peer
-    if (isPeerReplicatedRequest(req) || caller.isAdmin) {
+    if (isPeer) {
       requestedSet.forEach((id) => {
         if (!targetIds.includes(id)) targetIds.push(id);
       });
@@ -6656,19 +6787,17 @@ app.post('/api/submissions/clear', async (req: Request, res: Response) => {
       if (anyExists) {
         return res.status(403).json({
           success: false,
-          message: 'Bạn chỉ có thể xóa các bài làm thuộc tài khoản của mình hoặc dữ liệu mẫu.',
+          message: 'Bạn chỉ có thể xóa các bài làm của học sinh do tài khoản của mình giao đề.',
         });
       }
     }
-  } else if (rawScope === 'mine') {
-    targetIds = inMemorySubmissions
-      .filter(
-        (s: any) =>
-          normalizeTeacherUsernameServer(s?.teacherUsername).toLowerCase() ===
-          caller.normalizedUsername
-      )
-      .map((s) => String(s.id));
-  } else if (rawScope === 'all') {
+  } else if (rawScope === 'mine' || rawScope === 'all') {
+    if (!caller) {
+      return res.status(401).json({
+        success: false,
+        message: 'Vui lòng đăng nhập tài khoản để xóa dữ liệu bài làm!',
+      });
+    }
     targetIds = inMemorySubmissions
       .filter((s) => canCallerDeleteSub(s))
       .map((s) => String(s.id));
@@ -6684,42 +6813,609 @@ app.post('/api/submissions/clear', async (req: Request, res: Response) => {
   persistSubmissionsToFile();
 
   if (targetIds.length > 0 && !isPeerReplicatedRequest(req)) {
-    await deleteSubmissionsBatchFromCloudSql(targetIds);
-    replicateSubmissionsClearToPeers(targetIds, req).catch(() => {});
+    await Promise.race([
+      Promise.allSettled([
+        deleteSubmissionsBatchFromCloudSql(targetIds),
+        replicateSubmissionsClearToPeers(targetIds, req),
+      ]),
+      new Promise((resolve) => setTimeout(resolve, 2500)),
+    ]);
   }
 
   if (targetIds.length > 0) {
-    broadcastSSE('submission_deleted', { ids: targetIds, deletedCount });
+    broadcastSSE('submission_deleted', {
+      ids: targetIds,
+      deletedCount,
+      teacherUsername: caller?.normalizedUsername || '',
+    });
   }
+
+  const scoped = caller ? getScopedSubmissionsForOwner(caller.normalizedUsername) : [];
 
   return res.json({
     success: true,
     deletedCount,
     deletedIds: targetIds,
-    remainingCount: inMemorySubmissions.length,
-    data: inMemorySubmissions,
+    remainingCount: scoped.length,
+    data: scoped,
     message:
       deletedCount > 0
-        ? `Đã xóa thành công ${deletedCount} dữ liệu bài làm khỏi bảng điểm.`
+        ? `Đã xóa thành công ${deletedCount} dữ liệu bài làm khỏi bảng điểm của bạn.`
         : 'Không có dữ liệu bài làm nào phù hợp để xóa.',
   });
 });
 
-// 6. Reset submissions to demo data
+// 6. Reset endpoint kept safe (returns only caller's scoped submissions without injecting global demo rows)
 app.post('/api/submissions/reset', (req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   const caller = getVerifiedAuthIdentity(req);
-  if (!caller || !caller.isTeacherOrAdmin) {
-    return res.status(caller ? 403 : 401).json({
+  if (!caller) {
+    return res.status(401).json({
       success: false,
-      message: 'Vui lòng đăng nhập tài khoản Giáo viên hoặc Quản trị viên để khôi phục dữ liệu mẫu!',
+      message: 'Vui lòng đăng nhập tài khoản để thao tác với bảng điểm!',
     });
   }
-  INITIAL_DEMO_SUBMISSIONS.forEach((s) => deletedSubmissionIdsSet.delete(String(s.id)));
-  inMemorySubmissions = [...INITIAL_DEMO_SUBMISSIONS];
-  persistSubmissionsToFile();
-  broadcastSSE('submissions_reset', inMemorySubmissions);
-  res.json({ success: true, data: inMemorySubmissions });
+  const scoped = getScopedSubmissionsForOwner(caller.normalizedUsername);
+  res.json({ success: true, data: scoped });
+});
+
+// ==============================================================================
+// SAVED SCOREBOARD SNAPSHOTS API (LƯU TRỮ BẢNG ĐIỂM RIÊNG ĐỂ XEM LẠI BẤT CỨ LÚC NÀO)
+// ==============================================================================
+let inMemorySavedScoreboards: any[] = [];
+const deletedSavedScoreboardIdsSet = new Set<string>();
+let lastSavedScoreboardsRemoteSyncMs = 0;
+
+function loadSavedScoreboardsFromFile() {
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    if (fs.existsSync(SAVED_SCOREBOARDS_FILE)) {
+      const content = fs.readFileSync(SAVED_SCOREBOARDS_FILE, 'utf-8');
+      const parsed = JSON.parse(content);
+      if (Array.isArray(parsed)) {
+        inMemorySavedScoreboards = parsed;
+      }
+    }
+  } catch (err) {
+    console.warn('Notice: Saved scoreboards file load fallback to memory:', err);
+  }
+}
+
+function persistSavedScoreboardsToFile() {
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(
+      SAVED_SCOREBOARDS_FILE,
+      JSON.stringify(inMemorySavedScoreboards, null, 2),
+      'utf-8'
+    );
+  } catch (err) {
+    console.warn('Notice: Could not persist saved scoreboards to disk:', err);
+  }
+}
+
+loadSavedScoreboardsFromFile();
+
+function getScopedSavedScoreboardsForOwner(ownerNormalizedUsername: string) {
+  const target = normalizeOwnerUsername(ownerNormalizedUsername);
+  if (!target) return [];
+  return inMemorySavedScoreboards
+    .filter((sb: any) => normalizeOwnerUsername(sb?.ownerUsername) === target)
+    .sort((a, b) => new Date(b.savedAt || 0).getTime() - new Date(a.savedAt || 0).getTime());
+}
+
+async function upsertSavedScoreboardToCloudSql(snapshot: any): Promise<void> {
+  if (!snapshot?.id) return;
+  const sbId = String(snapshot.id).slice(0, 200);
+  const ownerKey = normalizeOwnerUsername(snapshot.ownerUsername).slice(0, 120);
+  if (!ownerKey) return;
+  const jsonStr = JSON.stringify(snapshot);
+  const nowMs = Date.now();
+  try {
+    await pgQueryParams(
+      `INSERT INTO agritech_saved_scoreboards_store (scoreboard_id, owner_username, scoreboard_json, is_deleted, updated_at)
+       VALUES ($1, $2, $3, FALSE, $4)
+       ON CONFLICT (scoreboard_id) DO UPDATE SET
+         owner_username = EXCLUDED.owner_username,
+         scoreboard_json = EXCLUDED.scoreboard_json,
+         is_deleted = FALSE,
+         updated_at = EXCLUDED.updated_at`,
+      [sbId, ownerKey, jsonStr, nowMs],
+      false,
+      8000
+    );
+  } catch {}
+}
+
+async function deleteSavedScoreboardFromCloudSql(sbId: string): Promise<void> {
+  const cleanId = String(sbId || '').trim().slice(0, 200);
+  if (!cleanId) return;
+  const nowMs = Date.now();
+  try {
+    await pgQueryParams(
+      `INSERT INTO agritech_saved_scoreboards_store (scoreboard_id, owner_username, scoreboard_json, is_deleted, updated_at)
+       VALUES ($1, '', '{}', TRUE, $2)
+       ON CONFLICT (scoreboard_id) DO UPDATE SET
+         is_deleted = TRUE,
+         updated_at = EXCLUDED.updated_at`,
+      [cleanId, nowMs],
+      false,
+      6000
+    );
+  } catch {}
+}
+
+async function replicateSavedScoreboardUpsertToPeers(snapshot: any, req?: Request): Promise<void> {
+  if (!snapshot || isPeerReplicatedRequest(req)) return;
+  const peers = getPeerOrigins(req);
+  await Promise.allSettled(
+    peers.map(async (peer) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3500);
+      try {
+        await fetch(`${peer}/api/saved-scoreboards?peerReplicated=1&__storage_access_granted=1`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Peer-Replicated': '1',
+            'X-Peer-Secret': PEER_SYNC_SECRET,
+          },
+          body: JSON.stringify({ ...snapshot, peerReplicated: true }),
+          signal: controller.signal,
+        });
+      } catch {
+      } finally {
+        clearTimeout(timer);
+      }
+    })
+  );
+}
+
+async function replicateSavedScoreboardDeleteToPeers(sbId: string, req?: Request): Promise<void> {
+  if (!sbId || isPeerReplicatedRequest(req)) return;
+  const peers = getPeerOrigins(req);
+  await Promise.allSettled(
+    peers.map(async (peer) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 2500);
+      try {
+        await fetch(`${peer}/api/saved-scoreboards/${encodeURIComponent(sbId)}?peerReplicated=1`, {
+          method: 'DELETE',
+          headers: {
+            'X-Peer-Replicated': '1',
+            'X-Peer-Secret': PEER_SYNC_SECRET,
+          },
+          signal: controller.signal,
+        });
+      } catch {
+      } finally {
+        clearTimeout(timer);
+      }
+    })
+  );
+}
+
+async function pullAndMergeSavedScoreboardsFromCloudSqlAndPeers(
+  req?: Request,
+  force = false
+): Promise<void> {
+  const now = Date.now();
+  if (!force && now - lastSavedScoreboardsRemoteSyncMs < 2200) return;
+  lastSavedScoreboardsRemoteSyncMs = now;
+
+  let changed = false;
+  const existingMap = new Map<string, any>();
+  inMemorySavedScoreboards.forEach((sb) => {
+    if (sb && sb.id) existingMap.set(String(sb.id), sb);
+  });
+
+  try {
+    const rows = await pgQuery(
+      `SELECT scoreboard_id, scoreboard_json, is_deleted FROM agritech_saved_scoreboards_store ORDER BY updated_at ASC;`,
+      false
+    );
+    for (const row of rows) {
+      const sid = String(row[0] || '').trim();
+      const sJson = row[1];
+      const isDel = row[2] === 't' || row[2] === 'true';
+      if (!sid) continue;
+      if (isDel) {
+        deletedSavedScoreboardIdsSet.add(sid);
+        if (existingMap.delete(sid)) changed = true;
+        continue;
+      }
+      if (!sJson) continue;
+      try {
+        const parsed = JSON.parse(sJson);
+        if (parsed && parsed.id) {
+          const prev = existingMap.get(String(parsed.id));
+          const prevTime = new Date(prev?.updatedAt || prev?.savedAt || 0).getTime();
+          const nextTime = new Date(parsed.updatedAt || parsed.savedAt || 0).getTime();
+          if (!prev || nextTime > prevTime) {
+            existingMap.set(String(parsed.id), parsed);
+            changed = true;
+          }
+        }
+      } catch {}
+    }
+  } catch {}
+
+  if (!isPeerReplicatedRequest(req)) {
+    const peers = getPeerOrigins(req);
+    for (const peer of peers) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 2000);
+      try {
+        const peerRes = await fetch(`${peer}/api/saved-scoreboards?peerReplicated=1`, {
+          headers: {
+            'X-Peer-Replicated': '1',
+            'X-Peer-Secret': PEER_SYNC_SECRET,
+          },
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        if (peerRes.ok) {
+          const payload = await peerRes.json();
+          if (payload?.success && Array.isArray(payload.data)) {
+            for (const item of payload.data) {
+              if (!item || !item.id) continue;
+              const sid = String(item.id);
+              if (deletedSavedScoreboardIdsSet.has(sid)) continue;
+              const prev = existingMap.get(sid);
+              const prevTime = new Date(prev?.updatedAt || prev?.savedAt || 0).getTime();
+              const nextTime = new Date(item.updatedAt || item.savedAt || 0).getTime();
+              if (!prev || nextTime > prevTime) {
+                existingMap.set(sid, item);
+                changed = true;
+              }
+            }
+          }
+        }
+      } catch {
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  }
+
+  if (changed) {
+    inMemorySavedScoreboards = Array.from(existingMap.values()).sort(
+      (a, b) => new Date(b.savedAt || 0).getTime() - new Date(a.savedAt || 0).getTime()
+    );
+    persistSavedScoreboardsToFile();
+  }
+}
+
+function computeSavedScoreboardSummary(submissions: any[]) {
+  const list = Array.isArray(submissions) ? submissions : [];
+  if (list.length === 0) {
+    return {
+      totalStudents: 0,
+      averageScore: 0,
+      highestScore: 0,
+      lowestScore: 0,
+      passRate: 0,
+      goodRate: 0,
+    };
+  }
+  const scores = list.map((s) => Number(s?.totalScore) || 0);
+  const sum = scores.reduce((a, b) => a + b, 0);
+  const passCount = scores.filter((sc) => sc >= 5.0).length;
+  const goodCount = scores.filter((sc) => sc >= 8.0).length;
+  return {
+    totalStudents: list.length,
+    averageScore: Math.round((sum / list.length) * 100) / 100,
+    highestScore: Math.max(...scores),
+    lowestScore: Math.min(...scores),
+    passRate: Math.round((passCount / list.length) * 100),
+    goodRate: Math.round((goodCount / list.length) * 100),
+  };
+}
+
+// 6b. GET saved scoreboards (strictly isolated per authenticated owner)
+app.get('/api/saved-scoreboards', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+
+  if (isVerifiedPeerRequest(req)) {
+    return res.json({
+      success: true,
+      count: inMemorySavedScoreboards.length,
+      data: inMemorySavedScoreboards,
+    });
+  }
+
+  const caller = getVerifiedAuthIdentity(req);
+  if (!caller) {
+    return res.json({
+      success: true,
+      count: 0,
+      data: [],
+      requiresAuth: true,
+    });
+  }
+
+  const forceRefresh = String(req.query.force || '') === '1';
+  await pullAndMergeSavedScoreboardsFromCloudSqlAndPeers(req, forceRefresh);
+
+  const scoped = getScopedSavedScoreboardsForOwner(caller.normalizedUsername);
+  return res.json({
+    success: true,
+    count: scoped.length,
+    data: scoped,
+  });
+});
+
+// 6c. POST save a new scoreboard snapshot (strictly bound to verified caller)
+app.post('/api/saved-scoreboards', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const isPeer = isVerifiedPeerRequest(req);
+  const caller = getVerifiedAuthIdentity(req);
+
+  if (!caller && !isPeer) {
+    return res.status(401).json({
+      success: false,
+      message: 'Vui lòng đăng nhập tài khoản để lưu bảng điểm!',
+    });
+  }
+
+  const body = req.body || {};
+  const cleanTitle = String(body.title || '').trim().slice(0, 160);
+  if (!cleanTitle) {
+    return res.status(400).json({
+      success: false,
+      message: 'Vui lòng nhập tên bảng điểm cần lưu.',
+    });
+  }
+
+  const ownerUsername = isPeer
+    ? normalizeOwnerUsername(body.ownerUsername)
+    : caller!.normalizedUsername;
+  if (!ownerUsername) {
+    return res.status(400).json({
+      success: false,
+      message: 'Không xác định được tài khoản sở hữu bảng điểm.',
+    });
+  }
+
+  const rawSubs = Array.isArray(body.submissions) ? body.submissions.slice(0, 500) : [];
+  if (rawSubs.length === 0) {
+    return res.status(400).json({
+      success: false,
+      message: 'Bảng điểm cần có ít nhất 1 bài làm học sinh để lưu.',
+    });
+  }
+
+  const stats = computeSavedScoreboardSummary(rawSubs);
+  const nowIso = new Date().toISOString();
+  const cleanId =
+    typeof body.id === 'string' && body.id.trim()
+      ? body.id.trim().slice(0, 200)
+      : `sb_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+
+  let ownerFullName = String(body.ownerFullName || '').trim().slice(0, 120);
+  if (!ownerFullName) {
+    try {
+      const { users } = loadDataUsers(false);
+      const matched = users.find(
+        (u) => normalizeOwnerUsername(u.username) === ownerUsername
+      );
+      if (matched?.fullName) ownerFullName = matched.fullName;
+    } catch {}
+  }
+
+  const snapshot = {
+    id: cleanId,
+    title: cleanTitle,
+    note: body.note ? String(body.note).trim().slice(0, 500) : undefined,
+    ownerUsername,
+    ownerFullName: ownerFullName || ownerUsername,
+    examCategory: body.examCategory ? String(body.examCategory).trim().slice(0, 40) : 'all',
+    examGrade:
+      body.examGrade === '10' || body.examGrade === '11' || body.examGrade === '12'
+        ? body.examGrade
+        : undefined,
+    className: body.className ? String(body.className).trim().slice(0, 80) : undefined,
+    examCode: body.examCode ? String(body.examCode).trim().slice(0, 80) : undefined,
+    savedAt: body.savedAt || nowIso,
+    updatedAt: nowIso,
+    totalStudents: stats.totalStudents,
+    averageScore: stats.averageScore,
+    highestScore: stats.highestScore,
+    lowestScore: stats.lowestScore,
+    passRate: stats.passRate,
+    goodRate: stats.goodRate,
+    submissions: rawSubs,
+  };
+
+  if (!isPeer) {
+    const existingById = inMemorySavedScoreboards.find((s) => String(s.id) === snapshot.id);
+    if (existingById && normalizeOwnerUsername(existingById.ownerUsername) !== ownerUsername) {
+      return res.status(403).json({
+        success: false,
+        message: 'Bạn không có quyền ghi đè bảng điểm thuộc tài khoản khác.',
+      });
+    }
+  }
+
+  deletedSavedScoreboardIdsSet.delete(snapshot.id);
+  inMemorySavedScoreboards = [
+    snapshot,
+    ...inMemorySavedScoreboards.filter((s) => String(s.id) !== snapshot.id),
+  ];
+  persistSavedScoreboardsToFile();
+
+  broadcastSSE('saved_scores_updated', {
+    action: 'saved',
+    id: snapshot.id,
+    ownerUsername,
+    changedAt: Date.now(),
+  });
+
+  if (!isPeerReplicatedRequest(req)) {
+    await Promise.race([
+      Promise.allSettled([
+        upsertSavedScoreboardToCloudSql(snapshot),
+        replicateSavedScoreboardUpsertToPeers(snapshot, req),
+      ]),
+      new Promise((resolve) => setTimeout(resolve, 2500)),
+    ]);
+  }
+
+  const scopedList = getScopedSavedScoreboardsForOwner(ownerUsername);
+  return res.status(201).json({
+    success: true,
+    data: snapshot,
+    list: scopedList,
+    message: `Đã lưu bảng điểm "${snapshot.title}" (${snapshot.totalStudents} học sinh) thành công!`,
+  });
+});
+
+// 6d. PATCH rename / update note of a saved scoreboard snapshot (strict owner check)
+app.patch('/api/saved-scoreboards/:id', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const caller = getVerifiedAuthIdentity(req);
+  if (!caller) {
+    return res.status(401).json({
+      success: false,
+      message: 'Vui lòng đăng nhập tài khoản để chỉnh sửa bảng điểm đã lưu!',
+    });
+  }
+
+  const cleanId = String(req.params.id || '').trim().slice(0, 200);
+  let idx = inMemorySavedScoreboards.findIndex((s) => String(s.id) === cleanId);
+  if (idx === -1) {
+    await pullAndMergeSavedScoreboardsFromCloudSqlAndPeers(req, true);
+    idx = inMemorySavedScoreboards.findIndex((s) => String(s.id) === cleanId);
+  }
+  if (idx === -1) {
+    return res.status(404).json({
+      success: false,
+      message: 'Không tìm thấy bảng điểm đã lưu.',
+    });
+  }
+
+  const existing = inMemorySavedScoreboards[idx];
+  if (normalizeOwnerUsername(existing?.ownerUsername) !== caller.normalizedUsername) {
+    return res.status(403).json({
+      success: false,
+      message: 'Bạn không có quyền chỉnh sửa bảng điểm của tài khoản khác.',
+    });
+  }
+
+  const nextTitle = String(req.body?.title || existing.title || '').trim().slice(0, 160);
+  if (!nextTitle) {
+    return res.status(400).json({
+      success: false,
+      message: 'Tên bảng điểm không được để trống.',
+    });
+  }
+
+  const updatedSnapshot = {
+    ...existing,
+    title: nextTitle,
+    note:
+      req.body?.note !== undefined
+        ? String(req.body.note || '').trim().slice(0, 500) || undefined
+        : existing.note,
+    updatedAt: new Date().toISOString(),
+  };
+
+  inMemorySavedScoreboards[idx] = updatedSnapshot;
+  persistSavedScoreboardsToFile();
+
+  broadcastSSE('saved_scores_updated', {
+    action: 'updated',
+    id: updatedSnapshot.id,
+    ownerUsername: caller.normalizedUsername,
+    changedAt: Date.now(),
+  });
+
+  await Promise.race([
+    Promise.allSettled([
+      upsertSavedScoreboardToCloudSql(updatedSnapshot),
+      replicateSavedScoreboardUpsertToPeers(updatedSnapshot, req),
+    ]),
+    new Promise((resolve) => setTimeout(resolve, 2500)),
+  ]);
+
+  const scopedList = getScopedSavedScoreboardsForOwner(caller.normalizedUsername);
+  return res.json({
+    success: true,
+    data: updatedSnapshot,
+    list: scopedList,
+    message: 'Đã cập nhật thông tin bảng điểm đã lưu.',
+  });
+});
+
+// 6e. DELETE a saved scoreboard snapshot (strict owner check)
+app.delete('/api/saved-scoreboards/:id', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const isPeer = isVerifiedPeerRequest(req);
+  const caller = getVerifiedAuthIdentity(req);
+  if (!caller && !isPeer) {
+    return res.status(401).json({
+      success: false,
+      message: 'Vui lòng đăng nhập tài khoản để xóa bảng điểm đã lưu!',
+    });
+  }
+
+  const cleanId = String(req.params.id || '').trim().slice(0, 200);
+  if (!cleanId) {
+    return res.status(400).json({ success: false, message: 'Thiếu mã bảng điểm cần xóa.' });
+  }
+
+  let target = inMemorySavedScoreboards.find((s) => String(s.id) === cleanId);
+  if (!target && !isPeer) {
+    await pullAndMergeSavedScoreboardsFromCloudSqlAndPeers(req, true);
+    target = inMemorySavedScoreboards.find((s) => String(s.id) === cleanId);
+  }
+  if (!target && !isPeer) {
+    return res.status(404).json({
+      success: false,
+      message: 'Không tìm thấy bảng điểm đã lưu để xóa.',
+    });
+  }
+  const targetOwner = normalizeOwnerUsername(target?.ownerUsername);
+  if (target && !isPeer && caller && targetOwner !== caller.normalizedUsername) {
+    return res.status(403).json({
+      success: false,
+      message: 'Bạn không có quyền xóa bảng điểm thuộc tài khoản khác.',
+    });
+  }
+
+  deletedSavedScoreboardIdsSet.add(cleanId);
+  inMemorySavedScoreboards = inMemorySavedScoreboards.filter((s) => String(s.id) !== cleanId);
+  persistSavedScoreboardsToFile();
+
+  if (!isPeerReplicatedRequest(req)) {
+    await Promise.race([
+      Promise.allSettled([
+        deleteSavedScoreboardFromCloudSql(cleanId),
+        replicateSavedScoreboardDeleteToPeers(cleanId, req),
+      ]),
+      new Promise((resolve) => setTimeout(resolve, 2500)),
+    ]);
+  }
+
+  const notifyOwner = caller?.normalizedUsername || targetOwner;
+  broadcastSSE('saved_scores_updated', {
+    action: 'deleted',
+    id: cleanId,
+    ownerUsername: notifyOwner,
+    changedAt: Date.now(),
+  });
+
+  const scopedList = caller ? getScopedSavedScoreboardsForOwner(caller.normalizedUsername) : [];
+  return res.json({
+    success: true,
+    id: cleanId,
+    list: scopedList,
+    message: 'Đã xóa bảng điểm khỏi kho lưu trữ.',
+  });
 });
 
 // ==============================================================================
@@ -11010,15 +11706,15 @@ function renderStudentExamHtml(exam: any, config: Record<string, any>): string {
           examId: exam.id,
           examCode: exam.code,
           examTitle: exam.title,
-          examCategory: isRegularTestMode ? 'regular_test' : 'tn_thpt',
+          examCategory: isRegularTest ? 'regular_test' : 'tn_thpt',
           examGrade: resolvedExamGrade || undefined,
           totalScore: totalScore,
           partIScore: partIScore,
           partIIScore: partIIScore,
           partICorrectCount: partICorrectCount,
           partIICorrectCount: partIICorrectCount,
-          partITotalCount: (exam.partI || []).length || (isRegularTestMode ? 8 : 24),
-          partIITotalStatements: totalPartIStmts || (isRegularTestMode ? 8 : 16),
+          partITotalCount: (exam.partI || []).length || (isRegularTest ? 8 : 24),
+          partIITotalStatements: totalPartIStmts || (isRegularTest ? 8 : 16),
           timeSpentSeconds: timeSpentSeconds,
           violationCount: violationCount,
           isAutoCollected: Boolean(isAutoCollect || isTeacherEnded || isAutoCollectedBySystem || violationCount >= MAX_VIOLATIONS),

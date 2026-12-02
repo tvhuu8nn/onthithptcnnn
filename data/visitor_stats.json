@@ -1,7 +1,8 @@
 {
-  "totalVisits": 27,
+  "totalVisits": 30,
   "uniqueVisitorIds": [
-    "vis_1795346608331_ayxjh90"
+    "vis_1795346608331_ayxjh90",
+    "vis_1796087919543_5n0tt14"
   ],
   "dailyVisits": {
     "2026-11-25": 9,
@@ -9,9 +10,10 @@
     "2026-11-27": 5,
     "2026-11-28": 4,
     "2026-11-29": 4,
-    "2026-11-30": 3
+    "2026-11-30": 3,
+    "2026-12-01": 3
   },
-  "hourlyVisitsDate": "2026-12-01",
+  "hourlyVisitsDate": "2026-12-02",
   "hourlyVisits": {},
   "tabViews": {
     "exams": 19,
@@ -27,10 +29,54 @@
     "official_exams": 1,
     "grade11": 2,
     "grade12": 1,
-    "home": 18,
+    "home": 21,
     "grade10": 5
   },
   "visitLogs": [
+    {
+      "id": "vlog_1796132312499_578",
+      "sessionId": "sess_1796132311490_14e3sy",
+      "visitorId": "vis_1796087919543_5n0tt14",
+      "username": "admin",
+      "fullName": "Trần Văn Hữu",
+      "role": "admin",
+      "studentClass": "Tổ Công Nghệ Nông nghiệp",
+      "tab": "home",
+      "tabLabel": "Trang Chủ",
+      "action": "Nhấp vào link truy cập Web App",
+      "deviceType": "Máy tính (PC/Laptop)",
+      "browser": "Google Chrome",
+      "os": "Windows",
+      "timestamp": "2026-12-01T13:38:32.499Z"
+    },
+    {
+      "id": "vlog_1796106214915_619",
+      "sessionId": "sess_1796106213512_3y7hhe",
+      "visitorId": "vis_1796087919543_5n0tt14",
+      "fullName": "Khách truy cập",
+      "role": "guest",
+      "tab": "home",
+      "tabLabel": "Trang Chủ",
+      "action": "Nhấp vào link truy cập Web App",
+      "deviceType": "Máy tính (PC/Laptop)",
+      "browser": "Google Chrome",
+      "os": "Windows",
+      "timestamp": "2026-12-01T06:23:34.915Z"
+    },
+    {
+      "id": "vlog_1796105979351_196",
+      "sessionId": "sess_1796105975413_i27yfq",
+      "visitorId": "vis_1796087919543_5n0tt14",
+      "fullName": "Khách truy cập",
+      "role": "guest",
+      "tab": "home",
+      "tabLabel": "Trang Chủ",
+      "action": "Nhấp vào link truy cập Web App",
+      "deviceType": "Máy tính (PC/Laptop)",
+      "browser": "Google Chrome",
+      "os": "Windows",
+      "timestamp": "2026-12-01T06:19:39.351Z"
+    },
     {
       "id": "vlog_1796044591369_269",
       "sessionId": "sess_1796044591483_hqaa97",

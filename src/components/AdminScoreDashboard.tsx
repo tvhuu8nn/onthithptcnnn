@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { StudentSubmission } from '../types/submission';
+import { SavedScoreboardSnapshot, StudentSubmission } from '../types/submission';
 import {
   getAllSubmissions,
   fetchServerSubmissions,
   deleteSubmission,
   clearSubmissions,
-  resetSubmissionsToDemo,
   calculateClassStats,
   exportSubmissionsToCSV,
   subscribeToLiveSubmissions,
@@ -13,11 +12,21 @@ import {
   detectSubmissionExamMeta,
 } from '../services/submissionService';
 import {
+  getLocalSavedScoreboards,
+  fetchSavedScoreboards,
+  subscribeSavedScoreboards,
+  updateSavedScoreboardMeta,
+  deleteSavedScoreboard,
+} from '../services/savedScoreboardService';
+import {
+  SaveScoreboardModal,
+  SavedScoreboardsPanel,
+} from './SavedScoreboardsPanel';
+import {
   Download,
   Printer,
   Search,
   Trash2,
-  RotateCcw,
   CheckCircle2,
   XCircle,
   Clock,
@@ -36,6 +45,9 @@ import {
   Eye,
   X,
   HelpCircle,
+  BookmarkCheck,
+  Archive,
+  Save,
 } from 'lucide-react';
 import { AuthUser } from '../types/auth';
 import { authService } from '../services/authService';
@@ -84,11 +96,6 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
   const isTeacherOrAdmin = Boolean(
     currentUser && (currentUser.role === 'teacher' || currentUser.role === 'admin')
   );
-  const [accountScope, setAccountScope] = useState<'mine' | 'all'>(() =>
-    currentUser && (currentUser.role === 'teacher' || currentUser.role === 'admin')
-      ? 'mine'
-      : 'all'
-  );
   const [examCategoryFilter, setExamCategoryFilter] = useState<
     'all' | 'tn_thpt' | 'regular_all' | 'regular_10' | 'regular_11' | 'regular_12'
   >('all');
@@ -126,24 +133,24 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
   } | null>(null);
   const [selectedSubmissionIds, setSelectedSubmissionIds] = useState<string[]>([]);
   const [isClearDataModalOpen, setIsClearDataModalOpen] = useState<boolean>(false);
-  const [clearDataScope, setClearDataScope] = useState<'selected' | 'filtered' | 'mine' | 'all'>('filtered');
+  const [clearDataScope, setClearDataScope] = useState<'selected' | 'filtered' | 'mine'>('filtered');
   const [isClearingData, setIsClearingData] = useState<boolean>(false);
   const [clearDataError, setClearDataError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setAccountScope(
-      currentUser && (currentUser.role === 'teacher' || currentUser.role === 'admin')
-        ? 'mine'
-        : 'all'
-    );
-  }, [currentUser?.username, currentUser?.role]);
+  const [dashboardView, setDashboardView] = useState<'live' | 'saved'>('live');
+  const [savedScoreboards, setSavedScoreboards] = useState<SavedScoreboardSnapshot[]>([]);
+  const [isLoadingSaved, setIsLoadingSaved] = useState<boolean>(false);
+  const [isSaveModalOpen, setIsSaveModalOpen] = useState<boolean>(false);
+  const [selectedSavedSnapshotId, setSelectedSavedSnapshotId] = useState<string | null>(null);
 
   const fetchManagedSessions = React.useCallback(async () => {
+    if (!currentUser?.username) {
+      setManagedSessions([]);
+      setActiveSessionLocks([]);
+      return;
+    }
     try {
       const qs = new URLSearchParams();
-      if (currentUser?.username && (currentUser.role !== 'admin' || accountScope === 'mine')) {
-        qs.set('teacher', currentUser.username);
-      }
+      qs.set('teacher', currentUser.username);
       const queryStr = qs.toString();
       const res = await fetch(
         `/api/assignments/sessions${queryStr ? `?${queryStr}` : ''}`,
@@ -161,7 +168,7 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
     } catch {
       // Ignore transient network errors
     }
-  }, [currentUser?.username, currentUser?.role, accountScope]);
+  }, [currentUser?.username]);
 
   useEffect(() => {
     fetchManagedSessions();
@@ -207,62 +214,53 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
   };
 
   useEffect(() => {
-    // 1. Initial fast local load
-    setSubmissions(getAllSubmissions());
+    if (!currentUser) {
+      setSubmissions([]);
+      setLiveAlert(null);
+      return;
+    }
+
+    const currentUserKey = normalizeAccountKey(currentUser.username);
+
+    // 1. Initial fast local load (strictly scoped to current user)
+    setSubmissions(
+      getAllSubmissions().filter((s) => normalizeAccountKey(s.teacherUsername) === currentUserKey)
+    );
 
     // 2. Real-time multi-device subscription (SSE + Polling Fallback)
     const unsubscribe = subscribeToLiveSubmissions(
       (newSub) => {
-        // Cập nhật ngay vào danh sách hiển thị không cần đợi vòng lặp kế tiếp
+        const subTeacherKey = normalizeAccountKey(newSub.teacherUsername);
+        // Chỉ cập nhật và thông báo đúng bài nộp của học sinh thuộc tài khoản này giao đề
+        if (!subTeacherKey || subTeacherKey !== currentUserKey) {
+          return;
+        }
+
         setSubmissions((prev) => [newSub, ...prev.filter((s) => s.id !== newSub.id)]);
 
         const meta = detectSubmissionExamMeta(newSub);
-        const currentUserKey = normalizeAccountKey(currentUser?.username);
-        const subTeacherKey = normalizeAccountKey(newSub.teacherUsername);
-        const subStudentKey = normalizeAccountKey(newSub.submittedByUsername);
-
-        const isForCurrentUser = Boolean(
-          currentUser && subTeacherKey && subTeacherKey === currentUserKey
-        );
-        const isUnassignedRegularTestForTeacher = Boolean(
-          isTeacherOrAdmin && !subTeacherKey && meta.isRegularTest
-        );
-        const isOwnStudentSubmission = Boolean(
-          currentUser && subStudentKey && subStudentKey === currentUserKey
-        );
-
-        if (isForCurrentUser && isTeacherOrAdmin) {
-          setAccountScope('mine');
+        setNewlyAddedId(newSub.id);
+        setLiveAlert({
+          studentName: newSub.studentName,
+          studentClass: newSub.studentClass,
+          totalScore: newSub.totalScore,
+          submittedAt: newSub.submittedAt,
+          teacherUsername: newSub.teacherUsername,
+          teacherName: newSub.teacherName,
+          examCode: newSub.examCode,
+          isRegularTest: meta.isRegularTest,
+          examGrade: meta.examGrade,
+        });
+        setLastSyncedAt(new Date());
+        if (liveAlertTimerRef.current) {
+          window.clearTimeout(liveAlertTimerRef.current);
         }
-
-        if (
-          !currentUser ||
-          isForCurrentUser ||
-          isUnassignedRegularTestForTeacher ||
-          isOwnStudentSubmission ||
-          currentUser.role === 'admin'
-        ) {
-          setNewlyAddedId(newSub.id);
-          setLiveAlert({
-            studentName: newSub.studentName,
-            studentClass: newSub.studentClass,
-            totalScore: newSub.totalScore,
-            submittedAt: newSub.submittedAt,
-            teacherUsername: newSub.teacherUsername,
-            teacherName: newSub.teacherName,
-            examCode: newSub.examCode,
-            isRegularTest: meta.isRegularTest,
-            examGrade: meta.examGrade,
-          });
-          setLastSyncedAt(new Date());
-          if (liveAlertTimerRef.current) {
-            window.clearTimeout(liveAlertTimerRef.current);
-          }
-          liveAlertTimerRef.current = window.setTimeout(() => setLiveAlert(null), 9000);
-        }
+        liveAlertTimerRef.current = window.setTimeout(() => setLiveAlert(null), 9000);
       },
       (syncedList) => {
-        setSubmissions(syncedList);
+        setSubmissions(
+          syncedList.filter((s) => normalizeAccountKey(s.teacherUsername) === currentUserKey)
+        );
         setLastSyncedAt(new Date());
       }
     );
@@ -273,28 +271,72 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
       }
       unsubscribe();
     };
-  }, [currentUser?.username, currentUser?.role, isTeacherOrAdmin]);
+  }, [currentUser?.username, currentUser?.token]);
+
+  useEffect(() => {
+    if (!currentUser) {
+      setSavedScoreboards([]);
+      setSelectedSavedSnapshotId(null);
+      return;
+    }
+    setSavedScoreboards(getLocalSavedScoreboards());
+    const unsubSaved = subscribeSavedScoreboards((list) => {
+      setSavedScoreboards(list);
+    });
+    return () => {
+      unsubSaved();
+    };
+  }, [currentUser?.username, currentUser?.token]);
+
+  const handleRefreshSavedScoreboards = async () => {
+    setIsLoadingSaved(true);
+    try {
+      const list = await fetchSavedScoreboards(true);
+      setSavedScoreboards(list);
+    } finally {
+      setIsLoadingSaved(false);
+    }
+  };
+
+  const handleUpdateSavedMeta = async (id: string, updates: { title: string; note?: string }) => {
+    const res = await updateSavedScoreboardMeta(id, updates);
+    if (res.success) {
+      setSavedScoreboards(res.list);
+      setSessionActionFeedback({
+        type: 'success',
+        message: res.message || 'Đã cập nhật thông tin bảng điểm đã lưu.',
+      });
+    } else {
+      setSessionActionFeedback({
+        type: 'error',
+        message: res.message || 'Không thể cập nhật bảng điểm đã lưu.',
+      });
+    }
+  };
+
+  const handleDeleteSavedSnapshot = async (id: string) => {
+    const res = await deleteSavedScoreboard(id);
+    if (res.success) {
+      setSavedScoreboards(res.list);
+      setSessionActionFeedback({
+        type: 'success',
+        message: res.message || 'Đã xóa bảng điểm khỏi kho lưu trữ.',
+      });
+    } else {
+      setSessionActionFeedback({
+        type: 'error',
+        message: res.message || 'Không thể xóa bảng điểm đã lưu.',
+      });
+    }
+  };
 
   const myAccountSubmissions = React.useMemo(() => {
     if (!currentUser) return [];
     const targetUser = normalizeAccountKey(currentUser.username);
-    return submissions.filter((s) => {
-      const subTeacher = normalizeAccountKey(s.teacherUsername);
-      if (isTeacherOrAdmin) {
-        // Hiển thị tất cả bài giao bởi giáo viên này + bài Kiểm tra thường xuyên lớp 10/11/12 học sinh nộp trực tiếp trên hệ thống
-        if (subTeacher === targetUser) return true;
-        if (!subTeacher && detectSubmissionExamMeta(s).isRegularTest) return true;
-        return false;
-      }
-      return (
-        subTeacher === targetUser ||
-        normalizeAccountKey(s.submittedByUsername) === targetUser
-      );
-    });
-  }, [submissions, currentUser, isTeacherOrAdmin]);
+    return submissions.filter((s) => normalizeAccountKey(s.teacherUsername) === targetUser);
+  }, [submissions, currentUser]);
 
-  const baseSubmissions =
-    currentUser && accountScope === 'mine' ? myAccountSubmissions : submissions;
+  const baseSubmissions = myAccountSubmissions;
 
   const categoryCounts = React.useMemo(() => {
     let tn = 0;
@@ -396,7 +438,7 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
     }
   };
 
-  const openClearDataModal = (preferredScope?: 'selected' | 'filtered' | 'mine' | 'all') => {
+  const openClearDataModal = (preferredScope?: 'selected' | 'filtered' | 'mine') => {
     if (!currentUser) {
       onOpenLogin?.('Vui lòng đăng nhập tài khoản để xóa dữ liệu bài làm!');
       return;
@@ -406,23 +448,21 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
       setClearDataScope(preferredScope);
     } else if (selectedSubmissionIds.length > 0) {
       setClearDataScope('selected');
-    } else if (filteredSubmissions.length > 0 && filteredSubmissions.length < submissions.length) {
+    } else if (
+      filteredSubmissions.length > 0 &&
+      filteredSubmissions.length < myAccountSubmissions.length
+    ) {
       setClearDataScope('filtered');
-    } else if (myAccountSubmissions.length > 0 && (!isTeacherOrAdmin || accountScope === 'mine')) {
-      setClearDataScope('mine');
-    } else if (isTeacherOrAdmin) {
-      setClearDataScope('all');
     } else {
       setClearDataScope('mine');
     }
     setIsClearDataModalOpen(true);
   };
 
-  const getClearTargetCount = (scope: 'selected' | 'filtered' | 'mine' | 'all'): number => {
+  const getClearTargetCount = (scope: 'selected' | 'filtered' | 'mine'): number => {
     if (scope === 'selected') return selectedSubmissionIds.length;
     if (scope === 'filtered') return filteredSubmissions.length;
-    if (scope === 'mine') return myAccountSubmissions.length;
-    return submissions.length;
+    return myAccountSubmissions.length;
   };
 
   const handleConfirmClearData = async () => {
@@ -454,10 +494,8 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
           return;
         }
         result = await clearSubmissions({ scope: 'ids', ids: filteredIds });
-      } else if (clearDataScope === 'mine') {
-        result = await clearSubmissions({ scope: 'mine' });
       } else {
-        result = await clearSubmissions({ scope: 'all' });
+        result = await clearSubmissions({ scope: 'mine' });
       }
 
       if (!result.success) {
@@ -495,17 +533,6 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
     setDeleteConfirmId(null);
     if (viewingSubmission?.id === id) {
       setViewingSubmission(null);
-    }
-  };
-
-  const handleResetData = async () => {
-    if (!currentUser) {
-      onOpenLogin?.('Vui lòng đăng nhập tài khoản để khôi phục dữ liệu bài thi!');
-      return;
-    }
-    if (window.confirm('Khôi phục danh sách dữ liệu nộp bài về mặc định trên hệ thống máy chủ?')) {
-      const updated = await resetSubmissionsToDemo();
-      setSubmissions(updated);
     }
   };
 
@@ -743,6 +770,40 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
 
   const activeExamPaper = viewingSubmission ? resolveSubmissionExamPaper(viewingSubmission) : null;
 
+  if (!currentUser) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-lg p-8 sm:p-10 text-center space-y-5">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+            <Lock className="w-7 h-7" />
+          </div>
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold uppercase tracking-wider">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Bảng Điểm Riêng Tư Theo Tài Khoản Giao Đề
+            </span>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
+              Đăng nhập để xem Bảng Điểm riêng của bạn
+            </h1>
+            <p className="text-sm text-slate-600 max-w-xl mx-auto leading-relaxed">
+              Bảng điểm chỉ đồng bộ kết quả học sinh từ các đề do chính tài khoản của bạn giao và chỉ mình bạn nhìn thấy. Vui lòng đăng nhập để theo dõi điểm số theo thời gian thực.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onOpenLogin?.('Vui lòng đăng nhập tài khoản để xem Bảng Điểm riêng của bạn!')
+            }
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shadow-sm transition-colors cursor-pointer"
+          >
+            <ShieldCheck className="w-4 h-4" />
+            <span>Đăng nhập tài khoản ngay</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Top Banner and Actions */}
@@ -798,6 +859,20 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
             <span>{isSyncing ? 'Đang tải...' : 'Làm Mới'}</span>
           </button>
           <button
+            type="button"
+            disabled={myAccountSubmissions.length === 0}
+            onClick={() => setIsSaveModalOpen(true)}
+            className="px-3.5 py-2 text-xs font-extrabold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors flex items-center gap-1.5 shadow-sm border border-emerald-800 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            title={
+              myAccountSubmissions.length > 0
+                ? 'Lưu cố định bảng điểm hiện tại vào kho lưu trữ để xem lại bất cứ lúc nào'
+                : 'Chưa có bài làm nào để lưu bảng điểm'
+            }
+          >
+            <Save className="w-4 h-4 text-amber-300 shrink-0" />
+            <span>Lưu Bảng Điểm</span>
+          </button>
+          <button
             onClick={handleExportCSV}
             className="px-3.5 py-2 text-xs font-bold text-emerald-950 bg-emerald-100 hover:bg-emerald-200 rounded-lg transition-colors flex items-center gap-1.5 shadow-2xs border border-emerald-300"
             title="Tải bảng điểm kèm bài làm Excel (file CSV tiếng Việt)"
@@ -816,17 +891,10 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
             type="button"
             onClick={() => openClearDataModal()}
             className="px-3.5 py-2 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-300 rounded-lg transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer"
-            title="Xóa dữ liệu bài làm theo danh sách đã chọn, theo bộ lọc hoặc toàn bộ bảng điểm"
+            title="Xóa dữ liệu bài làm của học sinh thuộc tài khoản của bạn"
           >
             <Trash2 className="w-4 h-4 text-rose-600" />
             <span>Xóa Dữ Liệu Bài Làm</span>
-          </button>
-          <button
-            onClick={handleResetData}
-            className="p-2 text-xs font-medium text-slate-500 hover:text-slate-800 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors"
-            title="Khôi phục danh sách điểm mẫu"
-          >
-            <RotateCcw className="w-4 h-4" />
           </button>
         </div>
       </div>
@@ -920,71 +988,104 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
         </div>
       )}
 
-      {/* Account Scoreboard Scope Banner (Đồng bộ kết quả giao bài về bảng điểm của tài khoản người dùng) */}
-      {currentUser && (
-        <div className="bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-950 text-white rounded-2xl p-4 sm:p-5 shadow-md border border-emerald-700 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[11px] font-bold">
-              <CheckCircle2 className="w-3.5 h-3.5 text-amber-300" />
-              <span>Đồng Bộ Tự Động Theo Tài Khoản Giao Đề</span>
-            </div>
-            <h2 className="text-base sm:text-lg font-extrabold text-white">
-              Bảng Điểm Của Tài Khoản: {currentUser.fullName}{' '}
-              <span className="font-mono text-emerald-300 text-sm">(@{currentUser.username})</span>
-            </h2>
-            <p className="text-xs text-emerald-100/90 leading-relaxed">
-              Khi bạn tạo <strong>Mã QR</strong> để giao bài cho học sinh, kết quả điểm số và chi tiết bài làm của học sinh sẽ tự động đồng bộ trực tiếp về bảng điểm của tài khoản <strong>@{currentUser.username}</strong>.
-            </p>
+      {/* Account Scoreboard Scope Banner (Riêng tư tuyệt đối theo tài khoản giao đề) */}
+      <div className="bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-950 text-white rounded-2xl p-4 sm:p-5 shadow-md border border-emerald-700 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[11px] font-bold">
+            <Lock className="w-3.5 h-3.5 text-amber-300" />
+            <span>Bảng Điểm Riêng Tư · Chỉ Tài Khoản Giao Đề Nhìn Thấy</span>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0 bg-emerald-950/80 p-1.5 rounded-xl border border-emerald-800">
-            <button
-              type="button"
-              onClick={() => {
-                setAccountScope('mine');
-                setSelectedClass('all');
-                setSelectedExamCode('all');
-              }}
-              className={`px-3.5 py-2 rounded-lg text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${
-                accountScope === 'mine'
-                  ? 'bg-amber-400 text-slate-950 shadow-xs'
-                  : 'text-emerald-100 hover:bg-emerald-900'
-              }`}
-            >
-              <span>Học sinh của @{currentUser.username}</span>
-              <span
-                className={`px-1.5 py-0.2 rounded-full text-[11px] font-mono ${
-                  accountScope === 'mine'
-                    ? 'bg-slate-950 text-amber-300'
-                    : 'bg-emerald-800 text-emerald-200'
-                }`}
-              >
-                {myAccountSubmissions.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setAccountScope('all');
-                setSelectedClass('all');
-                setSelectedExamCode('all');
-              }}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                accountScope === 'all'
-                  ? 'bg-white text-emerald-950 shadow-xs'
-                  : 'text-emerald-200 hover:bg-emerald-900'
-              }`}
-            >
-              <span>Tất cả / Dữ liệu mẫu</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-emerald-800 text-emerald-200">
-                {submissions.length}
-              </span>
-            </button>
-          </div>
+          <h2 className="text-base sm:text-lg font-extrabold text-white">
+            Bảng Điểm Riêng Của Tài Khoản: {currentUser.fullName}{' '}
+            <span className="font-mono text-emerald-300 text-sm">(@{currentUser.username})</span>
+          </h2>
+          <p className="text-xs text-emerald-100/90 leading-relaxed">
+            Chỉ cập nhật điểm số và bài làm học sinh từ các đề do <strong>@{currentUser.username}</strong> giao qua Mã QR / Link trực tiếp — hoàn toàn tách biệt và chỉ mình bạn nhìn thấy.
+          </p>
         </div>
-      )}
 
+        <div className="flex items-center gap-2 shrink-0 bg-emerald-950/80 px-4 py-2.5 rounded-xl border border-emerald-700">
+          <CheckCircle2 className="w-4 h-4 text-amber-300 shrink-0" />
+          <span className="text-xs font-bold text-emerald-100">Học sinh của @{currentUser.username}:</span>
+          <span className="px-2 py-0.5 rounded-full text-xs font-mono font-extrabold bg-amber-400 text-slate-950">
+            {myAccountSubmissions.length}
+          </span>
+        </div>
+      </div>
+
+      {/* Mode Switcher: Live Scoreboard vs Saved Scoreboards Archive */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-2 rounded-2xl border border-slate-200 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setDashboardView('live')}
+            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-2 cursor-pointer ${
+              dashboardView === 'live'
+                ? 'bg-emerald-800 text-white shadow-xs'
+                : 'text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            <Wifi className={`w-4 h-4 ${dashboardView === 'live' ? 'text-emerald-300' : 'text-emerald-700'}`} />
+            <span>Bảng Điểm Trực Tiếp</span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[11px] font-mono ${
+                dashboardView === 'live'
+                  ? 'bg-emerald-950 text-amber-300'
+                  : 'bg-slate-200 text-slate-700'
+              }`}
+            >
+              {myAccountSubmissions.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setDashboardView('saved')}
+            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-2 cursor-pointer ${
+              dashboardView === 'saved'
+                ? 'bg-emerald-800 text-white shadow-xs'
+                : 'text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            <Archive className={`w-4 h-4 ${dashboardView === 'saved' ? 'text-amber-300' : 'text-emerald-700'}`} />
+            <span>Bảng Điểm Đã Lưu</span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[11px] font-mono ${
+                dashboardView === 'saved'
+                  ? 'bg-emerald-950 text-amber-300'
+                  : 'bg-emerald-100 text-emerald-800'
+              }`}
+            >
+              {savedScoreboards.length}
+            </span>
+          </button>
+        </div>
+
+        <div className="text-[11px] text-slate-500 px-2 hidden md:flex items-center gap-1.5">
+          <BookmarkCheck className="w-3.5 h-3.5 text-emerald-700" />
+          <span>Bảng điểm đã lưu được lưu giữ lâu dài để mở xem lại bất cứ lúc nào</span>
+        </div>
+      </div>
+
+      {dashboardView === 'saved' ? (
+        <SavedScoreboardsPanel
+          savedScoreboards={savedScoreboards}
+          isLoading={isLoadingSaved}
+          currentUser={currentUser}
+          selectedSnapshotId={selectedSavedSnapshotId}
+          onSelectSnapshot={setSelectedSavedSnapshotId}
+          onRefresh={handleRefreshSavedScoreboards}
+          onViewSubmission={(sub) => {
+            setPaperFilter('all');
+            setViewingSubmission(sub);
+          }}
+          onUpdateMeta={handleUpdateSavedMeta}
+          onDelete={handleDeleteSavedSnapshot}
+          onOpenSaveModal={() => setIsSaveModalOpen(true)}
+          canSaveCurrent={myAccountSubmissions.length > 0}
+        />
+      ) : (
+        <>
       {/* Live Sync Alert Banner when any student submits */}
       {liveAlert && (
         <div className="bg-emerald-50 border-2 border-emerald-500 rounded-xl p-4 shadow-sm flex items-center justify-between gap-4">
@@ -1322,18 +1423,6 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
               <span>Xóa bài của @{currentUser.username} ({myAccountSubmissions.length})</span>
             </button>
           )}
-
-          {(!currentUser || isTeacherOrAdmin) && (
-            <button
-              type="button"
-              disabled={submissions.length === 0}
-              onClick={() => openClearDataModal('all')}
-              className="px-3 py-1.5 rounded-lg bg-white hover:bg-rose-600 hover:text-white text-rose-700 border border-rose-300 text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-              title="Xóa toàn bộ dữ liệu bài làm trên bảng điểm"
-            >
-              <span>Xóa toàn bộ ({submissions.length})</span>
-            </button>
-          )}
         </div>
       </div>
 
@@ -1384,24 +1473,17 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
               {filteredSubmissions.length === 0 ? (
                 <tr>
                   <td colSpan={14} className="py-10 px-4 text-center text-slate-500">
-                    {currentUser && accountScope === 'mine' ? (
+                    {myAccountSubmissions.length === 0 ? (
                       <div className="max-w-lg mx-auto space-y-2.5">
                         <p className="font-bold text-slate-800 text-sm">
-                          Chưa có bài làm nào của học sinh nộp về bảng điểm của tài khoản @{currentUser.username}
+                          Chưa có bài làm nào của học sinh nộp về bảng điểm riêng của @{currentUser.username}
                         </p>
                         <p className="text-xs text-slate-500 leading-relaxed">
-                          Khi bạn nhấn nút <strong>&quot;Mã QR&quot;</strong> ở bất kỳ đề thi hoặc chương ôn tập nào để giao bài cho học sinh, ngay khi học sinh nộp bài, kết quả điểm số và chi tiết bài làm sẽ tự động đồng bộ về bảng điểm này.
+                          Khi bạn nhấn nút <strong>&quot;Mã QR&quot;</strong> ở bất kỳ đề thi hoặc bài Kiểm tra thường xuyên nào để giao cho học sinh, ngay khi học sinh nộp bài, điểm số và chi tiết bài làm sẽ tự động đồng bộ theo thời gian thực về bảng điểm này.
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => setAccountScope('all')}
-                          className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold cursor-pointer"
-                        >
-                          <span>Xem bảng điểm mẫu toàn hệ thống ({submissions.length} bài)</span>
-                        </button>
                       </div>
                     ) : (
-                      <span className="italic">Không tìm thấy bài nộp nào phù hợp với bộ lọc.</span>
+                      <span className="italic">Không tìm thấy bài nộp nào phù hợp với bộ lọc hiện tại.</span>
                     )}
                   </td>
                 </tr>
@@ -1645,6 +1727,30 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
           </span>
         </div>
       </div>
+        </>
+      )}
+
+      {/* Modal Lưu Bảng Điểm Vào Kho Lưu Trữ */}
+      <SaveScoreboardModal
+        isOpen={isSaveModalOpen}
+        onClose={() => setIsSaveModalOpen(false)}
+        currentUser={currentUser}
+        filteredSubmissions={filteredSubmissions}
+        selectedSubmissions={myAccountSubmissions.filter((s) => selectedIdSet.has(s.id))}
+        allSubmissions={myAccountSubmissions}
+        examCategoryFilter={examCategoryFilter}
+        selectedClass={selectedClass}
+        selectedExamCode={selectedExamCode}
+        onSaved={(snapshot, updatedList) => {
+          setSavedScoreboards(updatedList);
+          setSelectedSavedSnapshotId(snapshot.id);
+          setDashboardView('saved');
+          setSessionActionFeedback({
+            type: 'success',
+            message: `Đã lưu bảng điểm "${snapshot.title}" (${snapshot.totalStudents} học sinh) vào kho lưu trữ riêng của bạn! Bạn có thể xem lại bất cứ lúc nào.`,
+          });
+        }}
+      />
 
       {/* Modal Xem Chi Tiết Bài Làm Của Học Sinh */}
       {viewingSubmission && activeExamPaper && (
@@ -2370,34 +2476,6 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
                       </span>
                       <span className="font-mono font-extrabold text-xs px-2 py-0.5 rounded bg-white border border-slate-200">
                         {myAccountSubmissions.length} bài
-                      </span>
-                    </label>
-                  )}
-
-                  {isTeacherOrAdmin && (
-                    <label
-                      className={`flex items-center justify-between gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                        clearDataScope === 'all'
-                          ? 'bg-rose-50 border-rose-400 text-rose-950'
-                          : 'bg-slate-50 border-slate-200 hover:bg-slate-100/70'
-                      } ${submissions.length === 0 ? 'opacity-50 cursor-not-allowed' : ''}`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <input
-                          type="radio"
-                          name="clearDataScope"
-                          value="all"
-                          disabled={submissions.length === 0 || isClearingData}
-                          checked={clearDataScope === 'all'}
-                          onChange={() => setClearDataScope('all')}
-                          className="text-rose-600 focus:ring-rose-500"
-                        />
-                        <span className="font-bold text-xs sm:text-sm">
-                          Toàn bộ dữ liệu bài làm trên bảng điểm
-                        </span>
-                      </span>
-                      <span className="font-mono font-extrabold text-xs px-2 py-0.5 rounded bg-white border border-slate-200">
-                        {submissions.length} bài
                       </span>
                     </label>
                   )}

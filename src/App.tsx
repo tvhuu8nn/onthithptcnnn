@@ -49,6 +49,7 @@ import { authService, getAccountSubscriptionStatus, normalizePaymentAmount } fro
 import {
   subscribeRealtimeEvent,
   notifyLocalDomainChange,
+  reconnectRealtimeStream,
 } from './services/realtimeSyncService';
 import { AuthUser } from './types/auth';
 import {
@@ -372,6 +373,11 @@ export default function App() {
       unsubSyncAll();
     };
   }, [currentUser?.username, fetchAuthorizedUploadedExams]);
+
+  // Kết nối lại luồng SSE có xác thực mỗi khi người dùng đăng nhập / đăng xuất / đổi tài khoản
+  useEffect(() => {
+    reconnectRealtimeStream();
+  }, [currentUser?.username, currentUser?.token]);
 
   // Làm mới danh sách Đề Tham Khảo / Đề Thi Thử / Đề Chính Thức ngay khi chuyển thẻ
   useEffect(() => {
@@ -1006,18 +1012,15 @@ export default function App() {
       const isTeacherEnded = Boolean(answers.autoSubmittedByTeacher);
       evaluated.autoSubmittedByTeacher = isTeacherEnded;
 
-      const isCurrentUserTeacherOrAdmin = Boolean(
-        currentUser && (currentUser.role === 'teacher' || currentUser.role === 'admin')
-      );
       const resolvedTeacherUsername =
         activeAssignedTeacher?.username ||
-        (isCurrentUserTeacherOrAdmin ? currentUser?.username : '') ||
+        currentUser?.username ||
         '';
       const resolvedTeacherName =
         activeAssignedTeacher?.fullName ||
-        (isCurrentUserTeacherOrAdmin ? currentUser?.fullName : '') ||
+        currentUser?.fullName ||
         activeAssignedTeacher?.username ||
-        (isCurrentUserTeacherOrAdmin ? currentUser?.username : '') ||
+        currentUser?.username ||
         '';
 
       const detectedMeta = detectSubmissionExamMeta({
@@ -1509,11 +1512,18 @@ export default function App() {
             onRetake={examResult.autoSubmittedByTeacher ? handleExitExam : handleRetakeExam}
             onBackToHome={handleExitExam}
             onPrint={() => handleOpenPrint(activeExam)}
-            onViewAdmin={() => {
-              handleExitExam();
-              setCurrentTab('admin');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
+            onViewAdmin={
+              currentUser &&
+              (!activeAssignedTeacher?.username ||
+                activeAssignedTeacher.username.toLowerCase() ===
+                  currentUser.username.toLowerCase())
+                ? () => {
+                    handleExitExam();
+                    setCurrentTab('admin');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
+                : undefined
+            }
           />
         </main>
         <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">

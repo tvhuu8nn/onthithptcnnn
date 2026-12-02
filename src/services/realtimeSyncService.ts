@@ -19,6 +19,8 @@
  *    receive updates automatically within seconds.
  */
 
+import { authService } from './authService';
+
 export type SyncDomainEvent =
   | 'datauser_updated'
   | 'uploaded_exams_updated'
@@ -171,7 +173,11 @@ class RealtimeSyncHub {
     }
 
     try {
-      const es = new EventSource('/api/submissions/stream');
+      const token = authService.getCurrentUser()?.token;
+      const streamUrl = token
+        ? `/api/submissions/stream?token=${encodeURIComponent(token)}`
+        : '/api/submissions/stream';
+      const es = new EventSource(streamUrl);
       this.eventSource = es;
 
       es.onopen = () => {
@@ -391,6 +397,21 @@ class RealtimeSyncHub {
     } catch {}
     return false;
   }
+
+  /**
+   * Re-establish SSE stream immediately whenever user signs in, signs out, or switches account.
+   */
+  public reconnectForAuthChange(): void {
+    if (typeof window === 'undefined') return;
+    if (!this.isStarted) {
+      this.ensureStarted();
+      return;
+    }
+    this.reconnectAttempt = 0;
+    this.lastKnownVersions = null;
+    this.connectSSE();
+    void this.checkServerVersion(true);
+  }
 }
 
 export const realtimeSyncService = new RealtimeSyncHub();
@@ -412,4 +433,8 @@ export function notifyLocalDomainChange(eventType: SyncDomainEvent, payload?: an
 
 export function triggerImmediateSyncCheck(): Promise<SyncVersionsSnapshot | null> {
   return realtimeSyncService.checkServerVersion(true);
+}
+
+export function reconnectRealtimeStream(): void {
+  realtimeSyncService.reconnectForAuthChange();
 }

@@ -15,11 +15,32 @@ import {
 } from './realtimeSyncService';
 import { calculatePartIIQuestionScore, getExamScoringConfig, isRegularTestExam } from '../utils/scoring';
 
-const LOCAL_STORAGE_KEY = 'agritech_student_submissions_db';
+const LOCAL_STORAGE_KEY_PREFIX = 'agritech_student_submissions_db_';
 const LOCAL_DELETED_IDS_KEY = 'agritech_deleted_submission_ids_v1';
 
 // Giữ tạm bài nộp vừa gửi trong lúc request POST đang bay lên server để polling không ghi đè mất
 const pendingLocalSubmissionsMap = new Map<string, { submission: StudentSubmission; createdAt: number }>();
+
+function normalizeOwnerKey(raw?: string | null): string {
+  return String(raw || '')
+    .trim()
+    .replace(/^@+/, '')
+    .toLowerCase();
+}
+
+function getCurrentOwnerKey(): string {
+  return normalizeOwnerKey(authService.getCurrentUser()?.username);
+}
+
+function getScopedStorageKey(ownerKey: string): string {
+  return `${LOCAL_STORAGE_KEY_PREFIX}${normalizeOwnerKey(ownerKey)}`;
+}
+
+function filterSubmissionsForOwner(list: StudentSubmission[], ownerKey: string): StudentSubmission[] {
+  const norm = normalizeOwnerKey(ownerKey);
+  if (!norm) return [];
+  return (list || []).filter((item) => normalizeOwnerKey(item?.teacherUsername) === norm);
+}
 
 export interface SubmissionExamMeta {
   isRegularTest: boolean;
@@ -463,32 +484,36 @@ export function getRankFromScore(score: number): 'Xuất sắc' | 'Giỏi' | 'Kh
 }
 
 /**
- * Lấy toàn bộ danh sách điểm học sinh nộp từ bộ nhớ đệm cục bộ (nhanh, đồng bộ)
+ * Lấy danh sách điểm học sinh nộp riêng của tài khoản đang đăng nhập từ bộ nhớ đệm cục bộ
  */
 export function getAllSubmissions(): StudentSubmission[] {
-  if (typeof window === 'undefined') return DEMO_SUBMISSIONS;
+  if (typeof window === 'undefined') return [];
+  const ownerKey = getCurrentOwnerKey();
+  if (!ownerKey) return [];
   try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(DEMO_SUBMISSIONS));
-      return DEMO_SUBMISSIONS;
-    }
-    return JSON.parse(raw);
+    const raw = localStorage.getItem(getScopedStorageKey(ownerKey));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return filterSubmissionsForOwner(parsed, ownerKey);
   } catch (e) {
     console.warn('Failed to parse submissions from localStorage', e);
-    return DEMO_SUBMISSIONS;
+    return [];
   }
 }
 
 /**
- * Tải danh sách điểm thi mới nhất từ máy chủ (đồng bộ từ tất cả máy học sinh & giáo viên)
+ * Tải danh sách điểm thi mới nhất từ máy chủ (chỉ trả về học sinh của tài khoản đang đăng nhập)
  */
 export async function fetchServerSubmissions(force = false): Promise<StudentSubmission[]> {
+  const ownerKey = getCurrentOwnerKey();
+  if (!ownerKey) return [];
+
   try {
     const res = await fetch(
       `/api/submissions?__storage_access_granted=1&_t=${Date.now()}${force ? '&force=1' : ''}`,
       {
-        headers: { Accept: 'application/json' },
+        headers: authService.getAuthHeaders({ Accept: 'application/json' }),
         cache: 'no-store',
       }
     );
@@ -496,7 +521,7 @@ export async function fetchServerSubmissions(force = false): Promise<StudentSubm
     if (res.ok) {
       const data = await res.json();
       if (data && Array.isArray(data.data)) {
-        const serverList: StudentSubmission[] = data.data;
+        const serverList: StudentSubmission[] = filterSubmissionsForOwner(data.data, ownerKey);
         if (typeof window !== 'undefined') {
           const deletedSet = getLocalDeletedIds();
           const localList = getAllSubmissions();
@@ -515,19 +540,23 @@ export async function fetchServerSubmissions(force = false): Promise<StudentSubm
               mergedMap.set(item.id, { ...existing, examPaper: item.examPaper });
             }
           });
-          // Preserve any in-flight local submission that hasn't finished POSTing to server yet
+          // Preserve any in-flight local submission belonging to this owner that hasn't finished POSTing yet
           const nowMs = Date.now();
           pendingLocalSubmissionsMap.forEach((entry, id) => {
             if (deletedSet.has(id) || mergedMap.has(id) || nowMs - entry.createdAt > 120_000) {
               pendingLocalSubmissionsMap.delete(id);
               return;
             }
-            mergedMap.set(id, entry.submission);
+            if (normalizeOwnerKey(entry.submission.teacherUsername) === ownerKey) {
+              mergedMap.set(id, entry.submission);
+            }
           });
           const merged = Array.from(mergedMap.values()).sort(
             (a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()
           );
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
+          try {
+            localStorage.setItem(getScopedStorageKey(ownerKey), JSON.stringify(merged));
+          } catch {}
           return merged;
         }
         return serverList;
@@ -581,9 +610,9 @@ async function postSubmissionToServerWithRetry(
 
       const res = await fetch('/api/submissions?__storage_access_granted=1', {
         method: 'POST',
-        headers: {
+        headers: authService.getAuthHeaders({
           'Content-Type': 'application/json',
-        },
+        }),
         body: bodyStr,
       });
 
@@ -591,16 +620,25 @@ async function postSubmissionToServerWithRetry(
         const result = await res.json();
         const savedRecord: StudentSubmission = (result && result.data) || submission;
         pendingLocalSubmissionsMap.delete(submission.id);
-        if (typeof window !== 'undefined') {
+        const savedOwnerKey = normalizeOwnerKey(savedRecord.teacherUsername);
+        const currentOwnerKey = getCurrentOwnerKey();
+        if (typeof window !== 'undefined' && savedOwnerKey) {
           try {
-            const current = getAllSubmissions();
-            const updated = [savedRecord, ...current.filter((s) => s.id !== savedRecord.id)];
-            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
-            window.dispatchEvent(
-              new CustomEvent('student_submission_added', {
-                detail: savedRecord,
-              })
-            );
+            const storageKey = getScopedStorageKey(savedOwnerKey);
+            const rawPrev = localStorage.getItem(storageKey);
+            const prevList: StudentSubmission[] = rawPrev ? JSON.parse(rawPrev) : [];
+            const safePrev = Array.isArray(prevList)
+              ? filterSubmissionsForOwner(prevList, savedOwnerKey)
+              : [];
+            const updated = [savedRecord, ...safePrev.filter((s) => s.id !== savedRecord.id)];
+            localStorage.setItem(storageKey, JSON.stringify(updated));
+            if (currentOwnerKey && currentOwnerKey === savedOwnerKey) {
+              window.dispatchEvent(
+                new CustomEvent('student_submission_added', {
+                  detail: savedRecord,
+                })
+              );
+            }
           } catch {}
         }
         notifyLocalDomainChange('submission_added', savedRecord);
@@ -715,18 +753,29 @@ export async function sendStudentScoreToAdmin(
     createdAt: Date.now(),
   });
 
-  // 1. Lưu ngay vào bộ nhớ máy học sinh và phát sự kiện giao diện + cross-tab 0ms
+  // 1. Lưu ngay vào bộ nhớ đệm riêng theo tài khoản giao đề và phát sự kiện giao diện nếu trùng tài khoản hiện tại
   if (typeof window !== 'undefined') {
     try {
       removeLocalDeletedIds([newSubmission.id]);
-      const current = getAllSubmissions();
-      const updated = [newSubmission, ...current.filter((s) => s.id !== newSubmission.id)];
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
-      window.dispatchEvent(
-        new CustomEvent('student_submission_added', {
-          detail: newSubmission,
-        })
-      );
+      const targetOwnerKey = normalizeOwnerKey(normalizedTeacherUsername);
+      const currentOwnerKey = getCurrentOwnerKey();
+      if (targetOwnerKey) {
+        const storageKey = getScopedStorageKey(targetOwnerKey);
+        const rawPrev = localStorage.getItem(storageKey);
+        const prevList: StudentSubmission[] = rawPrev ? JSON.parse(rawPrev) : [];
+        const safePrev = Array.isArray(prevList)
+          ? filterSubmissionsForOwner(prevList, targetOwnerKey)
+          : [];
+        const updated = [newSubmission, ...safePrev.filter((s) => s.id !== newSubmission.id)];
+        localStorage.setItem(storageKey, JSON.stringify(updated));
+        if (currentOwnerKey && currentOwnerKey === targetOwnerKey) {
+          window.dispatchEvent(
+            new CustomEvent('student_submission_added', {
+              detail: newSubmission,
+            })
+          );
+        }
+      }
       notifyLocalDomainChange('submission_added', newSubmission);
     } catch (e) {
       console.warn('LocalStorage save failed', e);
@@ -739,10 +788,13 @@ export async function sendStudentScoreToAdmin(
 }
 
 /**
- * Xóa một bài nộp trên máy chủ và bộ nhớ đệm
+ * Xóa một bài nộp trên máy chủ và bộ nhớ đệm (chỉ thuộc tài khoản hiện tại)
  */
 export async function deleteSubmission(id: string): Promise<StudentSubmission[]> {
-  // Sync to server first so permission errors are respected
+  const ownerKey = getCurrentOwnerKey();
+  if (!ownerKey) return [];
+  const storageKey = getScopedStorageKey(ownerKey);
+
   try {
     const res = await fetch(`/api/submissions/${encodeURIComponent(id)}`, {
       method: 'DELETE',
@@ -752,12 +804,12 @@ export async function deleteSubmission(id: string): Promise<StudentSubmission[]>
       const payload = await res.json().catch(() => null);
       addLocalDeletedIds([id]);
       const nextList: StudentSubmission[] = Array.isArray(payload?.data)
-        ? payload.data
+        ? filterSubmissionsForOwner(payload.data, ownerKey)
         : getAllSubmissions().filter((s) => s.id !== id);
       if (typeof window !== 'undefined') {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(nextList));
+        localStorage.setItem(storageKey, JSON.stringify(nextList));
       }
-      notifyLocalDomainChange('submission_deleted', { id });
+      notifyLocalDomainChange('submission_deleted', { id, teacherUsername: ownerKey });
       return nextList;
     }
     if (res.status === 401 || res.status === 403) {
@@ -772,15 +824,15 @@ export async function deleteSubmission(id: string): Promise<StudentSubmission[]>
     addLocalDeletedIds([id]);
     const current = getAllSubmissions();
     updated = current.filter((s) => s.id !== id);
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
+    localStorage.setItem(storageKey, JSON.stringify(updated));
   }
 
-  notifyLocalDomainChange('submission_deleted', { id });
+  notifyLocalDomainChange('submission_deleted', { id, teacherUsername: ownerKey });
   return updated;
 }
 
 /**
- * Xóa hàng loạt dữ liệu bài làm (theo danh sách đã chọn, theo tài khoản hiện tại, hoặc toàn bộ bảng điểm)
+ * Xóa hàng loạt dữ liệu bài làm của tài khoản hiện tại
  */
 export async function clearSubmissions(options: {
   scope: 'ids' | 'mine' | 'all';
@@ -791,12 +843,23 @@ export async function clearSubmissions(options: {
   data: StudentSubmission[];
   message?: string;
 }> {
+  const ownerKey = getCurrentOwnerKey();
+  if (!ownerKey) {
+    return {
+      success: false,
+      deletedCount: 0,
+      data: [],
+      message: 'Vui lòng đăng nhập tài khoản để xóa dữ liệu bài làm!',
+    };
+  }
+  const storageKey = getScopedStorageKey(ownerKey);
+
   try {
     const res = await fetch('/api/submissions/clear', {
       method: 'POST',
       headers: authService.getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({
-        scope: options.scope,
+        scope: options.scope === 'all' ? 'mine' : options.scope,
         ids: options.ids,
       }),
     });
@@ -814,16 +877,19 @@ export async function clearSubmissions(options: {
     const deletedIds: string[] = Array.isArray(payload.deletedIds)
       ? payload.deletedIds.map((x: unknown) => String(x))
       : options.ids || [];
-    const nextList: StudentSubmission[] = Array.isArray(payload.data) ? payload.data : [];
+    const nextList: StudentSubmission[] = Array.isArray(payload.data)
+      ? filterSubmissionsForOwner(payload.data, ownerKey)
+      : [];
 
     if (typeof window !== 'undefined') {
       addLocalDeletedIds(deletedIds);
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(nextList));
+      localStorage.setItem(storageKey, JSON.stringify(nextList));
     }
 
     notifyLocalDomainChange('submission_deleted', {
       ids: deletedIds,
       deletedCount: Number(payload.deletedCount) || deletedIds.length,
+      teacherUsername: ownerKey,
     });
 
     return {
@@ -844,39 +910,15 @@ export async function clearSubmissions(options: {
 }
 
 /**
- * Khôi phục danh sách dữ liệu bài nộp về mặc định mẫu
+ * Làm mới danh sách bài nộp của chính tài khoản đang đăng nhập
  */
 export async function resetSubmissionsToDemo(): Promise<StudentSubmission[]> {
-  try {
-    const res = await fetch('/api/submissions/reset', {
-      method: 'POST',
-      headers: authService.getAuthHeaders(),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (data && Array.isArray(data.data)) {
-        if (typeof window !== 'undefined') {
-          removeLocalDeletedIds(DEMO_SUBMISSIONS.map((s) => s.id));
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(data.data));
-        }
-        notifyLocalDomainChange('submissions_reset', { count: data.data.length });
-        return data.data;
-      }
-    }
-  } catch (e) {
-    console.warn('Server reset error:', e);
-  }
-
-  if (typeof window !== 'undefined') {
-    removeLocalDeletedIds(DEMO_SUBMISSIONS.map((s) => s.id));
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(DEMO_SUBMISSIONS));
-  }
-  return DEMO_SUBMISSIONS;
+  return fetchServerSubmissions(true);
 }
 
 /**
  * Đăng ký nhận điểm thi theo thời gian thực (Real-time SSE + Polling Fallback)
- * Dành cho Bảng Điểm Quản Trị Giáo Viên
+ * Chỉ cập nhật và hiển thị học sinh của đúng tài khoản đang đăng nhập
  */
 export function subscribeToLiveSubmissions(
   onNewSubmission: (submission: StudentSubmission) => void,
@@ -895,10 +937,16 @@ export function subscribeToLiveSubmissions(
   // 1. Initial forced fetch from server (Cloud SQL + peer sync)
   refreshFullList(true);
 
-  // Lắng nghe thêm sự kiện nộp bài tức thì trong cùng trình duyệt
+  // Lắng nghe thêm sự kiện nộp bài tức thì trong cùng trình duyệt (chỉ nhận đúng tài khoản hiện tại)
   const handleLocalAdd = (ev: Event) => {
     const customEv = ev as CustomEvent<StudentSubmission>;
-    if (!isClosed && customEv?.detail) {
+    const ownerKey = getCurrentOwnerKey();
+    if (
+      !isClosed &&
+      ownerKey &&
+      customEv?.detail &&
+      normalizeOwnerKey(customEv.detail.teacherUsername) === ownerKey
+    ) {
       onNewSubmission(customEv.detail);
     }
   };
@@ -909,7 +957,12 @@ export function subscribeToLiveSubmissions(
   // 2. Subscribe via unified cross-platform / cross-device real-time sync hub
   const unsubAdded = subscribeRealtimeEvent('submission_added', (payload) => {
     if (isClosed) return;
+    const ownerKey = getCurrentOwnerKey();
+    if (!ownerKey) return;
     if (payload && payload.studentName && !payload.refreshListOnly) {
+      if (normalizeOwnerKey(payload.teacherUsername) !== ownerKey) {
+        return;
+      }
       onNewSubmission(payload as StudentSubmission);
     }
     refreshFullList(false);

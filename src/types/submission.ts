@@ -97,6 +97,27 @@ export interface SavedScoreRecord extends StudentSubmission {
   savedByName?: string;
 }
 
+export interface SavedScoreboardSnapshot {
+  id: string;
+  title: string;
+  note?: string;
+  ownerUsername: string;
+  ownerFullName?: string;
+  examCategory?: string;
+  examGrade?: '10' | '11' | '12';
+  className?: string;
+  examCode?: string;
+  savedAt: string;
+  updatedAt?: string;
+  totalStudents: number;
+  averageScore: number;
+  highestScore: number;
+  lowestScore: number;
+  passRate: number;
+  goodRate: number;
+  submissions: StudentSubmission[];
+}
+
 export interface ScoreSyncState {
   status: 'idle' | 'syncing' | 'synced' | 'retrying' | 'error';
   syncedAt?: string;
