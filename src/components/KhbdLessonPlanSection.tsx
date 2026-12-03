@@ -17,6 +17,7 @@ import {
   Layers,
   Lightbulb,
   Lock,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Target,
@@ -59,6 +60,39 @@ interface AiEducationStrand {
   strandName: string;
   activityRef: string;
   integrationContent: string;
+}
+
+type CyberSafetyGroupCode =
+  | 'ATM1'
+  | 'ATM2'
+  | 'ATM3'
+  | 'ATM4'
+  | 'ATM5'
+  | 'ATM6'
+  | 'ATM7'
+  | 'ATM8';
+
+interface CyberSafetyFrameworkGroup {
+  code: CyberSafetyGroupCode;
+  name: string;
+  tt02Codes: string;
+  coreContent: string;
+  assessmentEvidence: string;
+}
+
+interface CyberSafetyLessonItem extends CyberSafetyFrameworkGroup {
+  activityRef: string;
+  lessonIntegration: string;
+}
+
+interface CyberSafetyPlanIntegration {
+  themeLabel: string;
+  rationale: string;
+  items: CyberSafetyLessonItem[];
+  scenarioTitle: string;
+  scenarioContext: string;
+  groupTask: string;
+  expectedEvidence: string;
 }
 
 interface DetailedBoardPoint {
@@ -107,6 +141,7 @@ interface BuiltLessonPlan {
   techCompetencies: string[];
   digitalCompetencies: DigitalCompetencyIndicator[];
   aiEducationStrands: AiEducationStrand[];
+  cyberSafetyIntegration?: CyberSafetyPlanIntegration;
   qualities: string[];
   teacherMaterials: string[];
   studentMaterials: string[];
@@ -124,6 +159,322 @@ interface BuiltLessonPlan {
   };
   worksheetTasks: string[];
   digitalAiRubric: string[];
+}
+
+// Bảng 1.3. Khung 8 nhóm nội dung cốt lõi của giáo dục an toàn mạng toàn diện (CV 6206/BGDĐT-GDPT ngày 14/09/2026)
+const CYBER_SAFETY_FRAMEWORK: Record<CyberSafetyGroupCode, CyberSafetyFrameworkGroup> = {
+  ATM1: {
+    code: 'ATM1',
+    name: 'ATM1. Khai thác, đánh giá thông tin số và nhận diện rủi ro thông tin',
+    tt02Codes: '1.1; 1.2; 1.3',
+    coreContent:
+      'Tìm kiếm, đánh giá, kiểm chứng thông tin; nhận diện tin giả, lừa đảo, thao túng cảm xúc.',
+    assessmentEvidence:
+      'Bài tập kiểm chứng nguồn tin; phân tích tình huống tin giả, lừa đảo; quan sát cách học sinh xử lí thông tin.',
+  },
+  ATM2: {
+    code: 'ATM2',
+    name: 'ATM2. Giao tiếp, hợp tác, ứng xử và công dân số',
+    tt02Codes: '2.1; 2.2; 2.3; 2.4; 2.5; 2.6',
+    coreContent:
+      'Giao tiếp văn minh, chia sẻ có trách nhiệm, phòng chống bắt nạt mạng và dụ dỗ trực tuyến; tôn trọng quyền riêng tư.',
+    assessmentEvidence:
+      'Phiếu tự đánh giá ứng xử số; xử lí tình huống bắt nạt mạng; sản phẩm truyền thông tích cực.',
+  },
+  ATM3: {
+    code: 'ATM3',
+    name: 'ATM3. Quản lí danh tính số, dữ liệu cá nhân và quyền riêng tư',
+    tt02Codes: '2.6; 4.2',
+    coreContent:
+      'Quản lí tài khoản, hồ sơ cá nhân, dấu vết số, danh tiếng số, mật khẩu, mã OTP, quyền riêng tư.',
+    assessmentEvidence:
+      'Thực hành thiết lập tài khoản an toàn; rà soát dữ liệu cá nhân cần bảo vệ; xử lí tình huống chia sẻ dữ liệu.',
+  },
+  ATM4: {
+    code: 'ATM4',
+    name: 'ATM4. An toàn thiết bị, tài khoản và ứng phó sự cố',
+    tt02Codes: '4.1; 4.2; 5.1; 5.2',
+    coreContent:
+      'Bảo vệ thiết bị, tài khoản, dữ liệu; lưu bằng chứng, chặn, báo cáo, tìm hỗ trợ, phục hồi.',
+    assessmentEvidence:
+      'Mô phỏng quy trình xử lí sự cố; thực hành báo cáo, chặn tài khoản; lưu bằng chứng đúng cách.',
+  },
+  ATM5: {
+    code: 'ATM5',
+    name: 'ATM5. Sức khỏe số, an sinh số và cân bằng đời sống số',
+    tt02Codes: '4.3; 4.4 [KK]',
+    coreContent:
+      'Quản lí thời gian sử dụng thiết bị, bảo vệ sức khỏe thể chất và tinh thần, giảm lệ thuộc thiết bị, trò chơi điện tử, mạng xã hội.',
+    assessmentEvidence:
+      'Nhật kí sử dụng thiết bị; kế hoạch cân bằng đời sống số; phiếu tự đánh giá sức khỏe số.',
+  },
+  ATM6: {
+    code: 'ATM6',
+    name: 'ATM6. Sáng tạo nội dung số, bản quyền và trách nhiệm số',
+    tt02Codes: '3.1; 3.2; 3.3; 3.4',
+    coreContent:
+      'Tạo sản phẩm số tích cực, tôn trọng bản quyền, không tạo và phát tán nội dung gây hại.',
+    assessmentEvidence:
+      'Sản phẩm số có trích dẫn nguồn; nhận diện hành vi vi phạm bản quyền; đánh giá nội dung số an toàn.',
+  },
+  ATM7: {
+    code: 'ATM7',
+    name: 'ATM7. Sử dụng AI an toàn khi học tập và sinh hoạt',
+    tt02Codes: '6.1; 6.2; 6.3',
+    coreContent:
+      'Dùng AI hỗ trợ học tập, kiểm chứng kết quả, không gian lận, không nhập dữ liệu cá nhân; nhận diện nội dung giả mạo bằng AI, tin giả, nội dung AI gây hại.',
+    assessmentEvidence:
+      'Bản ghi kiểm chứng kết quả AI; bài tập nhận diện nội dung giả mạo bằng AI; sản phẩm có chú thích cách sử dụng AI.',
+  },
+  ATM8: {
+    code: 'ATM8',
+    name: 'ATM8. Tìm kiếm hỗ trợ, phục hồi và đóng góp cộng đồng số',
+    tt02Codes: '2.2; 2.3; 4.3; 5.4',
+    coreContent:
+      'Tìm kiếm trợ giúp, báo cáo, lưu bằng chứng, hỗ trợ bạn bè, xây dựng môi trường số an toàn.',
+    assessmentEvidence:
+      'Mô phỏng quy trình tìm kiếm hỗ trợ; đánh giá khả năng phối hợp, hỗ trợ bạn bè trong tình huống số.',
+  },
+};
+
+const CYBER_SAFETY_GROUP_LIST: CyberSafetyFrameworkGroup[] = Object.values(CYBER_SAFETY_FRAMEWORK);
+
+function makeCyberItem(
+  code: CyberSafetyGroupCode,
+  activityRef: string,
+  lessonIntegration: string
+): CyberSafetyLessonItem {
+  return {
+    ...CYBER_SAFETY_FRAMEWORK[code],
+    activityRef,
+    lessonIntegration,
+  };
+}
+
+/**
+ * Tích hợp chọn lọc Giáo dục an toàn mạng toàn diện (CV 6206/BGDĐT-GDPT ngày 14/09/2026 – Bảng 1.3)
+ * vào những bài học có mạch nội dung thực sự phù hợp, tránh gán ghép máy móc vào các bài thuần cấu tạo/thực hành đo đạc.
+ */
+function buildCyberSafetyIntegrationForLesson(
+  chapter: ChapterReviewItem,
+  cleanTitle: string,
+  isPractical: boolean,
+  domainLabel: string,
+  domainCtx: ReturnType<typeof getDomainRealWorldContext>
+): CyberSafetyPlanIntegration | undefined {
+  if (isPractical) return undefined;
+
+  const titleLower = cleanTitle.toLowerCase();
+
+  // 1. Bài mở đầu / Vai trò & triển vọng ngành (Lớp 10 Bài 1, Lớp 11 Bài 1, Lớp 12 Bài 1 & Bài 8)
+  if (/giới thiệu về trồng trọt|vai trò và triển vọng/i.test(titleLower)) {
+    return {
+      themeLabel: 'Định hướng nghề nghiệp & an toàn thông tin ngành',
+      rationale: `Bài học gắn với định hướng nghề nghiệp và tìm hiểu triển vọng ${domainLabel.toLowerCase()}, phù hợp tích hợp kiểm chứng thông tin tuyển dụng/thị trường, cân bằng sức khỏe số và dùng AI học tập an toàn.`,
+      items: [
+        makeCyberItem(
+          'ATM1',
+          'Hoạt động 1 & 2',
+          `Tìm kiếm, kiểm chứng thông tin thị trường nông sản, cơ hội việc làm và học bổng ngành ${domainLabel.toLowerCase()} từ nguồn chính thống (${domainCtx.officialSource}); nhận diện tin giả, chiêu trò lừa đảo việc làm "việc nhẹ lương cao" trên mạng.`
+        ),
+        makeCyberItem(
+          'ATM5',
+          'Hoạt động 2 & 4',
+          `Xây dựng thói quen sử dụng thiết bị số hợp lí khi tra cứu học liệu và tìm hiểu nghề nghiệp; lập kế hoạch cân bằng giữa thời gian dùng mạng xã hội/trò chơi điện tử với học tập, trải nghiệm thực tiễn lao động sản xuất.`
+        ),
+        makeCyberItem(
+          'ATM7',
+          'Hoạt động 2 & 4',
+          `Dùng AI hỗ trợ tổng hợp triển vọng ${domainLabel.toLowerCase()} có kiểm chứng số liệu, không nhập thông tin cá nhân/hồ sơ gia đình vào công cụ AI và ghi rõ chú thích phần có sử dụng AI.`
+        ),
+      ],
+      scenarioTitle: 'Xử lí tình huống: Tin tuyển dụng/học bổng nông nghiệp công nghệ cao trên mạng xã hội',
+      scenarioContext: `Một trang mạng xã hội đăng tin "Tuyển học sinh THPT thực tập nông nghiệp công nghệ cao lương 15 triệu/tháng, yêu cầu gửi ảnh CCCD và chuyển phí làm hồ sơ 300.000đ", kèm đoạn video quảng bá nghi được tạo bằng AI.`,
+      groupTask: `8 nhóm (Nhóm 1 – Nhóm 8) áp dụng tiêu chí ATM1 & ATM7 để chỉ ra ít nhất 03 dấu hiệu lừa đảo/thao túng cảm xúc, đề xuất cách kiểm chứng nguồn tin chính thống và lập kế hoạch cân bằng thời gian sử dụng thiết bị số trong tuần (ATM5).`,
+      expectedEvidence: `Bài tập kiểm chứng nguồn tin & phân tích dấu hiệu lừa đảo của 8 nhóm; kế hoạch cân bằng đời sống số (1 tuần) và bản ghi kiểm chứng kết quả AI có chú thích rõ ràng.`,
+    };
+  }
+
+  // 2. Bài Công nghệ cao / Tự động hóa / Trồng cây không dùng đất (Lớp 10 Bài 20, 23, 24, 25; Lớp 11 Bài 19; Lớp 12 Bài 21)
+  if (/công nghệ cao|không dùng đất/i.test(titleLower)) {
+    return {
+      themeLabel: 'An toàn hệ thống IoT, tài khoản điều khiển & AI nông nghiệp',
+      rationale: `Bài học đề cập trực tiếp đến hệ thống cảm biến IoT, điều khiển tự động và dữ liệu số trong ${domainLabel.toLowerCase()}, đặc biệt phù hợp tích hợp bảo mật danh tính, an toàn thiết bị – ứng phó sự cố và sử dụng AI an toàn.`,
+      items: [
+        makeCyberItem(
+          'ATM3',
+          'Hoạt động 2',
+          `Thiết lập tài khoản quản trị hệ thống cảm biến/ứng dụng điều khiển ${domainLabel.toLowerCase()} an toàn (mật khẩu mạnh, xác thực 2 lớp, bảo mật mã OTP); bảo vệ dữ liệu vận hành trang trại và quyền riêng tư của cơ sở sản xuất.`
+        ),
+        makeCyberItem(
+          'ATM4',
+          'Hoạt động 2 & 3',
+          `Nhận diện nguy cơ mã độc, liên kết giả mạo chiếm quyền điều khiển thiết bị IoT (${domainCtx.sensorExample}); thực hành mô phỏng quy trình ứng phó sự cố: ngắt kết nối khẩn cấp, lưu bằng chứng, đổi mật khẩu, chặn/báo cáo và phục hồi hệ thống.`
+        ),
+        makeCyberItem(
+          'ATM7',
+          'Hoạt động 2 & 4',
+          `Khai thác AI phân tích dữ liệu cảm biến trong "${cleanTitle}" an toàn: đối chiếu khuyến nghị AI với ngưỡng kỹ thuật SGK, không nhập dữ liệu nhạy cảm của trang trại vào công cụ AI công cộng và nhận diện thông số/hình ảnh AI giả mạo.`
+        ),
+      ],
+      scenarioTitle: 'Mô phỏng sự cố an toàn thiết bị & tài khoản điều khiển trang trại thông minh',
+      scenarioContext: `Tài khoản ứng dụng điều khiển hệ thống cảm biến/tưới – chăm sóc tự động tại ${domainCtx.localPracticeExample} bất ngờ nhận được tin nhắn yêu cầu nhập mã OTP vào một đường link lạ để "nâng cấp phần mềm điều khiển từ xa".`,
+      groupTask: `8 nhóm thảo luận quy tắc bảo vệ danh tính số & mã OTP (ATM3), xây dựng sơ đồ 4 bước ứng phó khi nghi ngờ thiết bị/tài khoản bị xâm nhập (ATM4) và nêu nguyên tắc kiểm chứng khi AI đề xuất điều chỉnh thông số tự động (ATM7).`,
+      expectedEvidence: `Bảng kiểm thiết lập tài khoản an toàn (ATM3); sơ đồ quy trình mô phỏng xử lí sự cố & lưu bằng chứng (ATM4); bản ghi kiểm chứng khuyến nghị AI (ATM7).`,
+    };
+  }
+
+  // 3. Bài Tiêu chuẩn VietGAP (Lớp 11 Bài 18; Lớp 12 Bài 20)
+  if (/vietgap/i.test(titleLower)) {
+    return {
+      themeLabel: 'Bảo mật dữ liệu truy xuất nguồn gốc & bản quyền nhãn hiệu VietGAP',
+      rationale: `Quy trình sản xuất theo tiêu chuẩn VietGAP gắn liền với ghi chép nhật kí điện tử, mã QR truy xuất nguồn gốc và công bố chất lượng trên môi trường số, phù hợp tích hợp ATM1, ATM3 và ATM6.`,
+      items: [
+        makeCyberItem(
+          'ATM1',
+          'Hoạt động 1 & 2',
+          `Kiểm chứng thông tin chứng nhận VietGAP, mã QR truy xuất nguồn gốc sản phẩm trên cổng thông tin chính thống; nhận diện tem nhãn giả và bài quảng cáo sai sự thật về nông sản sạch trên mạng.`
+        ),
+        makeCyberItem(
+          'ATM3',
+          'Hoạt động 2',
+          `Rà soát dữ liệu cần công khai (quy trình sản xuất, ngày thu hoạch) và dữ liệu cá nhân cần bảo vệ (số điện thoại riêng, địa chỉ nhà riêng, tài khoản ngân hàng của hộ sản xuất) khi quản lí nhật kí điện tử VietGAP.`
+        ),
+        makeCyberItem(
+          'ATM6',
+          'Hoạt động 4',
+          `Sáng tạo mẫu tem/infographic số giới thiệu sản phẩm đạt chuẩn VietGAP trung thực, có trích dẫn tiêu chuẩn và nguồn minh bạch, tôn trọng bản quyền logo chứng nhận và không phát tán thông tin gây hiểu nhầm.`
+        ),
+      ],
+      scenarioTitle: 'Rà soát dữ liệu nhật kí điện tử & nhận diện tem truy xuất nguồn gốc giả',
+      scenarioContext: `Một cơ sở áp dụng VietGAP muốn đăng tải hồ sơ truy xuất nguồn gốc lên mạng nhưng vô tình công khai cả ảnh CCCD chủ hộ và hợp đồng cá nhân; đồng thời xuất hiện gian hàng trực tuyến sao chép logo VietGAP của cơ sở để bán hàng kém chất lượng.`,
+      groupTask: `8 nhóm phân loại dữ liệu được phép công khai và dữ liệu cá nhân bắt buộc che/bảo vệ (ATM3), hướng dẫn cách kiểm chứng mã QR/chứng nhận VietGAP thật – giả (ATM1) và thiết kế mẫu nhãn thông tin số đúng quy định bản quyền (ATM6).`,
+      expectedEvidence: `Bảng rà soát dữ liệu cá nhân cần bảo vệ (ATM3); bài tập kiểm chứng mã chứng nhận VietGAP (ATM1); sản phẩm infographic/tem số có trích dẫn nguồn hợp lệ (ATM6).`,
+    };
+  }
+
+  // 4. Bài Phòng trừ sâu bệnh / Phòng trị bệnh vật nuôi & thủy sản (Lớp 10 Bài 15, 18; Lớp 11 Bài 11, 15; Lớp 12 Bài 23, 25)
+  if (/(phòng.*trừ|phòng.*trị|dịch bệnh)/i.test(titleLower)) {
+    return {
+      themeLabel: 'Kiểm chứng tin dịch bệnh, nhận diện AI giả mạo & hỗ trợ cộng đồng',
+      rationale: `Thông tin về sâu bệnh hại và dịch bệnh rất dễ bị lợi dụng để tung tin giả gây hoang mang hoặc quảng cáo thuốc/chế phẩm lừa đảo; bài học phù hợp tích hợp ATM1, ATM7 và ATM8.`,
+      items: [
+        makeCyberItem(
+          'ATM1',
+          'Hoạt động 1 & 2',
+          `Kiểm chứng thông tin dịch bệnh và khuyến cáo phòng trừ từ nguồn chính thống (${domainCtx.officialSource}); nhận diện tin giả gây hoang mang, quảng cáo thuốc/chế phẩm "thần dược" lừa đảo thao túng cảm xúc người sản xuất.`
+        ),
+        makeCyberItem(
+          'ATM7',
+          'Hoạt động 2 & 3',
+          `Nhận diện hình ảnh/video dịch bệnh giả mạo bằng AI (deepfake) lan truyền trên mạng xã hội; kiểm chứng kết quả AI chẩn đoán bệnh qua ảnh với SGK và khuyến cáo chuyên môn trước khi áp dụng.`
+        ),
+        makeCyberItem(
+          'ATM8',
+          'Hoạt động 4',
+          `Thực hành quy trình lưu bằng chứng, báo cáo tin giả dịch bệnh/tài khoản bán thuốc lừa đảo; tìm kiếm hỗ trợ từ cơ quan thú y/BVTV, thầy cô, gia đình và hướng dẫn bạn bè/người thân kiểm chứng thông tin an toàn.`
+        ),
+      ],
+      scenarioTitle: 'Phân tích tin giả dịch bệnh & hình ảnh AI giả mạo trên nhóm cộng đồng',
+      scenarioContext: `Trên một nhóm mạng xã hội địa phương lan truyền bài viết giật gân kèm hình ảnh nghi tạo bằng AI về "dịch bệnh lạ gây chết hàng loạt" và gắn link bán loại thuốc không rõ nguồn gốc, kêu gọi chia sẻ gấp.`,
+      groupTask: `8 nhóm thực hành quy trình 3 bước kiểm chứng nguồn tin dịch bệnh (ATM1), nhận diện dấu hiệu ảnh/nội dung giả mạo bằng AI (ATM7) và mô phỏng thao tác lưu bằng chứng – báo cáo – hỗ trợ người thân tránh bị lừa đảo (ATM8).`,
+      expectedEvidence: `Phiếu phân tích tình huống tin giả dịch bệnh (ATM1); bài tập nhận diện nội dung AI giả mạo & bản ghi kiểm chứng AI (ATM7); quy trình tìm kiếm hỗ trợ và cảnh báo cộng đồng (ATM8).`,
+    };
+  }
+
+  // 5. Bài Bảo vệ môi trường, đất, rừng & nguồn lợi thủy sản (Lớp 10 Bài 4, 26, 27; Lớp 11 Bài 21, 22; Lớp 12 Bài 2, 6, 7, 11, 26, 27)
+  if (
+    /bảo vệ môi trường|chất thải|bảo vệ đất|suy thoái rừng|bảo vệ và khai thác rừng|quản lí.*môi trường|bảo vệ nguồn lợi|khai thác nguồn lợi/i.test(
+      titleLower
+    )
+  ) {
+    return {
+      themeLabel: 'Công dân số văn minh, truyền thông xanh & bảo vệ cộng đồng số',
+      rationale: `Nội dung về bảo vệ môi trường, tài nguyên rừng và nguồn lợi thủy sản gắn chặt với trách nhiệm công dân và chiến dịch truyền thông cộng đồng trên không gian mạng, phù hợp tích hợp ATM2, ATM6 và ATM8.`,
+      items: [
+        makeCyberItem(
+          'ATM2',
+          'Hoạt động 2',
+          `Giao tiếp văn minh, tranh luận khoa học và chia sẻ có trách nhiệm khi thảo luận các vấn đề môi trường/tài nguyên trên mạng xã hội; không bình luận công kích, bắt nạt mạng và tôn trọng quyền riêng tư của cá nhân/cộng đồng.`
+        ),
+        makeCyberItem(
+          'ATM6',
+          'Hoạt động 2 & 4',
+          `Sáng tạo sản phẩm truyền thông số tích cực (poster, infographic, video ngắn) tuyên truyền nội dung "${cleanTitle}"; trích dẫn đầy đủ nguồn số liệu/hình ảnh, tôn trọng bản quyền và không phát tán nội dung sai lệch gây hại.`
+        ),
+        makeCyberItem(
+          'ATM8',
+          'Hoạt động 4',
+          `Biết lưu bằng chứng và báo cáo qua kênh chính thống khi phát hiện nội dung cổ xúy phá rừng, hủy hoại môi trường/nguồn lợi thủy sản hoặc hành vi công kích mạng; phối hợp, hỗ trợ bạn bè xây dựng môi trường số an toàn.`
+        ),
+      ],
+      scenarioTitle: 'Xây dựng chiến dịch truyền thông xanh & ứng xử văn minh khi gặp bình luận công kích mạng',
+      scenarioContext: `Nhóm HS đăng tải infographic tuyên truyền "${cleanTitle}" lên trang cộng đồng nhà trường nhưng xuất hiện một số tài khoản ẩn danh bình luận công kích cá nhân và đăng tải thông tin sai lệch kích động phá hoại tài nguyên.`,
+      groupTask: `8 nhóm đề xuất cách ứng xử công dân số văn minh, phòng chống bắt nạt mạng (ATM2), kiểm tra tiêu chí bản quyền – trích dẫn nguồn cho sản phẩm truyền thông số (ATM6) và mô phỏng quy trình báo cáo, tìm kiếm hỗ trợ từ GV/quản trị viên để bảo vệ bạn bè (ATM8).`,
+      expectedEvidence: `Phiếu tự đánh giá ứng xử số & kịch bản xử lí bắt nạt mạng (ATM2); sản phẩm truyền thông xanh có trích dẫn nguồn (ATM6); mô phỏng quy trình tìm kiếm hỗ trợ và hỗ trợ bạn bè (ATM8).`,
+    };
+  }
+
+  // 6. Bài Chế biến, bảo quản sản phẩm & Ứng dụng CNSH / Chọn tạo giống (Lớp 10 Bài 9, 12, 21; Lớp 11 Bài 6, 20; Lớp 12 Bài 15, 18, 22)
+  if (
+    /chế biến sản phẩm|bảo quản.*chế biến sản phẩm|chọn,\s*tạo giống|ứng dụng công nghệ sinh học|ứng dụng công nghệ vi sinh/i.test(
+      titleLower
+    )
+  ) {
+    return {
+      themeLabel: 'Kiểm chứng thông tin khoa học, bản quyền sản phẩm số & dùng AI minh bạch',
+      rationale: `Bài học liên quan đến công nghệ sinh học, giống và chế biến – bảo quản nông sản, nơi người học thường tìm kiếm tài liệu số và tạo sản phẩm giới thiệu quy trình; phù hợp tích hợp ATM1, ATM6 và ATM7.`,
+      items: [
+        makeCyberItem(
+          'ATM1',
+          'Hoạt động 1 & 2',
+          `Tìm kiếm, đánh giá và kiểm chứng thông tin khoa học về "${cleanTitle}"; nhận diện các bài viết giật gân, tin giả thao túng cảm xúc người tiêu dùng về nông sản chế biến hoặc công nghệ sinh học.`
+        ),
+        makeCyberItem(
+          'ATM6',
+          'Hoạt động 2 & 4',
+          `Tạo sản phẩm số (sơ đồ quy trình, video/infographic quảng bá sản phẩm ${domainLabel.toLowerCase()}) trung thực, có trích dẫn nguồn hình ảnh – số liệu, tôn trọng quyền sở hữu trí tuệ/bản quyền giống và không tạo nội dung gây hại.`
+        ),
+        makeCyberItem(
+          'ATM7',
+          'Hoạt động 2 & 4',
+          `Sử dụng AI hỗ trợ tóm tắt quy trình hoặc lên ý tưởng thiết kế sản phẩm học tập có kiểm chứng với SGK Công nghệ ${chapter.grade}, không gian lận sao chép và ghi rõ chú thích cách sử dụng AI.`
+        ),
+      ],
+      scenarioTitle: 'Kiểm chứng tin đồn thất thiệt về nông sản & chú thích bản quyền/AI khi làm sản phẩm số',
+      scenarioContext: `Một video ngắn lan truyền thông tin sai lệch gây hoang mang về phương pháp "${cleanTitle}" nhằm hạ uy tín nông sản địa phương; đồng thời nhóm HS cần làm poster giới thiệu quy trình chuẩn có sử dụng hình ảnh sưu tầm và hỗ trợ của AI.`,
+      groupTask: `8 nhóm thực hành đối chiếu nguồn khoa học để bác bỏ tin giả (ATM1), kiểm tra quyền sử dụng hình ảnh/trích dẫn nguồn đúng bản quyền (ATM6) và lập mục chú thích minh bạch phần có dùng AI hỗ trợ kèm bản ghi kiểm chứng (ATM7).`,
+      expectedEvidence: `Bài tập kiểm chứng nguồn tin khoa học (ATM1); sản phẩm số có trích dẫn nguồn & nhận diện vi phạm bản quyền (ATM6); sản phẩm có chú thích cách sử dụng AI & bản ghi kiểm chứng AI (ATM7).`,
+    };
+  }
+
+  // 7. Bài Sử dụng & bảo quản phân bón / Thức ăn chăn nuôi & thủy sản (Lớp 10 Bài 8; Lớp 11 Bài 9; Lớp 12 Bài 17)
+  if (
+    /sử dụng và bảo quản phân bón|bảo quản thức ăn|bảo quản và chế biến thức ăn/i.test(titleLower)
+  ) {
+    return {
+      themeLabel: 'Phòng tránh lừa đảo vật tư nông nghiệp trực tuyến & ứng phó sự cố',
+      rationale: `Việc tra cứu nhãn mác, mua bán phân bón/thức ăn qua sàn thương mại điện tử và mạng xã hội tiềm ẩn nhiều rủi ro hàng giả, lừa đảo chuyển khoản; bài học phù hợp tích hợp ATM1 và ATM4.`,
+      items: [
+        makeCyberItem(
+          'ATM1',
+          'Hoạt động 2',
+          `Tra cứu, kiểm chứng thông tin nhãn mác, hạn sử dụng, đơn vị sản xuất và khuyến cáo kĩ thuật về "${cleanTitle}" từ nguồn chính thống; nhận diện quảng cáo giá rẻ bất thường và thủ đoạn lừa đảo trực tuyến.`
+        ),
+        makeCyberItem(
+          'ATM4',
+          'Hoạt động 3 & 4',
+          `Bảo vệ tài khoản mua sắm/ngân hàng số khi giao dịch vật tư nông nghiệp trực tuyến; thực hành mô phỏng quy trình lưu bằng chứng (ảnh chụp màn hình, đường link, lịch sử nhắn tin), chặn, báo cáo tài khoản lừa đảo và tìm hỗ trợ kịp thời.`
+        ),
+      ],
+      scenarioTitle: 'Phòng tránh lừa đảo mua bán phân bón/thức ăn trực tuyến & quy trình lưu bằng chứng',
+      scenarioContext: `Một tài khoản mạng xã hội rao bán phân bón/thức ăn với giá rẻ hơn 50% thị trường, gửi đường link thanh toán lạ yêu cầu nhập mật khẩu tài khoản và chuyển tiền đặt cọc trước khi giao hàng.`,
+      groupTask: `8 nhóm xác định các dấu hiệu lừa đảo qua kiểm chứng thông tin sản phẩm/người bán (ATM1) và diễn tập quy trình 4 bước ứng phó sự cố: dừng giao dịch – lưu bằng chứng đúng cách – chặn & báo cáo tài khoản – tìm hỗ trợ từ gia đình/cơ quan chức năng (ATM4).`,
+      expectedEvidence: `Phiếu phân tích tình huống lừa đảo trực tuyến (ATM1); sơ đồ mô phỏng quy trình xử lí sự cố, chặn – báo cáo và lưu bằng chứng đúng cách (ATM4).`,
+    };
+  }
+
+  return undefined;
 }
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D'] as const;
@@ -821,9 +1172,24 @@ function buildLessonPlan(
     },
   ];
 
+  // Giáo dục an toàn mạng toàn diện theo Công văn số 6206/BGDĐT-GDPT ngày 14/09/2026 (Bảng 1.3 – tích hợp chọn lọc vào bài phù hợp)
+  const cyberSafetyIntegration = buildCyberSafetyIntegrationForLesson(
+    chapter,
+    cleanTitle,
+    isPractical,
+    domainLabel,
+    domainCtx
+  );
+
+  const cyberCodesLabel = cyberSafetyIntegration
+    ? cyberSafetyIntegration.items.map((item) => item.code).join(', ')
+    : '';
+
   const qualities = [
     'Chăm chỉ: Tích cực hoàn thành nhiệm vụ học tập, phiếu học tập số và bài tập vận dụng thực tiễn.',
-    'Trung thực & Trách nhiệm số: Sử dụng tài liệu số và AI minh bạch, biết kiểm chứng khoa học, tôn trọng bản quyền và bảo vệ môi trường sinh thái.',
+    cyberSafetyIntegration
+      ? `Trung thực, An toàn & Trách nhiệm số (CV 6206 – ${cyberCodesLabel}): Sử dụng tài liệu số và AI minh bạch, biết kiểm chứng thông tin, bảo vệ dữ liệu cá nhân, ứng xử văn minh và tôn trọng bản quyền trên không gian mạng.`
+      : 'Trung thực & Trách nhiệm số: Sử dụng tài liệu số và AI minh bạch, biết kiểm chứng khoa học, tôn trọng bản quyền và bảo vệ môi trường sinh thái.',
     'Yêu lao động: Trân trọng thành quả lao động sản xuất nông, lâm, thủy sản hiện đại và chủ động định hướng nghề nghiệp.',
   ];
 
@@ -836,7 +1202,9 @@ function buildLessonPlan(
     : [
         `SGK, SGV ${chapter.bookTitle} (Bộ Kết nối tri thức với cuộc sống).`,
         'Bài giảng điện tử (PowerPoint/Canva), máy chiếu, video thực tế về ứng dụng công nghệ số & AI trong sản xuất.',
-        'Hệ thống Phiếu học tập số (Google Docs/Padlet/QR luyện tập), bộ câu hỏi trắc nghiệm củng cố, tình huống Đúng/Sai và phiếu kiểm chứng kết quả AI.',
+        cyberSafetyIntegration
+          ? `Hệ thống Phiếu học tập số (Google Docs/Padlet/QR luyện tập), bộ câu hỏi trắc nghiệm củng cố, tình huống Đúng/Sai, phiếu kiểm chứng AI và tình huống thực tế về An toàn mạng (${cyberCodesLabel} – CV 6206/BGDĐT-GDPT).`
+          : 'Hệ thống Phiếu học tập số (Google Docs/Padlet/QR luyện tập), bộ câu hỏi trắc nghiệm củng cố, tình huống Đúng/Sai và phiếu kiểm chứng kết quả AI.',
       ];
 
   const studentMaterials = isPractical
@@ -846,7 +1214,9 @@ function buildLessonPlan(
       ]
     : [
         `SGK ${chapter.bookTitle}, vở ghi chép, thiết bị học tập kết nối mạng (theo hướng dẫn của GV).`,
-        'Đọc trước nội dung bài học, sưu tầm hình ảnh hoặc ví dụ thực tế ứng dụng công nghệ số/AI tại địa phương.',
+        cyberSafetyIntegration
+          ? `Đọc trước nội dung bài học, sưu tầm 01 ví dụ thực tế ứng dụng công nghệ số/AI hoặc tình huống an toàn thông tin liên quan đến "${cleanTitle}" tại địa phương.`
+          : 'Đọc trước nội dung bài học, sưu tầm hình ảnh hoặc ví dụ thực tế ứng dụng công nghệ số/AI tại địa phương.',
       ];
 
   // Pick practice MCQs distributed per lesson
@@ -866,13 +1236,16 @@ function buildLessonPlan(
   // Warmup prompt
   const firstQuestion = chapter.questions[lessonIndex % Math.max(1, chapter.questions.length)];
   const warmupPrompt = firstQuestion
-    ? `GV trình chiếu hình ảnh/video thực tế tại ${domainCtx.localPracticeExample} (kèm tình huống ứng dụng công nghệ số & AI) liên quan đến ${cleanTitle} và đặt câu hỏi gợi mở: "${firstQuestion.question}" HS quan sát, huy động kiến thức nền và nêu nhận định ban đầu để dẫn dắt vào bài mới. [Tích hợp NLS: 1.1.NC1a | GD AI: Mạch 1 – Tư duy lấy con người làm trung tâm]`
-    : `GV trình chiếu hình ảnh thực tiễn về ${cleanTitle} và câu chuyện ứng dụng công nghệ số/AI trong ${domainLabel.toLowerCase()}, yêu cầu HS trả lời nhanh: Tại sao cần áp dụng đúng kỹ thuật này và công nghệ số/AI có thể hỗ trợ con người khâu nào? [Tích hợp NLS: 1.1.NC1a | GD AI: Mạch 1]`;
+    ? `GV trình chiếu hình ảnh/video thực tế tại ${domainCtx.localPracticeExample} (kèm tình huống ứng dụng công nghệ số & AI) liên quan đến ${cleanTitle} và đặt câu hỏi gợi mở: "${firstQuestion.question}" HS quan sát, huy động kiến thức nền và nêu nhận định ban đầu để dẫn dắt vào bài mới. [Tích hợp NLS: 1.1.NC1a | GD AI: Mạch 1 – Tư duy lấy con người làm trung tâm${cyberSafetyIntegration ? ` | ATM 6206: ${cyberCodesLabel}` : ''}]`
+    : `GV trình chiếu hình ảnh thực tiễn về ${cleanTitle} và câu chuyện ứng dụng công nghệ số/AI trong ${domainLabel.toLowerCase()}, yêu cầu HS trả lời nhanh: Tại sao cần áp dụng đúng kỹ thuật này và công nghệ số/AI có thể hỗ trợ con người khâu nào? [Tích hợp NLS: 1.1.NC1a | GD AI: Mạch 1${cyberSafetyIntegration ? ` | ATM 6206: ${cyberCodesLabel}` : ''}]`;
 
   // Application task
+  const cyberAppSuffix = cyberSafetyIntegration
+    ? ` Đồng thời đính kèm mục kiểm tra An toàn mạng (${cyberCodesLabel} – CV 6206/BGDĐT-GDPT): ${cyberSafetyIntegration.expectedEvidence}`
+    : '';
   const applicationTask = applicationTf
-    ? `Phân tích tình huống thực tiễn (Câu hỏi Đúng/Sai gắn với ${chapter.chapterNumber}); đồng thời 8 nhóm (Nhóm 1 – Nhóm 8) tiếp tục phối hợp phác thảo sơ đồ ý tưởng 1 giải pháp số/AI hỗ trợ "${cleanTitle}" tại địa phương (nêu rõ dữ liệu đầu vào – cách AI xử lý – con người kiểm soát & tiêu chí đạo đức AI), nộp báo cáo số (1 trang A4/infographic) vào tiết học sau. [Tích hợp NLS: 3.1.NC1a, 5.2.NC1a, 6.2.NC1a | GD AI: Mạch 2, 4]`
-    : `8 nhóm (Nhóm 1 – Nhóm 8) tìm hiểu một mô hình thực tế tại địa phương liên quan đến "${cleanTitle}", thiết kế 01 infographic số đề xuất quy trình áp dụng kết hợp công nghệ số/AI (chỉ rõ dữ liệu cảm biến/ảnh đầu vào, khuyến nghị kỹ thuật và bước kiểm chứng khoa học của con người). [Tích hợp NLS: 3.1.NC1a, 6.2.NC1a | GD AI: Mạch 2, 4]`;
+    ? `Phân tích tình huống thực tiễn (Câu hỏi Đúng/Sai gắn với ${chapter.chapterNumber}); đồng thời 8 nhóm (Nhóm 1 – Nhóm 8) tiếp tục phối hợp phác thảo sơ đồ ý tưởng 1 giải pháp số/AI hỗ trợ "${cleanTitle}" tại địa phương (nêu rõ dữ liệu đầu vào – cách AI xử lý – con người kiểm soát & tiêu chí đạo đức AI), nộp báo cáo số (1 trang A4/infographic) vào tiết học sau.${cyberAppSuffix} [Tích hợp NLS: 3.1.NC1a, 5.2.NC1a, 6.2.NC1a | GD AI: Mạch 2, 4${cyberSafetyIntegration ? ` | ATM 6206: ${cyberCodesLabel}` : ''}]`
+    : `8 nhóm (Nhóm 1 – Nhóm 8) tìm hiểu một mô hình thực tế tại địa phương liên quan đến "${cleanTitle}", thiết kế 01 infographic số đề xuất quy trình áp dụng kết hợp công nghệ số/AI (chỉ rõ dữ liệu cảm biến/ảnh đầu vào, khuyến nghị kỹ thuật và bước kiểm chứng khoa học của con người).${cyberAppSuffix} [Tích hợp NLS: 3.1.NC1a, 6.2.NC1a | GD AI: Mạch 2, 4${cyberSafetyIntegration ? ` | ATM 6206: ${cyberCodesLabel}` : ''}]`;
 
   // Structured AI + Digital Competency mini-activity
   const aiPracticeActivity = {
@@ -893,12 +1266,22 @@ function buildLessonPlan(
   worksheetTasks.push(
     `Phiếu thiết kế ý tưởng AI (CV 3456: 3.1.NC1a, 5.2.NC1a | QĐ 2422: Mạch 1, 4): Phác thảo luồng dữ liệu cho một ứng dụng AI hỗ trợ "${cleanTitle}" (${domainCtx.sensorExample} → Mô hình AI → Cảnh báo cho người sản xuất).`
   );
+  if (cyberSafetyIntegration) {
+    worksheetTasks.push(
+      `Phiếu xử lí tình huống An toàn mạng (CV 6206/BGDĐT-GDPT · ${cyberCodesLabel}): ${cyberSafetyIntegration.scenarioTitle}. Nhiệm vụ: ${cyberSafetyIntegration.groupTask}`
+    );
+  }
 
   const digitalAiRubric = [
     'Mức Tốt (CV 3456 & QĐ 2422): Khai thác đúng nguồn chính thống (1.1.NC1a, 1.2.NC1a), đặt prompt rõ ràng, tự kiểm chứng và phát hiện được sai lệch của AI, trích dẫn minh bạch và phác thảo được luồng hệ thống AI lấy con người làm trung tâm.',
     'Mức Đạt: Biết sử dụng công cụ số hợp tác nhóm (2.4.NC1a) và tạo sản phẩm số (3.1.NC1a); sử dụng AI có đối chiếu SGK dưới sự hướng dẫn của GV, không sao chép nguyên văn.',
     'Mức Cần cố gắng: Còn phụ thuộc vào kết quả AI chưa kiểm chứng hoặc chưa tuân thủ quy tắc an toàn dữ liệu và trích dẫn nguồn (cần GV hướng dẫn củng cố Mã 1.2.NC1a & 4.2.NC1a).',
   ];
+  if (cyberSafetyIntegration) {
+    digitalAiRubric.push(
+      `Tiêu chí Giáo dục An toàn mạng toàn diện (CV 6206/BGDĐT-GDPT · Bảng 1.3 – ${cyberCodesLabel}): ${cyberSafetyIntegration.expectedEvidence}`
+    );
+  }
 
   return {
     id: `${chapter.id}-lesson-${lessonIndex + 1}`,
@@ -915,6 +1298,7 @@ function buildLessonPlan(
     techCompetencies,
     digitalCompetencies,
     aiEducationStrands,
+    cyberSafetyIntegration,
     qualities,
     teacherMaterials,
     studentMaterials,

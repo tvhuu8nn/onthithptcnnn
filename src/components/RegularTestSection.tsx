@@ -44,6 +44,7 @@ import {
 import { AuthUser } from '../types/auth';
 import { Exam, ExamChartData, ExamTableData, SubjectDomain } from '../types/exam';
 import { authService, incrementFreeTrialDownloadCount } from '../services/authService';
+import { supabase } from '../supabaseClient';
 import { downloadHtmlAsDocx, trackDocumentDownload } from '../utils/examDownloader';
 import { TrueFalseScenarioDisplay } from './TrueFalseScenarioDisplay';
 import { DocumentTable, RichDocumentContent } from './DocumentTable';
@@ -183,6 +184,24 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  const [supabaseDocuments, setSupabaseDocuments] = useState<any[]>([]);
+  const [selectedRawFile, setSelectedRawFile] = useState<File | null>(null);
+
+  const fetchSupabaseDocuments = async () => {
+    try {
+      const { data, error } = await supabase.from('documents').select('*');
+      if (!error && data) {
+        setSupabaseDocuments(data);
+      }
+    } catch (err) {
+      console.error('Error fetching Supabase documents in RegularTestSection:', err);
+    }
+  };
+
+  useEffect(() => {
+    fetchSupabaseDocuments();
+  }, [currentUser]);
+
   const gradeChaptersList = useMemo(
     () => (allGradeChapters && allGradeChapters.length > 0 ? allGradeChapters : chapters).filter((c) => c.grade === activeGrade),
     [allGradeChapters, chapters, activeGrade]
@@ -213,16 +232,49 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
     .replace(/^@+/, '')
     .toLowerCase();
 
+  const filteredSupabaseRegularTests: ExternalExamItem[] = useMemo(() => {
+    const currentU = (currentUser?.username || '').trim().replace(/^@+/, '').toLowerCase();
+    let list = supabaseDocuments;
+    if (!isAdmin && isTeacher) {
+      list = list.filter((doc) => {
+        const docU = (doc.uploader_username || '').trim().replace(/^@+/, '').toLowerCase();
+        return docU && docU === currentU;
+      });
+    } else if (!isAdmin && !isTeacher) {
+      list = [];
+    }
+    return list.map((doc, idx) => ({
+      id: `supareg_${doc.id || idx}_${doc.file_path}`,
+      code: `TX${activeGrade}S${doc.id || idx}`,
+      title: doc.title || `Đề KTTX Lớp ${activeGrade}`,
+      description: `Đề kiểm tra do ${doc.uploader_name || doc.uploader_username} đăng tải lên hệ thống Supabase Storage.`,
+      durationMinutes: 15,
+      partI: [],
+      partII: [],
+      category: 'regular_test',
+      grade: activeGrade,
+      provinceOrSource: bookName,
+      schoolOrRound: `Kiểm tra thường xuyên Lớp ${activeGrade}`,
+      examYear: 2026,
+      uploadedBy: doc.uploader_username,
+      uploadedByFullName: doc.uploader_name,
+      uploadedAt: doc.created_at || new Date().toISOString(),
+      isUserUploaded: true,
+      attachedFileName: doc.file_path ? doc.file_path.split('/').pop()?.replace(/^\d+_/, '') : 'Tai_lieu.docx',
+      hasAttachedOriginalFile: true,
+      supabaseFilePath: doc.file_path,
+    }));
+  }, [supabaseDocuments, activeGrade, currentUser, isAdmin, isTeacher, bookName]);
+
   const allGradeTests = REGULAR_TEST_EXAMS_BY_GRADE[activeGrade] || [];
 
   // Đề Kiểm tra thường xuyên do người dùng tải lên cho đúng khối lớp hiện tại
   const allUploadedRegularTestsForGrade = useMemo(() => {
-    return [...uploadedExams]
+    const localUploaded = [...uploadedExams]
       .filter((e) => {
         if (e.category !== 'regular_test') return false;
         if (e.grade && e.grade !== activeGrade) return false;
         if (!e.grade && activeGrade !== '12') return false;
-        // Bảo toàn quyền riêng tư giống hệ thống chung: đề do Admin đăng hiển thị cho mọi người; đề GV đăng chỉ GV đó và Admin thấy
         if (e.isUserUploaded) {
           const ownerKey = (e.uploadedBy || '').trim().replace(/^@+/, '').toLowerCase();
           if (ownerKey !== 'admin') {
@@ -236,9 +288,10 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
           }
         }
         return true;
-      })
-      .sort((a, b) => (Date.parse(b.uploadedAt || '') || 0) - (Date.parse(a.uploadedAt || '') || 0));
-  }, [uploadedExams, activeGrade, isAdmin, normalizedCurrentUsername]);
+      });
+    const merged = [...filteredSupabaseRegularTests, ...localUploaded];
+    return merged.sort((a, b) => (Date.parse(b.uploadedAt || '') || 0) - (Date.parse(a.uploadedAt || '') || 0));
+  }, [uploadedExams, filteredSupabaseRegularTests, activeGrade, isAdmin, normalizedCurrentUsername]);
 
   const visibleUploadedRegularTests = useMemo(() => {
     return allUploadedRegularTestsForGrade.filter((t) =>
@@ -361,6 +414,16 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
     }
   };
 
+function sanitizeFileName(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .replace(/[^a-zA-Z0-9_.-]/g, '_')
+    .replace(/_+/g, '_');
+}
+
   const handleFileUploadChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -372,22 +435,13 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
       return;
     }
 
-    setIsReadingFile(true);
     setAttachedFileName(file.name);
-    setExtractedImages({});
-    setExtractedTables({});
-    setExtractedCharts({});
-
+    setSelectedRawFile(file);
     const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
     if (!uploadTitle.trim() && cleanName) {
       setUploadTitle(cleanName);
     }
-    if (!uploadCode.trim()) {
-      const codeMatch = cleanName.match(/mã\s*đề\s*[:\-]?\s*([A-Za-z0-9]+)/i);
-      if (codeMatch) {
-        setUploadCode(codeMatch[1].toUpperCase());
-      }
-    }
+    setFileReadSummary('Đã chọn tệp gốc. Sẵn sàng tải lên Supabase Storage.');
 
     try {
       const dataUrl = await new Promise<string>((resolve) => {
@@ -402,7 +456,6 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
       if (lowerName.endsWith('.txt') || lowerName.endsWith('.md') || lowerName.endsWith('.json')) {
         const textContent = await file.text();
         setUploadRawText(textContent);
-        setFileReadSummary('Đã đọc nguyên bản toàn bộ nội dung từ tệp văn bản.');
       } else if (lowerName.endsWith('.docx')) {
         const extracted = await extractStructuredFromDocxFile(file, dataUrl);
         setExtractedImages(extracted.images || {});
@@ -410,22 +463,6 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
         setExtractedCharts(extracted.charts || {});
         if (extracted.text.trim()) {
           setUploadRawText(extracted.text);
-          const parts: string[] = [];
-          const tblCount = Object.keys(extracted.tables || {}).length;
-          const chartCount = Object.keys(extracted.charts || {}).length;
-          const imgCount = Object.keys(extracted.images || {}).length;
-          if (tblCount > 0) parts.push(`${tblCount} bảng biểu`);
-          if (chartCount > 0) parts.push(`${chartCount} biểu đồ`);
-          if (imgCount > 0) parts.push(`${imgCount} hình ảnh`);
-          setFileReadSummary(
-            `Đã trích xuất nguyên bản từ tệp Word (.docx)${
-              parts.length > 0 ? ` kèm ${parts.join(', ')}` : ''
-            }. Tệp gốc cũng được lưu để tải về.`
-          );
-        } else {
-          setFileReadSummary(
-            'Không tìm thấy văn bản trong tệp Word này. Tệp gốc vẫn được lưu nguyên bản để tải về.'
-          );
         }
       } else if (lowerName.endsWith('.pdf')) {
         const extracted = await extractStructuredFromPdfFile(dataUrl);
@@ -434,26 +471,10 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
         setExtractedCharts(extracted.charts || {});
         if (extracted.text.trim()) {
           setUploadRawText(extracted.text);
-          setFileReadSummary(
-            'Đã trích xuất nội dung từ tệp PDF thành công. Tệp PDF gốc cũng được lưu nguyên bản để tải về.'
-          );
-        } else {
-          setUploadRawText('');
-          setFileReadSummary(
-            'Tệp PDF là bản scan/ảnh chụp (không có lớp chữ). Tệp PDF gốc vẫn được lưu để tải về; thầy/cô có thể dán thêm câu hỏi vào ô bên dưới nếu muốn làm bài trực tuyến.'
-          );
         }
-      } else if (lowerName.endsWith('.doc')) {
-        setFileReadSummary(
-          'Tệp .doc sẽ được lưu nguyên bản để tải về. Để tách câu hỏi làm bài trực tuyến, vui lòng chuyển sang .docx hoặc .pdf.'
-        );
       }
     } catch {
-      setFileReadSummary(
-        'Không thể trích xuất văn bản tự động từ tệp này, nhưng tệp gốc vẫn được lưu nguyên bản để tải về.'
-      );
-    } finally {
-      setIsReadingFile(false);
+      // ignore
     }
   };
 
@@ -465,131 +486,106 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
       setUploadError('Chỉ tài khoản Giáo viên mới được tải đề Kiểm tra thường xuyên lên hệ thống!');
       return;
     }
-    if (isReadingFile) {
-      setUploadError('Hệ thống đang đọc tệp đính kèm, vui lòng đợi 1 giây rồi nhấn Lưu.');
+
+    if (!selectedRawFile && !uploadRawText.trim() && !uploadTitle.trim()) {
+      setUploadError('Vui lòng chọn tệp gốc hoặc nhập tên đề Kiểm tra thường xuyên.');
       return;
     }
 
-    const cleanTitle = uploadTitle.trim();
-    if (!cleanTitle) {
-      setUploadError('Vui lòng nhập tên đề Kiểm tra thường xuyên.');
-      return;
-    }
-    if (!uploadRawText.trim() && !attachedFileName) {
-      setUploadError('Vui lòng chọn tệp đề (.docx / .pdf / .txt) hoặc dán nội dung đề kiểm tra.');
-      return;
-    }
-    if (!onUploadExamSuccess) {
-      setUploadError('Chức năng lưu đề tạm thời chưa sẵn sàng, vui lòng tải lại trang.');
-      return;
-    }
-
-    const generatedCode =
-      uploadCode
-        .trim()
-        .toUpperCase()
-        .replace(/[^A-Z0-9_-]/g, '') ||
-      `TX${activeGrade}U${String(Date.now()).slice(-3)}`;
-
-    const selectedChapter = gradeChaptersList.find((c) => c.id === uploadChapterId);
-    const targetDomain: SubjectDomain =
-      activeGrade === '10'
-        ? 'crop'
-        : activeGrade === '11'
-        ? 'husbandry'
-        : selectedChapter?.domain || 'forestry';
+    const cleanTitle = uploadTitle.trim() || (selectedRawFile ? selectedRawFile.name.replace(/\.[^/.]+$/, '') : `Đề KTTX Lớp ${activeGrade}`);
 
     setUploadSubmitting(true);
     try {
-      const parsed = parseUserUploadedExamContent(
-        uploadRawText,
-        {
-          code: generatedCode,
-          title: cleanTitle,
-        },
-        extractedImages,
-        extractedTables,
-        extractedCharts
-      );
+      let filePath = '';
+      if (selectedRawFile) {
+        const usernameKey = currentUser.username || currentUser.email || 'guest';
+        const safeFileName = sanitizeFileName(selectedRawFile.name);
+        filePath = `${usernameKey}/${Date.now()}_${safeFileName}`;
 
-      // Chuẩn hóa chặt chẽ khối lớp & phân môn theo đúng Lớp 10 / 11 / 12
-      const normalizedPartI = parsed.partI.map((q) => ({
-        ...q,
-        grade: activeGrade,
-        domain: targetDomain,
-      }));
-      const normalizedPartII = parsed.partII.map((tf) => ({
-        ...tf,
-        domain: targetDomain,
-      }));
+        const { error: storageError } = await supabase.storage
+          .from('tailieu')
+          .upload(filePath, selectedRawFile);
 
-      const chapterLabel = selectedChapter
-        ? `${selectedChapter.chapterNumber}: ${selectedChapter.chapterTitle}`
-        : `Chương trình Công nghệ Lớp ${activeGrade} (${bookName})`;
+        if (storageError) {
+          alert('Lỗi Supabase: ' + storageError.message);
+          throw new Error(storageError.message);
+        }
+      } else {
+        filePath = `text_only/${currentUser.username || 'guest'}_${Date.now()}.txt`;
+        const blob = new Blob([uploadRawText || cleanTitle], { type: 'text/plain;charset=utf-8' });
+        await supabase.storage.from('tailieu').upload(filePath, blob);
+      }
 
-      const newExam: ExternalExamItem = {
-        id: `kttx-user-${activeGrade}-${generatedCode.toLowerCase()}-${Date.now()}-${Math.random()
-          .toString(36)
-          .slice(2, 5)}`,
-        code: generatedCode,
+      const { error: insertError } = await supabase.from('documents').insert({
+        uploader_username: currentUser.username,
+        uploader_name: currentUser.fullName || currentUser.username,
         title: cleanTitle,
-        description: `Đề Kiểm tra thường xuyên Lớp ${activeGrade} (${
-          uploadSemester === 'HK1' ? 'Học kì I' : 'Học kì II'
-        }) — ${chapterLabel}. Do ${currentUser.fullName || currentUser.username} tải lên.`,
-        durationMinutes: Math.max(5, Math.min(60, Number(uploadDuration) || 15)),
-        partI: normalizedPartI,
-        partII: normalizedPartII,
-        ...(parsed.partIII.length > 0 ? { partIII: parsed.partIII } : {}),
-        partIIScoringMode: 'linear_025',
-        rawDocumentText: uploadRawText.trim() ? uploadRawText : undefined,
-        ...(Object.keys(extractedImages).length > 0 ? { rawDocumentImages: extractedImages } : {}),
-        ...(Object.keys(extractedTables).length > 0 ? { rawDocumentTables: extractedTables } : {}),
-        ...(Object.keys(extractedCharts).length > 0 ? { rawDocumentCharts: extractedCharts } : {}),
-        category: 'regular_test',
-        grade: activeGrade,
-        chapterId: selectedChapter?.id || undefined,
-        chapterLabel,
-        semester: uploadSemester,
-        provinceOrSource: bookName,
-        schoolOrRound: `Kiểm tra thường xuyên Lớp ${activeGrade} · ${
-          uploadSemester === 'HK1' ? 'Học kì I' : 'Học kì II'
-        }`,
-        examYear: 2026,
-        uploadedBy: currentUser.username,
-        uploadedByFullName: currentUser.fullName || currentUser.username,
-        uploadedAt: new Date().toISOString(),
-        isUserUploaded: true,
-        attachedFileName: attachedFileName || undefined,
-        attachedFileDataUrl: attachedFileDataUrl || undefined,
-        hasAttachedOriginalFile: Boolean(attachedFileName && attachedFileDataUrl),
-      };
+        file_path: filePath,
+      });
 
-      await onUploadExamSuccess(newExam);
+      if (insertError) {
+        alert('Lỗi Supabase: ' + insertError.message);
+        throw new Error(insertError.message);
+      }
 
-      const summaryBits: string[] = [];
-      if (normalizedPartI.length > 0) summaryBits.push(`${normalizedPartI.length} câu Phần I`);
-      if (normalizedPartII.length > 0) summaryBits.push(`${normalizedPartII.length} câu Đúng/Sai`);
-      if (parsed.partIII.length > 0) summaryBits.push(`${parsed.partIII.length} câu Phần III`);
-      setUploadNotice(
-        `Đã tải lên đề Kiểm tra thường xuyên "${newExam.title}" (Mã đề ${newExam.code}${
-          summaryBits.length > 0 ? ` · ${summaryBits.join(', ')}` : ' · tệp nguyên bản'
-        }) vào Lớp ${activeGrade} thành công!`
-      );
-      setSemesterFilter('all');
+      alert('Đã lưu tệp gốc lên Supabase thành công!');
+      setUploadNotice(`Đã tải đề Kiểm tra thường xuyên "${cleanTitle}" lên Supabase thành công!`);
       setIsUploadModalOpen(false);
       resetUploadForm();
+      await fetchSupabaseDocuments();
+      if (onUploadExamSuccess) {
+        const generatedCode = uploadCode.trim().toUpperCase() || `TX${activeGrade}U${String(Date.now()).slice(-3)}`;
+        await onUploadExamSuccess({
+          id: `kttx-user-${activeGrade}-${generatedCode.toLowerCase()}-${Date.now()}`,
+          code: generatedCode,
+          title: cleanTitle,
+          description: `Đề Kiểm tra thường xuyên Lớp ${activeGrade} — Do ${currentUser.fullName || currentUser.username} tải lên.`,
+          durationMinutes: Math.max(5, Math.min(60, Number(uploadDuration) || 15)),
+          partI: [],
+          partII: [],
+          category: 'regular_test',
+          grade: activeGrade,
+          provinceOrSource: bookName,
+          schoolOrRound: `Kiểm tra thường xuyên Lớp ${activeGrade}`,
+          examYear: 2026,
+          uploadedBy: currentUser.username,
+          uploadedByFullName: currentUser.fullName || currentUser.username,
+          uploadedAt: new Date().toISOString(),
+          isUserUploaded: true,
+          supabaseFilePath: filePath,
+          attachedFileName: selectedRawFile ? selectedRawFile.name : undefined,
+          hasAttachedOriginalFile: true,
+        });
+      }
     } catch (err: any) {
-      setUploadError(err?.message || 'Có lỗi xảy ra khi tải đề lên hệ thống.');
+      const msg = err?.message || 'Có lỗi xảy ra khi tải đề lên Supabase.';
+      setUploadError(msg);
+      if (!msg.includes('Lỗi Supabase')) {
+        alert('Lỗi Supabase: ' + msg);
+      }
     } finally {
       setUploadSubmitting(false);
     }
   };
 
   const handleDeleteUploadedRegularTest = async (exam: ExternalExamItem) => {
-    if (!onDeleteUploadedExam) return;
     setDeletingId(exam.id);
     try {
-      await onDeleteUploadedExam(exam.id);
+      if ((exam as any).supabaseFilePath) {
+        const docId = (exam.id as string).split('_')[1];
+        if (docId && !isNaN(Number(docId))) {
+          await supabase.from('documents').delete().eq('id', docId);
+        }
+        await supabase.storage.from('tailieu').remove([(exam as any).supabaseFilePath]);
+        await fetchSupabaseDocuments();
+        setConfirmDeleteId(null);
+        setUploadNotice(`Đã xóa đề Kiểm tra thường xuyên "${exam.title}" khỏi hệ thống.`);
+        setDeletingId(null);
+        return;
+      }
+      if (onDeleteUploadedExam) {
+        await onDeleteUploadedExam(exam.id);
+      }
       setConfirmDeleteId(null);
       setUploadNotice(`Đã xóa đề Kiểm tra thường xuyên "${exam.title}" khỏi hệ thống.`);
     } catch (err: any) {
@@ -621,6 +617,31 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
       )
     ) {
       return;
+    }
+    if ((exam as any).supabaseFilePath) {
+      try {
+        const { data, error } = await supabase.storage
+          .from('tailieu')
+          .createSignedUrl((exam as any).supabaseFilePath, 60);
+        if (error || !data?.signedUrl) {
+          alert('Lỗi: ' + (error?.message || 'Không thể tạo signed URL từ Supabase'));
+          return;
+        }
+        if (currentUser?.username) incrementFreeTrialDownloadCount(currentUser.username);
+        const a = document.createElement('a');
+        a.href = data.signedUrl;
+        a.download = exam.attachedFileName || 'tailieu.docx';
+        a.target = '_blank';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setDownloadedId(exam.id);
+        setTimeout(() => setDownloadedId(null), 2200);
+        return;
+      } catch (err: any) {
+        alert('Lỗi: ' + (err?.message || 'Lỗi tải tệp từ Supabase'));
+        return;
+      }
     }
     if (exam.attachedFileDataUrl && exam.attachedFileName) {
       if (currentUser?.username) incrementFreeTrialDownloadCount(currentUser.username);

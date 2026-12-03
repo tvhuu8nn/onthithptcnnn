@@ -48,6 +48,8 @@ import {
 import { TrueFalseScenarioDisplay } from './TrueFalseScenarioDisplay';
 import { DocumentTable, RichDocumentContent } from './DocumentTable';
 import { DocumentChart } from './DocumentChart';
+import { supabase } from '../supabaseClient';
+import { AssignSupabaseDocQRModal } from './AssignSupabaseDocQRModal';
 
 interface ProvincialAndOfficialExamsViewProps {
   fixedCategory: ExternalExamCategory;

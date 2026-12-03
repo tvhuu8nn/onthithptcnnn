@@ -32,6 +32,7 @@ import { MistakeAnalyticsView } from './components/MistakeAnalyticsView';
 import { AdminScoreDashboard } from './components/AdminScoreDashboard';
 import { SheetUserManagementView } from './components/SheetUserManagementView';
 import { LoginModal } from './components/LoginModal';
+import { StudentSupabaseDocModal } from './components/StudentSupabaseDocModal';
 import { ProvincialAndOfficialExamsView } from './components/ProvincialAndOfficialExamsView';
 import {
   BUILTIN_PROVINCIAL_AND_OFFICIAL_EXAMS,
@@ -146,6 +147,10 @@ export default function App() {
   const [isDownloadRestrictedModalOpen, setIsDownloadRestrictedModalOpen] = useState(false);
   const [downloadRestrictionReason, setDownloadRestrictionReason] = useState<'default' | 'khbd_trial_blocked'>('default');
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [supabaseModalDocId, setSupabaseModalDocId] = useState<string | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('supabaseDocId');
+  });
 
   const openVipUpgradeModal = (reason: 'default' | 'khbd_trial_blocked' = 'default') => {
     setDownloadRestrictionReason(reason);
@@ -2976,6 +2981,26 @@ export default function App() {
         }}
         reason={loginPromptReason}
       />
+
+      {/* Student Supabase Doc Modal from QR / Link */}
+      {supabaseModalDocId && (
+        <StudentSupabaseDocModal
+          docId={supabaseModalDocId}
+          onClose={() => {
+            setSupabaseModalDocId(null);
+            const url = new URL(window.location.href);
+            url.searchParams.delete('supabaseDocId');
+            window.history.replaceState({}, '', url.toString());
+          }}
+          onStartOnlineExam={(exam) => {
+            setActiveExam(exam);
+            setSupabaseModalDocId(null);
+            const url = new URL(window.location.href);
+            url.searchParams.delete('supabaseDocId');
+            window.history.replaceState({}, '', url.toString());
+          }}
+        />
+      )}
 
       {/* Sponsor QR Lightbox Modal */}
       {isSponsorQrModalOpen && (

@@ -41,6 +41,7 @@ export interface ExternalExamItem extends Exam {
   rawDocumentCharts?: Record<string, ExamChartData>; // Biểu đồ trích xuất nguyên bản từ Word/Excel
   rawDocumentTables?: Record<string, ExamTableData>; // Bảng biểu cấu trúc cố định nguyên bản (colWidths, colSpan, rowSpan)
   pdfReferenceUrl?: string;
+  supabaseFilePath?: string;
 }
 
 export interface ExtractedDocumentResult {
