@@ -222,6 +222,7 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
   const [fileReadSummary, setFileReadSummary] = useState<string | null>(null);
   const [attachedFileName, setAttachedFileName] = useState<string>('');
   const [attachedFileDataUrl, setAttachedFileDataUrl] = useState<string>('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [pdfExtractMeta, setPdfExtractMeta] = useState<{
     pageCount?: number;
     extractedPageCount?: number;
@@ -508,6 +509,7 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
   const handleFileUploadChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setSelectedFile(file);
     setUploadError(null);
     setFileReadSummary(null);
 
@@ -784,6 +786,40 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
         attachedFileDataUrl: attachedFileDataUrl || undefined,
         hasAttachedOriginalFile: Boolean(attachedFileName && attachedFileDataUrl),
       };
+
+      let savedFilePath: string | undefined = undefined;
+      if (selectedFile) {
+        const safeFileName = selectedFile.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9.\-_]/g, '_').replace(/\s+/g, '_');
+        const filePath = `${currentUser?.username || 'user'}/${Date.now()}_${safeFileName}`;
+        const { data: uploadData, error: uploadError } = await supabase.storage.from('tailieu').upload(filePath, selectedFile, { upsert: true });
+        if (uploadError) {
+          alert('LỖI UPLOAD STORAGE: ' + uploadError.message);
+          setUploadSubmitting(false);
+          return;
+        }
+        if (uploadData) {
+          savedFilePath = uploadData.path;
+          const { error: insertError } = await supabase.from('documents').insert({
+            title: cleanTitle,
+            category: fixedCategory,
+            source: finalProvince,
+            exam_code: generatedCode,
+            exam_year: Number(uploadYear) || 2026,
+            duration: Number(uploadDuration) || 50,
+            content: uploadRawText,
+            questions: JSON.stringify({ partI: parsed.partI, partII: parsed.partII, partIII: parsed.partIII }),
+            file_path: savedFilePath,
+            uploader_username: currentUser?.username || currentUser?.email || 'user',
+            uploader_name: currentUser?.fullName || currentUser?.username || 'Giáo viên',
+          });
+          if (insertError) {
+            alert('Lỗi Supabase Database: ' + insertError.message);
+            setUploadSubmitting(false);
+            return;
+          }
+          alert('Đã lưu tệp gốc lên Storage tailieu và bảng documents thành công!');
+        }
+      }
 
       await onUploadExamSuccess(newExam);
 

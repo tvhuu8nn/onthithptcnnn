@@ -498,37 +498,37 @@ function sanitizeFileName(name: string): string {
     try {
       let filePath = '';
       if (selectedRawFile) {
-        const usernameKey = currentUser.username || currentUser.email || 'guest';
+        const usernameKey = currentUser.username || currentUser.email || 'user';
         const safeFileName = sanitizeFileName(selectedRawFile.name);
-        filePath = `${usernameKey}/${Date.now()}_${safeFileName}`;
+        const filePath = `${usernameKey}/${Date.now()}_${safeFileName}`;
 
-        const { error: storageError } = await supabase.storage
+        const { data: uploadData, error: uploadError } = await supabase.storage
           .from('tailieu')
-          .upload(filePath, selectedRawFile);
+          .upload(filePath, selectedRawFile, { upsert: true });
 
-        if (storageError) {
-          alert('Lỗi Supabase: ' + storageError.message);
-          throw new Error(storageError.message);
+        if (uploadError) {
+          alert('LỖI UPLOAD STORAGE: ' + uploadError.message);
+          setUploadSubmitting(false);
+          return;
         }
-      } else {
-        filePath = `text_only/${currentUser.username || 'guest'}_${Date.now()}.txt`;
-        const blob = new Blob([uploadRawText || cleanTitle], { type: 'text/plain;charset=utf-8' });
-        await supabase.storage.from('tailieu').upload(filePath, blob);
+
+        if (uploadData) {
+          const { error: insertError } = await supabase.from('documents').insert({
+            uploader_username: currentUser.username,
+            uploader_name: currentUser.fullName || currentUser.username,
+            title: cleanTitle,
+            file_path: uploadData.path,
+          });
+
+          if (insertError) {
+            alert('Lỗi Supabase Database: ' + insertError.message);
+            setUploadSubmitting(false);
+            return;
+          }
+
+          alert('Đã lưu tệp gốc lên Storage tailieu và bảng documents thành công!');
+        }
       }
-
-      const { error: insertError } = await supabase.from('documents').insert({
-        uploader_username: currentUser.username,
-        uploader_name: currentUser.fullName || currentUser.username,
-        title: cleanTitle,
-        file_path: filePath,
-      });
-
-      if (insertError) {
-        alert('Lỗi Supabase: ' + insertError.message);
-        throw new Error(insertError.message);
-      }
-
-      alert('Đã lưu tệp gốc lên Supabase thành công!');
       setUploadNotice(`Đã tải đề Kiểm tra thường xuyên "${cleanTitle}" lên Supabase thành công!`);
       setIsUploadModalOpen(false);
       resetUploadForm();

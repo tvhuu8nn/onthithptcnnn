@@ -80,7 +80,7 @@ export const AssignSupabaseDocQRModal: React.FC<AssignSupabaseDocQRModalProps> =
             </div>
             <div className="min-w-0">
               <h3 className="text-base font-extrabold truncate">Mã QR / Giao Tài Liệu Supabase</h3>
-              <p className="text-xs text-emerald-100 truncate">Học sinh quét mã để xem &amp; tải tệp gốc 24/7</p>
+              <p className="text-xs text-emerald-100 truncate">Học sinh quét mã để làm bài trực tuyến &amp; xem tệp gốc 24/7</p>
             </div>
           </div>
           <button

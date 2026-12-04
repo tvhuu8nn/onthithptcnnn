@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { FileText, Download, ExternalLink, X, ShieldCheck, Loader2, Play, Sparkles } from 'lucide-react';
+import { FileText, Download, ExternalLink, X, ShieldCheck, Loader2, Play } from 'lucide-react';
 import { supabase } from '../supabaseClient';
-import { Exam } from '../types/exam';
+import { Exam, GradeLevel, SubjectDomain, CognitiveLevel } from '../types/exam';
 import { parseUserUploadedExamContent } from '../data/provincialAndOfficialExams';
 
 interface StudentSupabaseDocModalProps {
@@ -57,25 +57,25 @@ export const StudentSupabaseDocModal: React.FC<StudentSupabaseDocModalProps> = (
 
   const handleStartExam = () => {
     if (!docData) return;
-    const rawText = docData.raw_text || docData.title || '';
+    const rawText = docData.content || docData.raw_text || docData.title || '';
     const parsed = parseUserUploadedExamContent(rawText, {
-      code: `SBD${docData.id}`,
+      code: docData.exam_code || `SBD${docData.id}`,
       title: docData.title,
     });
 
     const examObj: Exam = {
       id: `supabase-exam-${docData.id}`,
-      code: `SBD${docData.id}`,
+      code: docData.exam_code || `SBD${docData.id}`,
       title: docData.title,
-      description: `Đề thi trực tuyến từ tệp gốc Supabase (${docData.uploader_name || docData.uploader_username})`,
-      durationMinutes: 50,
+      description: docData.description || `Đề thi trực tuyến từ tài liệu Supabase (${docData.uploader_name || docData.uploader_username})`,
+      durationMinutes: docData.duration || 50,
       partI: parsed.partI.length > 0 ? parsed.partI : [
         {
           id: 'p1_1',
           number: 1,
-          grade: '12',
-          domain: 'crop',
-          level: 'NB',
+          grade: '12' as GradeLevel,
+          domain: 'crop' as SubjectDomain,
+          level: 'NB' as CognitiveLevel,
           question: `Câu hỏi ôn tập từ tài liệu: ${docData.title}. (Học sinh xem tệp gốc đính kèm để làm bài chi tiết).`,
           options: {
             A: 'Đáp án A',
