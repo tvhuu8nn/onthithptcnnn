@@ -171,6 +171,8 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
   const [uploadSemester, setUploadSemester] = useState<'HK1' | 'HK2'>('HK1');
   const [uploadDuration, setUploadDuration] = useState<number>(15);
   const [uploadRawText, setUploadRawText] = useState('');
+  const [uploadStartTime, setUploadStartTime] = useState<string>('');
+  const [uploadEndTime, setUploadEndTime] = useState<string>('');
   const [extractedImages, setExtractedImages] = useState<Record<string, string>>({});
   const [extractedTables, setExtractedTables] = useState<Record<string, ExamTableData>>({});
   const [extractedCharts, setExtractedCharts] = useState<Record<string, ExamChartData>>({});
@@ -263,6 +265,8 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
       attachedFileName: doc.file_path ? doc.file_path.split('/').pop()?.replace(/^\d+_/, '') : 'Tai_lieu.docx',
       hasAttachedOriginalFile: true,
       supabaseFilePath: doc.file_path,
+      startTime: doc.start_time,
+      endTime: doc.end_time,
     }));
   }, [supabaseDocuments, activeGrade, currentUser, isAdmin, isTeacher, bookName]);
 
@@ -371,6 +375,8 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
     setUploadSemester('HK1');
     setUploadDuration(15);
     setUploadRawText('');
+    setUploadStartTime('');
+    setUploadEndTime('');
     setExtractedImages({});
     setExtractedTables({});
     setExtractedCharts({});
@@ -518,6 +524,10 @@ function sanitizeFileName(name: string): string {
             uploader_name: currentUser.fullName || currentUser.username,
             title: cleanTitle,
             file_path: uploadData.path,
+            category: 'regular_test',
+            grade: activeGrade,
+            start_time: uploadStartTime || null,
+            end_time: uploadEndTime || null,
           });
 
           if (insertError) {
@@ -555,6 +565,8 @@ function sanitizeFileName(name: string): string {
           supabaseFilePath: filePath,
           attachedFileName: selectedRawFile ? selectedRawFile.name : undefined,
           hasAttachedOriginalFile: true,
+          startTime: uploadStartTime || undefined,
+          endTime: uploadEndTime || undefined,
         });
       }
     } catch (err: any) {
@@ -1122,6 +1134,22 @@ function sanitizeFileName(name: string): string {
                           </span>
                         )}
                       </div>
+                      {(exam.startTime || exam.endTime) && (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] mt-1 pt-1 border-t border-slate-100">
+                          {exam.startTime && (
+                            <span className="inline-flex items-center gap-1 text-emerald-800 font-semibold">
+                              <Clock className="w-3 h-3 text-emerald-600" />
+                              <span>Giao đề: {new Date(exam.startTime).toLocaleString('vi-VN')}</span>
+                            </span>
+                          )}
+                          {exam.endTime && (
+                            <span className="inline-flex items-center gap-1 text-rose-800 font-semibold">
+                              <Clock className="w-3 h-3 text-rose-600" />
+                              <span>Kết thúc: {new Date(exam.endTime).toLocaleString('vi-VN')}</span>
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-emerald-200/70">
@@ -2026,6 +2054,26 @@ function sanitizeFileName(name: string): string {
                     value={uploadDuration}
                     onChange={(e) => setUploadDuration(Number(e.target.value) || 15)}
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-600 text-slate-900"
+                  />
+                </div>
+
+                <div className="sm:col-span-6">
+                  <label className="block font-bold text-slate-800 mb-1">Thời gian giao đề (Bắt đầu)</label>
+                  <input
+                    type="datetime-local"
+                    value={uploadStartTime}
+                    onChange={(e) => setUploadStartTime(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-600 text-slate-900 bg-white"
+                  />
+                </div>
+
+                <div className="sm:col-span-6">
+                  <label className="block font-bold text-slate-800 mb-1">Thời gian kết thúc</label>
+                  <input
+                    type="datetime-local"
+                    value={uploadEndTime}
+                    onChange={(e) => setUploadEndTime(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-600 text-slate-900 bg-white"
                   />
                 </div>
 

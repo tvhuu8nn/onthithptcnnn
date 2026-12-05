@@ -42,6 +42,8 @@ export interface ExternalExamItem extends Exam {
   rawDocumentTables?: Record<string, ExamTableData>; // Bảng biểu cấu trúc cố định nguyên bản (colWidths, colSpan, rowSpan)
   pdfReferenceUrl?: string;
   supabaseFilePath?: string;
+  startTime?: string;
+  endTime?: string;
 }
 
 export interface ExtractedDocumentResult {
