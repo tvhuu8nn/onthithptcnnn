@@ -188,6 +188,16 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
 
   const [supabaseDocuments, setSupabaseDocuments] = useState<any[]>([]);
   const [selectedRawFile, setSelectedRawFile] = useState<File | null>(null);
+  const [examTimings, setExamTimings] = useState<Record<string, { startTime?: string; endTime?: string }>>(() => {
+    try {
+      const saved = localStorage.getItem('agritech_exam_timings');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return {};
+  });
+  const [timingModalExam, setTimingModalExam] = useState<any | null>(null);
+  const [timingModalStartTime, setTimingModalStartTime] = useState<string>('');
+  const [timingModalEndTime, setTimingModalEndTime] = useState<string>('');
 
   const fetchSupabaseDocuments = async () => {
     try {
@@ -495,6 +505,16 @@ function sanitizeFileName(name: string): string {
 
     if (!selectedRawFile && !uploadRawText.trim() && !uploadTitle.trim()) {
       setUploadError('Vui lòng chọn tệp gốc hoặc nhập tên đề Kiểm tra thường xuyên.');
+      return;
+    }
+
+    if (!uploadStartTime || !uploadEndTime) {
+      setUploadError('Vui lòng chọn đầy đủ thời gian giao đề và thời gian kết thúc trước khi đăng đề!');
+      return;
+    }
+
+    if (new Date(uploadEndTime).getTime() <= new Date(uploadStartTime).getTime()) {
+      setUploadError('Thời gian kết thúc phải diễn ra sau thời gian giao đề.');
       return;
     }
 
@@ -1613,6 +1633,22 @@ function sanitizeFileName(name: string): string {
                               </button>
                             )}
 
+                            {isTeacher && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTimingModalExam(exam);
+                                  setTimingModalStartTime(examTimings[exam.id]?.startTime || '');
+                                  setTimingModalEndTime(examTimings[exam.id]?.endTime || '');
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 transition-all flex items-center gap-1 cursor-pointer"
+                                title="Cài đặt thời gian giao đề và thời gian kết thúc"
+                              >
+                                <Clock className="w-3.5 h-3.5 text-amber-700" />
+                                <span>Giờ thi</span>
+                              </button>
+                            )}
+
                             <button
                               type="button"
                               onClick={() =>
@@ -2058,22 +2094,28 @@ function sanitizeFileName(name: string): string {
                 </div>
 
                 <div className="sm:col-span-6">
-                  <label className="block font-bold text-slate-800 mb-1">Thời gian giao đề (Bắt đầu)</label>
+                  <label className="block font-bold text-slate-800 mb-1">
+                    Thời gian giao đề (Bắt đầu) <span className="text-rose-600">*</span>
+                  </label>
                   <input
                     type="datetime-local"
                     value={uploadStartTime}
                     onChange={(e) => setUploadStartTime(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-600 text-slate-900 bg-white"
+                    required
                   />
                 </div>
 
                 <div className="sm:col-span-6">
-                  <label className="block font-bold text-slate-800 mb-1">Thời gian kết thúc</label>
+                  <label className="block font-bold text-slate-800 mb-1">
+                    Thời gian kết thúc <span className="text-rose-600">*</span>
+                  </label>
                   <input
                     type="datetime-local"
                     value={uploadEndTime}
                     onChange={(e) => setUploadEndTime(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-600 text-slate-900 bg-white"
+                    required
                   />
                 </div>
 
@@ -2201,6 +2243,96 @@ function sanitizeFileName(name: string): string {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Timing Configuration Modal for any Exam */}
+      {timingModalExam && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          onClick={() => setTimingModalExam(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 relative my-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                <Clock className="w-5 h-5 text-emerald-700" />
+                <span>Cài Đặt Giờ Thi / Giao Đề</span>
+              </h3>
+              <button
+                onClick={() => setTimingModalExam(null)}
+                className="p-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <p className="text-slate-600">
+                Đề kiểm tra: <strong className="text-slate-900">{timingModalExam.title}</strong> (Mã: {timingModalExam.code})
+              </p>
+
+              <div>
+                <label className="block font-bold text-slate-800 mb-1">Thời gian giao đề (Bắt đầu) <span className="text-rose-600">*</span></label>
+                <input
+                  type="datetime-local"
+                  value={timingModalStartTime}
+                  onChange={(e) => setTimingModalStartTime(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-600 text-slate-900 bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-800 mb-1">Thời gian kết thúc <span className="text-rose-600">*</span></label>
+                <input
+                  type="datetime-local"
+                  value={timingModalEndTime}
+                  onChange={(e) => setTimingModalEndTime(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-600 text-slate-900 bg-white"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => setTimingModalExam(null)}
+                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!timingModalStartTime || !timingModalEndTime) {
+                    alert('Vui lòng chọn đầy đủ thời gian giao đề và thời gian kết thúc!');
+                    return;
+                  }
+                  if (new Date(timingModalEndTime).getTime() <= new Date(timingModalStartTime).getTime()) {
+                    alert('Thời gian kết thúc phải diễn ra sau thời gian giao đề!');
+                    return;
+                  }
+                  const updated = {
+                    ...examTimings,
+                    [timingModalExam.id]: {
+                      startTime: timingModalStartTime,
+                      endTime: timingModalEndTime,
+                    },
+                  };
+                  setExamTimings(updated);
+                  try {
+                    localStorage.setItem('agritech_exam_timings', JSON.stringify(updated));
+                  } catch {}
+                  alert('Đã lưu thời gian giao đề và kết thúc thành công!');
+                  setTimingModalExam(null);
+                }}
+                className="px-4 py-2 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer shadow-xs"
+              >
+                Lưu Giờ Thi
+              </button>
+            </div>
           </div>
         </div>
       )}
