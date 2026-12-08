@@ -72,9 +72,41 @@ export const PrintExamModal: React.FC<PrintExamModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs overflow-y-auto">
-      <div className="bg-white rounded-2xl max-w-4xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 my-8">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-4 mb-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs overflow-y-auto print:p-0 print:bg-white print:static print:overflow-visible">
+      <style>{`
+        @media print {
+          body {
+            background-color: #ffffff !important;
+            color: #000000 !important;
+            font-family: 'Times New Roman', Times, serif !important;
+          }
+          @page {
+            size: A4 portrait;
+            margin: 12mm 15mm 12mm 15mm;
+          }
+          .no-print {
+            display: none !important;
+          }
+          #printable-area {
+            max-height: none !important;
+            overflow: visible !important;
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            font-family: 'Times New Roman', Times, serif !important;
+            font-size: 11pt !important;
+            line-height: 1.25 !important;
+            color: #000000 !important;
+          }
+          .print-avoid-break {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+          }
+        }
+      `}</style>
+      <div className="bg-white rounded-2xl max-w-4xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 my-8 print:border-none print:shadow-none print:p-0 print:m-0 print:max-w-none">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-4 mb-4 no-print">
           <div className="flex items-center gap-2.5">
             <div className="p-2 bg-emerald-100 text-emerald-800 rounded-lg">
               <Download className="w-5 h-5" />
@@ -84,7 +116,7 @@ export const PrintExamModal: React.FC<PrintExamModalProps> = ({
                 Tải Đề Thi Về Máy & In Ấn (Mã Đề {exam.code})
               </h2>
               <p className="text-xs text-slate-500">
-                Hỗ trợ tải file Microsoft Word (.docx) và In trực tiếp / Xuất file PDF chuẩn Bộ GD&ĐT
+                Hỗ trợ tải file Microsoft Word (.docx) nằm gọn trong 4 trang và In / Xuất file PDF chuẩn Bộ GD&ĐT
               </p>
             </div>
           </div>
@@ -97,7 +129,7 @@ export const PrintExamModal: React.FC<PrintExamModalProps> = ({
         </div>
 
         {/* Options Toolbar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200 mb-5 text-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200 mb-5 text-xs no-print">
           <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-700 select-none">
             <input
               type="checkbox"
@@ -112,7 +144,7 @@ export const PrintExamModal: React.FC<PrintExamModalProps> = ({
             <button
               onClick={handleDownloadWord}
               className="px-3.5 py-2 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs active:scale-95 cursor-pointer text-emerald-900 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300"
-              title="Tải file Word .docx về máy tính"
+              title="Tải file Word .docx về máy tính (chuẩn 4 trang Bộ GD&ĐT)"
             >
               <Download className="w-4 h-4 text-emerald-800" />
               <span>Tải File Word (.docx)</span>
@@ -121,7 +153,7 @@ export const PrintExamModal: React.FC<PrintExamModalProps> = ({
             <button
               onClick={handlePrint}
               className="px-3.5 py-2 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-colors shadow-sm active:scale-95 cursor-pointer text-white bg-emerald-700 hover:bg-emerald-800"
-              title="Mở hộp thoại in hoặc Lưu dưới dạng PDF"
+              title="Mở hộp thoại in hoặc Lưu dưới dạng PDF (chuẩn 4 trang)"
             >
               <Printer className="w-4 h-4" />
               <span>In / Lưu PDF</span>
@@ -130,10 +162,10 @@ export const PrintExamModal: React.FC<PrintExamModalProps> = ({
         </div>
 
         {downloadSuccess && (
-          <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-xs flex items-center gap-2">
+          <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-xs flex items-center gap-2 no-print">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>
-              Đã tải thành công đề thi mã <strong>{exam.code}</strong> về máy! Bạn có thể mở file bằng Microsoft Word, Google Docs hoặc WPS Office.
+              Đã tải thành công đề thi mã <strong>{exam.code}</strong> (định dạng chuẩn 4 trang) về máy! Bạn có thể mở file bằng Microsoft Word, Google Docs hoặc WPS Office.
             </span>
           </div>
         )}
@@ -141,7 +173,7 @@ export const PrintExamModal: React.FC<PrintExamModalProps> = ({
         {/* Printable Paper Preview Box */}
         <div
           id="printable-area"
-          className="bg-white border border-slate-300 rounded-lg p-6 sm:p-8 max-h-[55vh] overflow-y-auto text-xs leading-relaxed font-sans space-y-6 shadow-inner"
+          className="bg-white border border-slate-300 rounded-lg p-6 sm:p-8 max-h-[55vh] overflow-y-auto text-xs leading-relaxed font-sans space-y-6 shadow-inner print:p-0 print:border-none print:shadow-none print:overflow-visible print:max-h-none print:space-y-4"
         >
           {/* Header Paper */}
           <div className="flex justify-between border-b-2 border-slate-800 pb-4 text-center">
@@ -234,8 +266,20 @@ export const PrintExamModal: React.FC<PrintExamModalProps> = ({
                   ...(q.chartData ? [q.chartData] : []),
                   ...(q.extraCharts || []),
                 ];
+                const cleanA = (q.options.A || '').trim();
+                const cleanB = (q.options.B || '').trim();
+                const cleanC = (q.options.C || '').trim();
+                const cleanD = (q.options.D || '').trim();
+                const maxLen = Math.max(cleanA.length, cleanB.length, cleanC.length, cleanD.length);
+                const colClass =
+                  maxLen <= 26
+                    ? 'grid-cols-2 sm:grid-cols-4'
+                    : maxLen <= 65
+                    ? 'grid-cols-1 sm:grid-cols-2'
+                    : 'grid-cols-1';
+
                 return (
-                <div key={q.id} className="space-y-1.5">
+                <div key={q.id} className="space-y-1.5 print-avoid-break">
                   <p className="font-medium text-slate-900 whitespace-pre-line">
                     <strong>Câu {q.number}.</strong> {displayStem}
                   </p>
@@ -265,27 +309,27 @@ export const PrintExamModal: React.FC<PrintExamModalProps> = ({
                     <p className="font-semibold text-slate-900">{q.questionFooter}</p>
                   )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 pl-4">
+                  <div className={`grid ${colClass} gap-x-4 gap-y-1 pl-4`}>
                     <div>
-                      A. {q.options.A}{' '}
+                      <strong>A.</strong> {cleanA}{' '}
                       {includeAnswers && q.correctAnswer === 'A' && (
                         <strong className="text-emerald-700">✓ (Đúng)</strong>
                       )}
                     </div>
                     <div>
-                      B. {q.options.B}{' '}
+                      <strong>B.</strong> {cleanB}{' '}
                       {includeAnswers && q.correctAnswer === 'B' && (
                         <strong className="text-emerald-700">✓ (Đúng)</strong>
                       )}
                     </div>
                     <div>
-                      C. {q.options.C}{' '}
+                      <strong>C.</strong> {cleanC}{' '}
                       {includeAnswers && q.correctAnswer === 'C' && (
                         <strong className="text-emerald-700">✓ (Đúng)</strong>
                       )}
                     </div>
                     <div>
-                      D. {q.options.D}{' '}
+                      <strong>D.</strong> {cleanD}{' '}
                       {includeAnswers && q.correctAnswer === 'D' && (
                         <strong className="text-emerald-700">✓ (Đúng)</strong>
                       )}
@@ -315,7 +359,7 @@ export const PrintExamModal: React.FC<PrintExamModalProps> = ({
             </h3>
             <div className="space-y-6">
               {exam.partII.map((tfQ) => (
-                <div key={tfQ.id} className="space-y-2 border-b border-slate-200 pb-4">
+                <div key={tfQ.id} className="space-y-2 border-b border-slate-200 pb-3 print-avoid-break">
                   <p className="font-bold text-slate-900 text-sm">
                     Câu {tfQ.number} (Phần II - 1,0 điểm):
                   </p>
@@ -361,7 +405,7 @@ export const PrintExamModal: React.FC<PrintExamModalProps> = ({
             </h3>
             <div className="space-y-4">
               {exam.partIII.map((saQ) => (
-                <div key={saQ.id} className="space-y-1.5 border-b border-slate-200 pb-3">
+                <div key={saQ.id} className="space-y-1.5 border-b border-slate-200 pb-3 print-avoid-break">
                   <p className="font-bold text-slate-900 text-sm whitespace-pre-line">
                     Câu {saQ.originalNumber || saQ.number}: {saQ.question}
                   </p>
@@ -386,8 +430,13 @@ export const PrintExamModal: React.FC<PrintExamModalProps> = ({
           )}
 
           {/* Footer Paper */}
-          <div className="text-center border-t border-slate-300 pt-3 text-slate-500 italic">
-            ---------- HẾT ----------
+          <div className="text-center border-t border-slate-300 pt-3 text-slate-500 italic space-y-1">
+            <p className="font-bold text-slate-700 not-italic">---------- HẾT ----------</p>
+            <p className="text-[11px] text-slate-500">Cán bộ coi thi không giải thích gì thêm. Thí sinh không được sử dụng tài liệu.</p>
+            <div className="flex justify-between items-center text-[10px] text-slate-400 pt-2 not-italic">
+              <span>* Đề thi chính thức gồm 4 trang</span>
+              <span>Trang 4/4 - Mã đề thi: {exam.code}</span>
+            </div>
           </div>
         </div>
       </div>

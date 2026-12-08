@@ -224,6 +224,9 @@ interface BlockStyleState {
   borderTop?: boolean;
   borderLeftColor?: string;
   borderBox?: boolean;
+  spacingBeforeTwips?: number;
+  spacingAfterTwips?: number;
+  lineSpacingTwips?: number;
   runStyle: RunStyleState;
 }
 
@@ -307,10 +310,10 @@ function extractElementRunStyle(el: Element, parent: RunStyleState): RunStyleSta
     if (hex) next.colorHex = hex;
   }
 
-  if (tag === 'h1') next.halfPoints = 30;
-  else if (tag === 'h2') next.halfPoints = 28;
-  else if (tag === 'h3' || cls.includes('part-title')) next.halfPoints = 27;
-  else if (cls.includes('explanation') || cls.includes('citation')) next.halfPoints = 22;
+  if (tag === 'h1') next.halfPoints = 26;
+  else if (tag === 'h2') next.halfPoints = 24;
+  else if (tag === 'h3' || cls.includes('part-title')) next.halfPoints = 22;
+  else if (cls.includes('explanation') || cls.includes('citation')) next.halfPoints = 19;
 
   const fontSizePt = style.match(/font-size\s*:\s*([\d.]+)\s*pt/);
   if (fontSizePt) {
@@ -371,6 +374,25 @@ function extractBlockStyle(el: Element, inherited: BlockStyleState): BlockStyleS
     next.fillHex = 'FAFAFA';
   }
 
+  // Tinh chỉnh khoảng cách đoạn văn (Spacing before/after) theo tiêu chuẩn Bộ GD&ĐT
+  if (cls.includes('question-title')) {
+    next.spacingBeforeTwips = 20; // ~1pt
+    next.spacingAfterTwips = 6;  // ~0.3pt
+  } else if (cls.includes('part-title')) {
+    next.spacingBeforeTwips = 36; // ~1.8pt
+    next.spacingAfterTwips = 14;  // ~0.7pt
+  } else if (cls.includes('footer-note')) {
+    next.spacingBeforeTwips = 30;
+    next.spacingAfterTwips = 10;
+  } else if (cls.includes('explanation') || cls.includes('citation')) {
+    next.spacingBeforeTwips = 0;
+    next.spacingAfterTwips = 6;
+  } else {
+    next.spacingBeforeTwips = inherited.spacingBeforeTwips ?? 0;
+    next.spacingAfterTwips = inherited.spacingAfterTwips ?? 12;
+  }
+  next.lineSpacingTwips = 240; // Single line spacing 1.0x
+
   const bgMatch = style.match(/background(?:-color)?\s*:\s*([^;]+)/);
   if (bgMatch) {
     const bgHex = normalizeHexColor(bgMatch[1]);
@@ -416,7 +438,7 @@ function hasBlockChildren(el: Element): boolean {
 function buildRunXml(text: string, style: RunStyleState): string {
   if (!text) return '';
   const finalText = style.uppercase ? text.toUpperCase() : text;
-  const sz = style.halfPoints || 26; // Default 13pt (26 half-points)
+  const sz = style.halfPoints || 22; // Default 11pt (22 half-points)
   const rPrParts: string[] = [
     '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>',
   ];
@@ -471,7 +493,10 @@ function buildParagraphXml(runsXml: string, blockStyle: BlockStyleState, prefixB
   if (blockStyle.align) {
     pPrParts.push(`<w:jc w:val="${blockStyle.align}"/>`);
   }
-  pPrParts.push('<w:spacing w:before="40" w:after="80" w:line="300" w:lineRule="auto"/>');
+  const beforeTwips = blockStyle.spacingBeforeTwips ?? 0;
+  const afterTwips = blockStyle.spacingAfterTwips ?? 12;
+  const lineTwips = blockStyle.lineSpacingTwips ?? 240;
+  pPrParts.push(`<w:spacing w:before="${beforeTwips}" w:after="${afterTwips}" w:line="${lineTwips}" w:lineRule="auto"/>`);
 
   if (blockStyle.indentLeftTwips) {
     pPrParts.push(`<w:ind w:left="${blockStyle.indentLeftTwips}"/>`);
@@ -574,7 +599,7 @@ function convertTableElementToXml(tableEl: Element, inherited: BlockStyleState):
   if (rows.length === 0) return '';
 
   // Đọc phần trăm độ rộng cột từ <colgroup> nếu có để khóa chính xác <w:tblGrid>
-  const TOTAL_TABLE_DXA = 9922; // 11906 - 1134 - 850 (khổ giấy A4 trừ lề trái/phải)
+  const TOTAL_TABLE_DXA = 10336; // 11906 - 850 (trái) - 720 (phải: lề chuẩn Bộ GD&ĐT)
   const colPctFromGroup: number[] = [];
   const colEls = Array.from(tableEl.querySelectorAll(':scope > colgroup > col'));
   for (const colEl of colEls) {
@@ -710,7 +735,7 @@ function convertTableElementToXml(tableEl: Element, inherited: BlockStyleState):
 
       tcPrParts.push('<w:vAlign w:val="center"/>');
       tcPrParts.push(
-        '<w:tcMar><w:top w:w="60" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:left w:w="90" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tcMar>'
+        '<w:tcMar><w:top w:w="30" w:type="dxa"/><w:bottom w:w="30" w:type="dxa"/><w:left w:w="60" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tcMar>'
       );
 
       const cellContentBlocks = convertDomNodesToXmlBlocks(
@@ -987,15 +1012,25 @@ export function buildDocxBlobFromHtml(htmlContent: string): Blob {
   const parser = new DOMParser();
   const doc = parser.parseFromString(htmlContent, 'text/html');
 
+  // Trích xuất mã đề thi (nếu có) để đưa vào tiêu đề chân trang (Footer)
+  const examCodeMatch =
+    htmlContent.match(/MÃ\s*ĐỀ(?:\s*THI)?\s*:\s*([A-Za-z0-9_-]+)/i) ||
+    htmlContent.match(/Mã\s*đề\s*([A-Za-z0-9_-]+)/i) ||
+    htmlContent.match(/MÃ\s*ĐỀ\s*([A-Za-z0-9_-]+)/i);
+  const examCode = examCodeMatch ? examCodeMatch[1].trim() : '';
+
   const initialStyle: BlockStyleState = {
     align: 'left',
     pageBreakBefore: false,
+    spacingBeforeTwips: 0,
+    spacingAfterTwips: 12,
+    lineSpacingTwips: 240,
     runStyle: {
       bold: false,
       italic: false,
       underline: false,
       uppercase: false,
-      halfPoints: 26, // 13pt
+      halfPoints: 22, // 11pt tiêu chuẩn Bộ GD&ĐT
     },
   };
 
@@ -1010,6 +1045,7 @@ export function buildDocxBlobFromHtml(htmlContent: string): Blob {
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
   <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+  <Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>
 </Types>`;
 
   const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -1020,6 +1056,7 @@ export function buildDocxBlobFromHtml(htmlContent: string): Blob {
   const documentRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>
 </Relationships>`;
 
   const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -1028,26 +1065,55 @@ export function buildDocxBlobFromHtml(htmlContent: string): Blob {
     <w:rPrDefault>
       <w:rPr>
         <w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>
-        <w:sz w:val="26"/>
-        <w:szCs w:val="26"/>
+        <w:sz w:val="22"/>
+        <w:szCs w:val="22"/>
         <w:lang w:val="vi-VN"/>
       </w:rPr>
     </w:rPrDefault>
     <w:pPrDefault>
       <w:pPr>
-        <w:spacing w:after="80" w:line="300" w:lineRule="auto"/>
+        <w:spacing w:before="0" w:after="16" w:line="240" w:lineRule="auto"/>
       </w:pPr>
     </w:pPrDefault>
   </w:docDefaults>
 </w:styles>`;
+
+  // Footer chuẩn Bộ GD&ĐT: "Trang X/4 - Mã đề thi XXX"
+  const footerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:p>
+    <w:pPr>
+      <w:jc w:val="right"/>
+      <w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>
+    </w:pPr>
+    <w:r>
+      <w:rPr>
+        <w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>
+        <w:i/><w:iCs/>
+        <w:sz w:val="18"/><w:szCs w:val="18"/>
+      </w:rPr>
+      <w:t xml:space="preserve">Trang </w:t>
+    </w:r>
+    <w:fldSimple w:instr="PAGE"/>
+    <w:r>
+      <w:rPr>
+        <w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>
+        <w:i/><w:iCs/>
+        <w:sz w:val="18"/><w:szCs w:val="18"/>
+      </w:rPr>
+      <w:t xml:space="preserve">/4${examCode ? ` - Mã đề thi ${examCode}` : ''}</w:t>
+    </w:r>
+  </w:p>
+</w:ftr>`;
 
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:body>
     ${bodyBlocks.join('\n    ')}
     <w:sectPr>
+      <w:footerReference w:type="default" r:id="rId2"/>
       <w:pgSz w:w="11906" w:h="16838" w:orient="portrait"/>
-      <w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/>
+      <w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="850" w:header="360" w:footer="360" w:gutter="0"/>
     </w:sectPr>
   </w:body>
 </w:document>`;
@@ -1057,6 +1123,7 @@ export function buildDocxBlobFromHtml(htmlContent: string): Blob {
     { name: '_rels/.rels', content: rootRelsXml },
     { name: 'word/_rels/document.xml.rels', content: documentRelsXml },
     { name: 'word/styles.xml', content: stylesXml },
+    { name: 'word/footer1.xml', content: footerXml },
     { name: 'word/document.xml', content: documentXml },
   ]);
 
@@ -1111,22 +1178,22 @@ export function downloadExamAsWord(exam: Exam, options: DownloadExamOptions = {}
 </head>
 <body>
   <!-- Header Quốc Hiệu & Thông Tin Đề -->
-  <table class="header-table">
+  <table class="header-table" style="width: 100%; margin-bottom: 2pt;">
     <tr>
-      <td style="width: 50%;" class="text-center">
-        <div class="bold uppercase" style="font-size: 13pt;">${isRegularTest ? 'KIỂM TRA THƯỜNG XUYÊN' : 'ĐỀ THAM KHẢO'}</div>
-        <div style="font-size: 11pt; margin-top: 3pt;">${
+      <td style="width: 50%; text-align: center; vertical-align: top;">
+        <div class="bold uppercase" style="font-size: 11pt;">${isRegularTest ? 'KIỂM TRA THƯỜNG XUYÊN' : 'ĐỀ THAM KHẢO'}</div>
+        <div style="font-size: 10pt; margin-top: 1pt;">${
           exam.partII.length > 0 && exam.partI.length > 0
             ? `(Đề thi có ${exam.partI.length} câu TN + ${exam.partII.length} câu Đúng/Sai)`
             : exam.partI.length > 0
-            ? `(Đề thi có ${exam.partI.length} câu trắc nghiệm nhiều phương án lựa chọn)`
-            : `(Đề thi có ${exam.partII.length} câu trắc nghiệm Đúng/Sai)`
+            ? `(Đề thi có ${exam.partI.length} câu trắc nghiệm)`
+            : `(Đề thi có ${exam.partII.length} câu Đúng/Sai)`
         }</div>
       </td>
-      <td style="width: 50%;" class="text-center">
-        <div class="bold uppercase" style="font-size: 12pt;">BÀI THI: CÔNG NGHỆ (NÔNG NGHIỆP)</div>
-        <div class="italic" style="font-size: 12pt;">Thời gian làm bài: ${exam.durationMinutes || (isRegularTest ? 15 : 50)} phút (không kể phát đề)</div>
-        <div class="bold" style="font-size: 14pt; margin-top: 6pt;">
+      <td style="width: 50%; text-align: center; vertical-align: top;">
+        <div class="bold uppercase" style="font-size: 11pt;">BÀI THI: CÔNG NGHỆ (NÔNG NGHIỆP)</div>
+        <div class="italic" style="font-size: 10pt;">Thời gian làm bài: ${exam.durationMinutes || (isRegularTest ? 15 : 50)} phút (không kể phát đề)</div>
+        <div class="bold" style="font-size: 11.5pt; margin-top: 2pt;">
           MÃ ĐỀ THI: ${exam.code}
         </div>
       </td>
@@ -1134,16 +1201,16 @@ export function downloadExamAsWord(exam: Exam, options: DownloadExamOptions = {}
   </table>
 
   <!-- Thông tin thí sinh -->
-  <div class="student-box">
-    <table style="margin-bottom: 0;">
+  <div class="student-box" style="padding: 2pt 4pt; margin-bottom: 4pt;">
+    <table style="width: 100%; margin-bottom: 0;">
       <tr>
-        <td style="width: 55%;">
+        <td style="width: 55%; font-size: 10.5pt;">
           <strong>Họ và tên thí sinh:</strong> ${studentName || '....................................................................'}
         </td>
-        <td style="width: 20%;">
+        <td style="width: 20%; font-size: 10.5pt;">
           <strong>Lớp:</strong> ${studentClass || '..................'}
         </td>
-        <td style="width: 25%;">
+        <td style="width: 25%; font-size: 10.5pt;">
           <strong>Số báo danh:</strong> ${studentId || '..................'}
         </td>
       </tr>
@@ -1151,7 +1218,7 @@ export function downloadExamAsWord(exam: Exam, options: DownloadExamOptions = {}
   </div>
 
   <!-- PHẦN I -->
-  <div class="part-title">
+  <div class="part-title" style="font-size: 11pt; font-weight: bold; border-bottom: 1px solid #334155; padding-bottom: 1pt; margin-bottom: 3pt;">
     PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn (Thí sinh trả lời từ câu 1 đến câu ${exam.partI.length}. ${
       isRegularTest
         ? `Mỗi câu đúng được ${pointPerPartILabel} điểm, tối đa ${maxPartIPointsLabel} điểm/8 câu`
@@ -1161,8 +1228,56 @@ export function downloadExamAsWord(exam: Exam, options: DownloadExamOptions = {}
 
   ${exam.partI
     .map(
-      (q) => `
-    <div class="question-block">
+      (q) => {
+        const cleanA = (q.options.A || '').trim();
+        const cleanB = (q.options.B || '').trim();
+        const cleanC = (q.options.C || '').trim();
+        const cleanD = (q.options.D || '').trim();
+        const maxLen = Math.max(cleanA.length, cleanB.length, cleanC.length, cleanD.length);
+
+        const tagA = includeAnswers && q.correctAnswer === 'A' ? ' <span class="answer-tag">✓ [ĐÁP ÁN ĐÚNG]</span>' : '';
+        const tagB = includeAnswers && q.correctAnswer === 'B' ? ' <span class="answer-tag">✓ [ĐÁP ÁN ĐÚNG]</span>' : '';
+        const tagC = includeAnswers && q.correctAnswer === 'C' ? ' <span class="answer-tag">✓ [ĐÁP ÁN ĐÚNG]</span>' : '';
+        const tagD = includeAnswers && q.correctAnswer === 'D' ? ' <span class="answer-tag">✓ [ĐÁP ÁN ĐÚNG]</span>' : '';
+
+        let optionsTableHtml = '';
+        if (maxLen <= 26) {
+          optionsTableHtml = `
+            <table class="options-table" style="width: 100%;">
+              <tr>
+                <td style="width: 25%; vertical-align: top;"><strong>A.</strong> ${cleanA}${tagA}</td>
+                <td style="width: 25%; vertical-align: top;"><strong>B.</strong> ${cleanB}${tagB}</td>
+                <td style="width: 25%; vertical-align: top;"><strong>C.</strong> ${cleanC}${tagC}</td>
+                <td style="width: 25%; vertical-align: top;"><strong>D.</strong> ${cleanD}${tagD}</td>
+              </tr>
+            </table>
+          `;
+        } else if (maxLen <= 65) {
+          optionsTableHtml = `
+            <table class="options-table" style="width: 100%;">
+              <tr>
+                <td style="width: 50%; vertical-align: top;"><strong>A.</strong> ${cleanA}${tagA}</td>
+                <td style="width: 50%; vertical-align: top;"><strong>B.</strong> ${cleanB}${tagB}</td>
+              </tr>
+              <tr>
+                <td style="width: 50%; vertical-align: top;"><strong>C.</strong> ${cleanC}${tagC}</td>
+                <td style="width: 50%; vertical-align: top;"><strong>D.</strong> ${cleanD}${tagD}</td>
+              </tr>
+            </table>
+          `;
+        } else {
+          optionsTableHtml = `
+            <table class="options-table" style="width: 100%;">
+              <tr><td style="width: 100%; vertical-align: top;"><strong>A.</strong> ${cleanA}${tagA}</td></tr>
+              <tr><td style="width: 100%; vertical-align: top;"><strong>B.</strong> ${cleanB}${tagB}</td></tr>
+              <tr><td style="width: 100%; vertical-align: top;"><strong>C.</strong> ${cleanC}${tagC}</td></tr>
+              <tr><td style="width: 100%; vertical-align: top;"><strong>D.</strong> ${cleanD}${tagD}</td></tr>
+            </table>
+          `;
+        }
+
+        return `
+    <div class="question-block" style="margin-bottom: 3.5pt;">
       <div class="question-title">
         <strong>Câu ${q.number}.</strong> ${q.question}
       </div>
@@ -1189,49 +1304,29 @@ export function downloadExamAsWord(exam: Exam, options: DownloadExamOptions = {}
       })()}
       ${
         q.questionFooter
-          ? `<div style="font-weight: bold; margin: 4pt 0;">${q.questionFooter}</div>`
+          ? `<div style="font-weight: bold; margin: 3pt 0;">${q.questionFooter}</div>`
           : ''
       }
-      <table class="options-table">
-        <tr>
-          <td>
-            <strong>A.</strong> ${q.options.A}
-            ${includeAnswers && q.correctAnswer === 'A' ? '<span class="answer-tag">✓ [ĐÁP ÁN ĐÚNG]</span>' : ''}
-          </td>
-          <td>
-            <strong>B.</strong> ${q.options.B}
-            ${includeAnswers && q.correctAnswer === 'B' ? '<span class="answer-tag">✓ [ĐÁP ÁN ĐÚNG]</span>' : ''}
-          </td>
-        </tr>
-        <tr>
-          <td>
-            <strong>C.</strong> ${q.options.C}
-            ${includeAnswers && q.correctAnswer === 'C' ? '<span class="answer-tag">✓ [ĐÁP ÁN ĐÚNG]</span>' : ''}
-          </td>
-          <td>
-            <strong>D.</strong> ${q.options.D}
-            ${includeAnswers && q.correctAnswer === 'D' ? '<span class="answer-tag">✓ [ĐÁP ÁN ĐÚNG]</span>' : ''}
-          </td>
-        </tr>
-      </table>
+      ${optionsTableHtml}
       ${
         includeAnswers
           ? `<div class="explanation">→ Dẫn chiếu SGK: ${q.textbookRef}. Giải thích: ${q.explanation}</div>`
           : ''
       }
     </div>
-  `
+  `;
+      }
     )
     .join('')}
 
   ${
     exam.partII.length > 0
       ? `
-  <!-- PHẦN II -->
-  <div class="part-title" style="page-break-before: always; margin-top: 20pt;">
+  <!-- PHẦN II (Liền mạch, không ngắt trang cưỡng bức) -->
+  <div class="part-title" style="margin-top: 10pt; font-size: 11pt; font-weight: bold; border-bottom: 1px solid #334155; padding-bottom: 1pt; margin-bottom: 2pt;">
     PHẦN II. Câu trắc nghiệm đúng sai (Thí sinh trả lời từ câu 1 đến câu ${exam.partII.length}. Trong mỗi ý a, b, c, d ở mỗi câu, thí sinh chọn Đúng hoặc Sai)
   </div>
-  <p class="italic" style="font-size: 11pt; margin-bottom: 12pt;">
+  <p class="italic" style="font-size: 10pt; margin-bottom: 5pt; color: #334155;">
     ${
       scoringConfig.partIIScoringMode === 'linear_025'
         ? '* Điểm tối đa mỗi câu là 1,0 điểm — mỗi ý nhỏ đúng được 0,25 điểm (Đúng 1 ý được 0,25đ; Đúng 2 ý được 0,50đ; Đúng 3 ý được 0,75đ; Đúng cả 4 ý được 1,00đ).'
@@ -1242,11 +1337,11 @@ export function downloadExamAsWord(exam: Exam, options: DownloadExamOptions = {}
   ${exam.partII
     .map(
       (tfQ) => `
-    <div class="question-block" style="margin-bottom: 16pt;">
-      <div class="question-title" style="font-size: 13.5pt;">
+    <div class="question-block" style="margin-bottom: 8pt;">
+      <div class="question-title" style="font-size: 11pt;">
         <strong>Câu ${tfQ.number} (1,0 điểm):</strong>
       </div>
-      <div class="scenario-box">
+      <div class="scenario-box" style="padding: 2.5pt 4pt; font-size: 10.5pt; margin: 2pt 0 3pt 0;">
         ${(() => {
           const inline =
             !tfQ.tableData &&
@@ -1275,12 +1370,12 @@ export function downloadExamAsWord(exam: Exam, options: DownloadExamOptions = {}
         }
       </div>
 
-      <table class="statement-table">
+      <table class="statement-table" style="width: 100%;">
         ${tfQ.statements
           .map(
             (stmt) => `
           <tr>
-            <td style="width: 82%; text-align: justify; padding-bottom: 5pt;">
+            <td style="width: 86%; text-align: justify; padding: 1.5pt 0; vertical-align: top;">
               <div><strong>${stmt.subId})</strong> ${stmt.text}</div>
               ${
                 includeAnswers
@@ -1288,7 +1383,7 @@ export function downloadExamAsWord(exam: Exam, options: DownloadExamOptions = {}
                   : ''
               }
             </td>
-            <td style="width: 18%; text-align: right; vertical-align: top; font-weight: bold;">
+            <td style="width: 14%; text-align: right; vertical-align: top; font-weight: bold; padding: 1.5pt 0;">
               ${
                 includeAnswers
                   ? stmt.isCorrect
@@ -1314,14 +1409,14 @@ export function downloadExamAsWord(exam: Exam, options: DownloadExamOptions = {}
     exam.partIII && exam.partIII.length > 0
       ? `
   <!-- PHẦN III -->
-  <div class="part-title" style="margin-top: 20pt;">
+  <div class="part-title" style="margin-top: 12pt; font-size: 11pt; font-weight: bold;">
     PHẦN III. Câu hỏi trả lời ngắn / Tự luận (Thí sinh trả lời từ câu 1 đến câu ${exam.partIII.length})
   </div>
   ${exam.partIII
     .map(
       (saQ) => `
-    <div class="question-block" style="margin-bottom: 12pt;">
-      <div class="question-title" style="font-size: 13pt;">
+    <div class="question-block" style="margin-bottom: 8pt;">
+      <div class="question-title" style="font-size: 11pt;">
         <strong>Câu ${saQ.originalNumber || saQ.number}:</strong> ${escapeHtmlForWordTable(saQ.question)}
       </div>
       ${[...(saQ.tableData ? [saQ.tableData] : []), ...(saQ.extraTables || [])]
@@ -1347,24 +1442,24 @@ export function downloadExamAsWord(exam: Exam, options: DownloadExamOptions = {}
       : ''
   }
 
-  <div class="footer-note">
-    <div>---------- HẾT ----------</div>
-    <div style="font-size: 11pt; font-weight: normal;">Cán bộ coi thi không giải thích gì thêm. Thí sinh không được sử dụng tài liệu.</div>
+  <div class="footer-note" style="margin-top: 8pt; text-align: center; border-top: 1px solid #94A3B8; padding-top: 3pt;">
+    <div style="font-weight: bold; font-size: 11pt;">---------- HẾT ----------</div>
+    <div style="font-size: 10pt; font-style: italic; color: #475569;">Cán bộ coi thi không giải thích gì thêm. Thí sinh không được sử dụng tài liệu.</div>
   </div>
 
   ${
     includeAnswers
       ? `
     <!-- BẢNG ĐÁP ÁN VÀ THANG ĐIỂM CHI TIẾT DÀNH CHO GIÁO VIÊN -->
-    <div style="page-break-before: always; margin-top: 30pt;">
-      <div class="bold uppercase text-center" style="font-size: 14pt; margin-bottom: 6pt;">
+    <div style="page-break-before: always; margin-top: 16pt;">
+      <div class="bold uppercase text-center" style="font-size: 12.5pt; margin-bottom: 4pt;">
         HƯỚNG DẪN CHẤM VÀ BẢNG ĐÁP ÁN CHI TIẾT
       </div>
-      <div class="italic text-center" style="font-size: 12pt; margin-bottom: 14pt;">
+      <div class="italic text-center" style="font-size: 10.5pt; margin-bottom: 10pt;">
         BÀI THI: CÔNG NGHỆ NÔNG NGHIỆP - MÃ ĐỀ: ${exam.code}
       </div>
 
-      <div class="bold" style="font-size: 12.5pt; margin-bottom: 6pt;">
+      <div class="bold" style="font-size: 11.5pt; margin-bottom: 4pt;">
         1. ĐÁP ÁN PHẦN I (${exam.partI.length} CÂU TRẮC NGHIỆM - ${
           isRegularTest
             ? `MỖI CÂU ${pointPerPartILabel} ĐIỂM · TỐI ĐA ${maxPartIPointsLabel} ĐIỂM / 8 CÂU`
