@@ -1751,6 +1751,22 @@ export default function App() {
                         className="block w-full h-auto aspect-[2816/1472] object-contain"
                       />
                     </div>
+                    
+                    {/* Zalo contact banner notice */}
+                    <div className="px-3 py-2 bg-emerald-800/90 border border-emerald-600/60 rounded-xl flex items-center justify-between text-xs sm:text-sm font-bold text-emerald-100 shadow-sm">
+                      <div className="flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                        <span>TẠO TÀI KHOẢN LIÊN HỆ: 0358016013</span>
+                      </div>
+                      <a
+                        href="https://zalo.me/0358016013"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-extrabold transition-colors shadow-2xs"
+                      >
+                        Liên hệ Zalo
+                      </a>
+                    </div>
 
                     <div className="space-y-1.5 px-0.5">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs font-semibold text-emerald-300">
