@@ -734,9 +734,6 @@ function convertTableElementToXml(tableEl: Element, inherited: BlockStyleState):
       }
 
       tcPrParts.push('<w:vAlign w:val="center"/>');
-      tcPrParts.push(
-        '<w:tcMar><w:top w:w="30" w:type="dxa"/><w:bottom w:w="30" w:type="dxa"/><w:left w:w="60" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tcMar>'
-      );
 
       const cellContentBlocks = convertDomNodesToXmlBlocks(
         Array.from(cell.childNodes),
@@ -765,7 +762,10 @@ function convertTableElementToXml(tableEl: Element, inherited: BlockStyleState):
     ? '<w:p><w:pPr><w:pageBreakBefore/></w:pPr></w:p>'
     : '';
 
-  return `${pageBreakParagraph}<w:tbl><w:tblPr><w:tblW w:w="${TOTAL_TABLE_DXA}" w:type="dxa"/><w:tblLayout w:type="fixed"/>${borderXml}</w:tblPr>${tblGridXml}${trXmlList.join(
+  const tblCellMarXml =
+    '<w:tblCellMar><w:top w:w="30" w:type="dxa"/><w:left w:w="60" w:type="dxa"/><w:bottom w:w="30" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar>';
+
+  return `${pageBreakParagraph}<w:tbl><w:tblPr><w:tblW w:w="${TOTAL_TABLE_DXA}" w:type="dxa"/>${borderXml}<w:tblLayout w:type="fixed"/>${tblCellMarXml}</w:tblPr>${tblGridXml}${trXmlList.join(
     ''
   )}</w:tbl>`;
 }
@@ -1066,7 +1066,6 @@ export function buildDocxBlobFromHtml(htmlContent: string): Blob {
   const settingsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:zoom w:percent="100"/>
-  <w:trackRevisions w:val="0"/>
   <w:defaultTabStop w:val="708"/>
 </w:settings>`;
 
