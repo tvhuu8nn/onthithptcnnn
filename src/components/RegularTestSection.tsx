@@ -660,13 +660,21 @@ function sanitizeFileName(name: string): string {
           return;
         }
         if (currentUser?.username) incrementFreeTrialDownloadCount(currentUser.username);
+        
+        const fileRes = await fetch(data.signedUrl);
+        if (!fileRes.ok) throw new Error('Không thể tải tệp từ Supabase storage');
+        const blob = await fileRes.blob();
+        const url = URL.createObjectURL(blob);
+        const rawName = exam.attachedFileName || 'tailieu.docx';
+        const fileName = rawName.replace(/\.doc$/i, '.docx');
         const a = document.createElement('a');
-        a.href = data.signedUrl;
-        a.download = exam.attachedFileName || 'tailieu.doc';
-        a.target = '_blank';
+        a.href = url;
+        a.download = fileName;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 2500);
+
         setDownloadedId(exam.id);
         setTimeout(() => setDownloadedId(null), 2200);
         return;

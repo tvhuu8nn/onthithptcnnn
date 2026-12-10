@@ -1152,9 +1152,8 @@ export function buildDocxBlobFromHtml(htmlContent: string): Blob {
  * Tải nội dung HTML về máy dưới định dạng tệp Microsoft Word (.doc) chuẩn OpenXML
  */
 export function downloadHtmlAsDocx(htmlContent: string, rawFileName: string): string {
-  const fileName = rawFileName.replace(/\.doc$/i, '.doc').endsWith('.doc')
-    ? rawFileName.replace(/\.doc$/i, '.doc')
-    : `${rawFileName.replace(/\.doc$/i, '')}.doc`;
+  const baseName = rawFileName.replace(/\.(doc|docx)$/i, '').trim();
+  const fileName = `${baseName || 'Tai_Lieu_Cong_Nghe'}.docx`;
 
   const blob = buildDocxBlobFromHtml(htmlContent);
   const url = URL.createObjectURL(blob);

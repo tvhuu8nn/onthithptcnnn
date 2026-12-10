@@ -94,6 +94,27 @@ export const StudentSupabaseDocModal: React.FC<StudentSupabaseDocModalProps> = (
     onStartOnlineExam(examObj);
   };
 
+  const handleDownloadFile = async () => {
+    if (!signedUrl) return;
+    try {
+      const res = await fetch(signedUrl);
+      if (!res.ok) throw new Error('Không thể tải tệp từ kho lưu trữ.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const rawName = docData?.file_path ? docData.file_path.split('/').pop()?.replace(/^\d+_/, '') : 'tailieu.docx';
+      const fileName = rawName.replace(/\.doc$/i, '.docx');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 2500);
+    } catch (err: any) {
+      alert('Không thể tải tệp: ' + (err?.message || 'Lỗi mạng'));
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
@@ -168,14 +189,14 @@ export const StudentSupabaseDocModal: React.FC<StudentSupabaseDocModalProps> = (
                       <ExternalLink className="w-4 h-4 text-emerald-700" />
                       <span>Xem Tệp Trực Tuyến</span>
                     </a>
-                    <a
-                      href={signedUrl}
-                      download={docData.file_path ? docData.file_path.split('/').pop()?.replace(/^\d+_/, '') : 'tailieu.doc'}
-                      className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                    <button
+                      type="button"
+                      onClick={handleDownloadFile}
+                      className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <Download className="w-4 h-4 text-sky-700" />
                       <span>Tải Tệp Gốc Về Máy</span>
-                    </a>
+                    </button>
                   </div>
                 ) : (
                   <p className="text-xs text-slate-500">Tài liệu này không có tệp đính kèm nhị phân trên Supabase Storage.</p>
