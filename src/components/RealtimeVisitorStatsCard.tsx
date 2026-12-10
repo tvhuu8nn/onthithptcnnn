@@ -111,11 +111,11 @@ export interface VisitorStatsSnapshot {
 }
 
 const DOWNLOAD_CATEGORY_LABELS: Record<string, string> = {
-  de_thi_thpt: 'Kho 48 Đề Thi Mẫu THPT (.docx)',
-  on_tap_chuong: 'Đề Cương Ôn Tập 24 Chương SGK (.docx)',
-  de_lop_12: 'Bộ 4 Đề Chuẩn Mẫu 0716 Lớp 12 (.docx)',
-  de_lop_11: 'Bộ 5 Đề Khảo Nghiệm Lớp 11 (.docx)',
-  de_lop_10: 'Bộ 5 Đề Trắc Nghiệm Lớp 10 (.docx)',
+  de_thi_thpt: 'Kho 48 Đề Thi Mẫu THPT (.doc)',
+  on_tap_chuong: 'Đề Cương Ôn Tập 24 Chương SGK (.doc)',
+  de_lop_12: 'Bộ 4 Đề Chuẩn Mẫu 0716 Lớp 12 (.doc)',
+  de_lop_11: 'Bộ 5 Đề Khảo Nghiệm Lớp 11 (.doc)',
+  de_lop_10: 'Bộ 5 Đề Trắc Nghiệm Lớp 10 (.doc)',
 };
 
 const TAB_LABELS: Record<string, string> = {
@@ -640,7 +640,7 @@ export const RealtimeVisitorStatsCard: React.FC<RealtimeVisitorStatsCardProps> =
               setDetailSubTab('downloads');
             }}
             className="bg-gradient-to-br from-amber-50/90 via-white to-emerald-50/60 p-4 rounded-xl border-2 border-amber-300 shadow-2xs flex flex-col justify-between cursor-pointer hover:border-emerald-500 transition-all col-span-2 lg:col-span-1"
-            title="Nhấn để xem chi tiết thống kê lượt tải tài liệu (.docx)"
+            title="Nhấn để xem chi tiết thống kê lượt tải tài liệu (.doc)"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-extrabold text-amber-900 flex items-center gap-1.5">
@@ -654,7 +654,7 @@ export const RealtimeVisitorStatsCard: React.FC<RealtimeVisitorStatsCardProps> =
               <span className="text-2xl sm:text-3xl font-extrabold text-amber-800 font-mono">
                 {(stats.totalDownloads || 0).toLocaleString('vi-VN')}
               </span>
-              <span className="text-xs font-bold text-amber-700">lượt tải (.docx)</span>
+              <span className="text-xs font-bold text-amber-700">lượt tải (.doc)</span>
             </div>
             <div className="text-[11px] text-slate-600 flex flex-wrap items-center gap-1.5">
               <span>Hôm nay: <strong className="text-emerald-800">{stats.todayDownloads || 0}</strong></span>
@@ -767,7 +767,7 @@ export const RealtimeVisitorStatsCard: React.FC<RealtimeVisitorStatsCardProps> =
                     <div className="flex items-center justify-between">
                       <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
                         <FileText className="w-4 h-4 text-amber-600" />
-                        <span>Phân Loại Tài Liệu Đã Tải (.docx)</span>
+                        <span>Phân Loại Tài Liệu Đã Tải (.doc)</span>
                       </h4>
                       <span className="text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">
                         Tổng: {(stats.totalDownloads || 0).toLocaleString('vi-VN')} lượt
@@ -881,7 +881,7 @@ export const RealtimeVisitorStatsCard: React.FC<RealtimeVisitorStatsCardProps> =
                           <th className="py-3 px-3.5">Thời Gian Tải</th>
                           <th className="py-3 px-3.5">Người Tải Tài Liệu</th>
                           <th className="py-3 px-3.5">Vai Trò</th>
-                          <th className="py-3 px-3.5">Tên Tài Liệu & Tệp Word (.docx)</th>
+                          <th className="py-3 px-3.5">Tên Tài Liệu & Tệp Word (.doc)</th>
                           <th className="py-3 px-3.5">Loại Tài Liệu</th>
                           <th className="py-3 px-3.5">Thiết Bị</th>
                         </tr>
@@ -905,7 +905,7 @@ export const RealtimeVisitorStatsCard: React.FC<RealtimeVisitorStatsCardProps> =
                             return (
                               <tr>
                                 <td colSpan={6} className="py-8 text-center text-slate-400">
-                                  Chưa có lịch sử tải tài liệu nào khớp bộ lọc. Khi người dùng tải bất kỳ đề thi hoặc đề cương (.docx) nào, dữ liệu sẽ hiển thị trực tiếp tại đây.
+                                  Chưa có lịch sử tải tài liệu nào khớp bộ lọc. Khi người dùng tải bất kỳ đề thi hoặc đề cương (.doc) nào, dữ liệu sẽ hiển thị trực tiếp tại đây.
                                 </td>
                               </tr>
                             );

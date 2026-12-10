@@ -374,7 +374,7 @@ export const REGULAR_TEST_EXAMS_BY_GRADE: Record<GradeLevel, RegularTestExam[]> 
 export const REGULAR_TEST_EXAMS_BY_CHAPTER: Record<string, RegularTestExam[]> = byChapter;
 
 /**
- * Tạo nội dung HTML chuẩn Microsoft Word (.docx) cho 1 đề hoặc trọn bộ Đề Kiểm Tra Thường Xuyên (10 câu · tỉ lệ 4:3:3 · 0,25đ/ý Đúng-Sai)
+ * Tạo nội dung HTML chuẩn Microsoft Word (.doc) cho 1 đề hoặc trọn bộ Đề Kiểm Tra Thường Xuyên (10 câu · tỉ lệ 4:3:3 · 0,25đ/ý Đúng-Sai)
  */
 export function buildRegularTestWordHtml(
   exams: RegularTestExam[],

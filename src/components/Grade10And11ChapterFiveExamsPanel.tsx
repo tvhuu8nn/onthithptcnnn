@@ -381,7 +381,7 @@ export const ChapterMatrixExamInteractiveBody: React.FC<{
 
   const handleDownloadWord = (includeSolutions: boolean) => {
     if (!currentUser) {
-      onRequireLogin?.('Vui lòng đăng nhập tài khoản để tải file Word (.docx) đề ôn tập chương!');
+      onRequireLogin?.('Vui lòng đăng nhập tài khoản để tải file Word (.doc) đề ôn tập chương!');
       return;
     }
     if (!canDownloadDocuments) {
@@ -390,14 +390,14 @@ export const ChapterMatrixExamInteractiveBody: React.FC<{
     }
     const html = buildChapterMatrixWordHtml([exam], exam.title, includeSolutions, grade);
     const suffix = includeSolutions ? 'Co_Dap_An' : 'De_Hoc_Sinh';
-    const filename = `De_${exam.code}_${exam.chapterId.toUpperCase()}_${suffix}.docx`;
+    const filename = `De_${exam.code}_${exam.chapterId.toUpperCase()}_${suffix}.doc`;
     downloadHtmlAsDocx(html, filename);
     trackDocumentDownload({
       fileName: filename,
       documentTitle: `${exam.title} (Mã đề ${exam.code})`,
       category: grade === '10' ? 'de_lop_10' : 'de_lop_11',
       categoryLabel: `Bộ 5 Đề Theo Ma Trận Từng Chương Lớp ${grade}`,
-      modeLabel: includeSolutions ? 'Đề + Đáp án chi tiết (.docx)' : 'Đề Học sinh (.docx)',
+      modeLabel: includeSolutions ? 'Đề + Đáp án chi tiết (.doc)' : 'Đề Học sinh (.doc)',
     });
     setDownloadedMode(includeSolutions ? 'full' : 'student');
     setTimeout(() => setDownloadedMode(null), 2500);
@@ -585,12 +585,12 @@ export const ChapterMatrixExamInteractiveBody: React.FC<{
               {downloadedMode === 'full' ? (
                 <>
                   <Check className="w-3.5 h-3.5" />
-                  <span>Đã tải (.docx)</span>
+                  <span>Đã tải (.doc)</span>
                 </>
               ) : (
                 <>
                   <Download className="w-3.5 h-3.5" />
-                  <span>Tải Đề + Giải (.docx)</span>
+                  <span>Tải Đề + Giải (.doc)</span>
                 </>
               )}
             </button>
@@ -607,7 +607,7 @@ export const ChapterMatrixExamInteractiveBody: React.FC<{
               ) : (
                 <>
                   <Printer className="w-3.5 h-3.5" />
-                  <span>Tải Đề HS (.docx)</span>
+                  <span>Tải Đề HS (.doc)</span>
                 </>
               )}
             </button>
@@ -926,7 +926,7 @@ export const Grade10And11ChapterFiveExamsPanel: React.FC<Grade10And11ChapterFive
 
   const handleDownloadAll5ChapterExams = (includeSolutions: boolean) => {
     if (!currentUser) {
-      onRequireLogin?.('Vui lòng đăng nhập tài khoản để tải bộ 5 đề của chương (.docx)!');
+      onRequireLogin?.('Vui lòng đăng nhập tài khoản để tải bộ 5 đề của chương (.doc)!');
       return;
     }
     if (!canDownloadDocuments) {
@@ -941,7 +941,7 @@ export const Grade10And11ChapterFiveExamsPanel: React.FC<Grade10And11ChapterFive
     );
     const filename = `Bo_5_De_${chapterId.toUpperCase()}_${
       includeSolutions ? 'Co_Giai' : 'De_HS'
-    }.docx`;
+    }.doc`;
     downloadHtmlAsDocx(html, filename);
     trackDocumentDownload({
       fileName: filename,
@@ -949,8 +949,8 @@ export const Grade10And11ChapterFiveExamsPanel: React.FC<Grade10And11ChapterFive
       category: grade === '10' ? 'de_lop_10' : 'de_lop_11',
       categoryLabel: `Bộ 5 Đề Theo Ma Trận Chương Lớp ${grade}`,
       modeLabel: includeSolutions
-        ? 'Trọn bộ 5 đề + Giải chi tiết (.docx)'
-        : 'Trọn bộ 5 đề Học sinh (.docx)',
+        ? 'Trọn bộ 5 đề + Giải chi tiết (.doc)'
+        : 'Trọn bộ 5 đề Học sinh (.doc)',
     });
     setDownloadedAllMode(includeSolutions ? 'full' : 'student');
     setTimeout(() => setDownloadedAllMode(null), 2500);
@@ -1009,7 +1009,7 @@ export const Grade10And11ChapterFiveExamsPanel: React.FC<Grade10And11ChapterFive
             ) : (
               <>
                 <Download className="w-3.5 h-3.5" />
-                <span>Tải cả 5 Đề chương này (.docx)</span>
+                <span>Tải cả 5 Đề chương này (.doc)</span>
               </>
             )}
           </button>
@@ -1026,7 +1026,7 @@ export const Grade10And11ChapterFiveExamsPanel: React.FC<Grade10And11ChapterFive
             ) : (
               <>
                 <Printer className="w-3.5 h-3.5" />
-                <span>Tải 5 Đề HS (.docx)</span>
+                <span>Tải 5 Đề HS (.doc)</span>
               </>
             )}
           </button>

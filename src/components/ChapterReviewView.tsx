@@ -72,7 +72,7 @@ const GRADE_META: Record<
     reviewDescription:
       'Hệ thống hóa trọn bộ 8 Chương Công nghệ Trồng trọt Lớp 10 (SGK Kết nối tri thức) theo sơ đồ tư duy, kiến thức cốt lõi, đáp án câu hỏi ôn tập SGK cùng ngân hàng 35 câu TN + 4 câu Đúng/Sai mỗi chương.',
     practiceDescription:
-      'Trọn bộ 40 Đề luyện tập Lớp 10 được nhóm theo từng chương (8 Chương × 5 Đề theo ma trận/chương). Mỗi đề sử dụng 100% kiến thức của chính chương đó (24 câu TN + 4 câu Đúng/Sai), hỗ trợ làm bài trực tuyến, tải Word (.docx) và giao Mã QR.',
+      'Trọn bộ 40 Đề luyện tập Lớp 10 được nhóm theo từng chương (8 Chương × 5 Đề theo ma trận/chương). Mỗi đề sử dụng 100% kiến thức của chính chương đó (24 câu TN + 4 câu Đúng/Sai), hỗ trợ làm bài trực tuyến, tải Word (.doc) và giao Mã QR.',
     searchPlaceholder:
       'Tìm nhanh chương, bài học hoặc câu hỏi Lớp 10 (VD: keo đất, đất chua, xơ dừa, phân bón vi sinh, sâu bệnh hại...)...',
   },
@@ -87,7 +87,7 @@ const GRADE_META: Record<
     reviewDescription:
       'Hệ thống hóa trọn bộ 6 Chương Công nghệ Chăn nuôi Lớp 11 (SGK Kết nối tri thức) theo sơ đồ tư duy, kiến thức cốt lõi, đáp án câu hỏi ôn tập SGK cùng ngân hàng 35 câu TN + 4 câu Đúng/Sai mỗi chương.',
     practiceDescription:
-      'Trọn bộ 30 Đề luyện tập Lớp 11 được nhóm theo từng chương (6 Chương × 5 Đề theo ma trận/chương). Mỗi đề sử dụng 100% kiến thức của chính chương đó (24 câu TN + 4 câu Đúng/Sai), hỗ trợ làm bài trực tuyến, tải Word (.docx) và giao Mã QR.',
+      'Trọn bộ 30 Đề luyện tập Lớp 11 được nhóm theo từng chương (6 Chương × 5 Đề theo ma trận/chương). Mỗi đề sử dụng 100% kiến thức của chính chương đó (24 câu TN + 4 câu Đúng/Sai), hỗ trợ làm bài trực tuyến, tải Word (.doc) và giao Mã QR.',
     searchPlaceholder:
       'Tìm nhanh chương, bài học hoặc câu hỏi Lớp 11 (VD: cấy truyền phôi, thức ăn ủ chua, vaccine, PRRS, chuồng kín...)...',
   },
@@ -764,7 +764,7 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
     mode: 'full_guide' | 'student_exam' = 'full_guide'
   ) => {
     if (!currentUser) {
-      onRequireLogin?.('Vui lòng đăng nhập tài khoản để tải tài liệu ôn tập chương (.docx)!');
+      onRequireLogin?.('Vui lòng đăng nhập tài khoản để tải tài liệu ôn tập chương (.doc)!');
       return;
     }
     if (!canDownloadDocuments) {
@@ -776,14 +776,14 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
     }`;
     const html = buildWordHtmlDocument([chapter], docTitle, mode);
     const suffix = mode === 'full_guide' ? 'De_Cuong_Day_Du' : 'De_Luyen_Tap';
-    const filename = `On_Tap_Cong_Nghe_${chapter.grade}_${chapter.id.toUpperCase()}_${suffix}.docx`;
+    const filename = `On_Tap_Cong_Nghe_${chapter.grade}_${chapter.id.toUpperCase()}_${suffix}.doc`;
     triggerFileDownload(html, filename);
     trackDocumentDownload({
       fileName: filename,
       documentTitle: `Lớp ${chapter.grade} - ${chapter.chapterNumber}: ${chapter.chapterTitle}`,
       category: 'on_tap_chuong',
       categoryLabel: `Đề Cương Ôn Tập Chương (Lớp ${chapter.grade})`,
-      modeLabel: mode === 'full_guide' ? 'Đề cương đầy đủ + Đáp án (.docx)' : 'Đề luyện tập Học sinh (.docx)',
+      modeLabel: mode === 'full_guide' ? 'Đề cương đầy đủ + Đáp án (.doc)' : 'Đề luyện tập Học sinh (.doc)',
     });
     setDownloadedId(`${chapter.id}-${mode}`);
     setTimeout(() => setDownloadedId(null), 2500);
@@ -794,7 +794,7 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
     mode: 'full_guide' | 'student_exam'
   ) => {
     if (!currentUser) {
-      onRequireLogin?.('Vui lòng đăng nhập tài khoản để tải trọn bộ tài liệu ôn tập chương (.docx)!');
+      onRequireLogin?.('Vui lòng đăng nhập tài khoản để tải trọn bộ tài liệu ôn tập chương (.doc)!');
       return;
     }
     if (!canDownloadDocuments) {
@@ -817,7 +817,7 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
 
     const suffix = mode === 'full_guide' ? 'De_Cuong_Co_Dap_An' : 'De_Luyen_Tap_Hoc_Sinh';
     const filePrefix = grade === 'all' ? 'Tron_Bo_24_Chuong_CN10_11_12' : `Tron_Bo_Cong_Nghe_Lop_${grade}`;
-    const filename = `${filePrefix}_${suffix}.docx`;
+    const filename = `${filePrefix}_${suffix}.doc`;
 
     const html = buildWordHtmlDocument(
       chapters,
@@ -830,7 +830,7 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
       documentTitle: gradeLabel,
       category: 'on_tap_chuong',
       categoryLabel: 'Đề Cương Ôn Tập Chương (SGK 10·11·12)',
-      modeLabel: mode === 'full_guide' ? 'Trọn bộ Đề cương + Đáp án (.docx)' : 'Trọn bộ Đề luyện HS (.docx)',
+      modeLabel: mode === 'full_guide' ? 'Trọn bộ Đề cương + Đáp án (.doc)' : 'Trọn bộ Đề luyện HS (.doc)',
     });
 
     setDownloadedId(`batch-${grade}-${mode}-doc`);
@@ -899,7 +899,7 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
       : utilityView === 'khbd'
       ? `${gradeMeta.gradeLabel} – KHBD (CV 5512 · Tích hợp NLS 3456 & GD AI 2422)`
       : utilityView === 'download'
-      ? `${gradeMeta.gradeLabel} – Trung Tâm Tải Về Tài Liệu (.docx)`
+      ? `${gradeMeta.gradeLabel} – Trung Tâm Tải Về Tài Liệu (.doc)`
       : utilityView === 'glossary'
       ? `${gradeMeta.gradeLabel} – Bảng Giải Thích Thuật Ngữ SGK`
       : utilityView === 'teacher_docs'
@@ -910,15 +910,15 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
 
   const bannerDescription =
     utilityView === 'regular_test'
-      ? `Ngân hàng ${totalRegularTestsForActiveGrade} đề Kiểm tra thường xuyên (5 đề/chương · mỗi đề 10 câu) cho ${gradeMeta.bookName}: trắc nghiệm 1,0đ/câu (tối đa 8,0đ/8 câu) + câu Đúng/Sai mỗi ý nhỏ 0,25đ/ý (= 2,0đ), hỗ trợ tải đề lên, làm bài trực tuyến, giao Mã QR và tải Word (.docx).`
+      ? `Ngân hàng ${totalRegularTestsForActiveGrade} đề Kiểm tra thường xuyên (5 đề/chương · mỗi đề 10 câu) cho ${gradeMeta.bookName}: trắc nghiệm 1,0đ/câu (tối đa 8,0đ/8 câu) + câu Đúng/Sai mỗi ý nhỏ 0,25đ/ý (= 2,0đ), hỗ trợ tải đề lên, làm bài trực tuyến, giao Mã QR và tải Word (.doc).`
       : utilityView === 'khbd'
-      ? `Hệ thống Kế hoạch bài dạy chuẩn CV 5512/BGDĐT-GDTrH cho ${gradeMeta.bookName}, tích hợp Năng lực số theo Công văn số 3456/BGDĐT-GDPT (27/06/2025) và Khung nội dung giáo dục AI theo Quyết định số 2422/QĐ-BGDĐT (18/08/2026), hỗ trợ xem chi tiết và tải file Word (.docx).`
+      ? `Hệ thống Kế hoạch bài dạy chuẩn CV 5512/BGDĐT-GDTrH cho ${gradeMeta.bookName}, tích hợp Năng lực số theo Công văn số 3456/BGDĐT-GDPT (27/06/2025) và Khung nội dung giáo dục AI theo Quyết định số 2422/QĐ-BGDĐT (18/08/2026), hỗ trợ xem chi tiết và tải file Word (.doc).`
       : utilityView === 'download'
-      ? `Tải nhanh đề cương ôn tập chương, sơ đồ tư duy và bộ đề trắc nghiệm chuẩn định dạng Microsoft Word (.docx) dành cho ${gradeMeta.bookName} hoặc trọn bộ 3 khối lớp.`
+      ? `Tải nhanh đề cương ôn tập chương, sơ đồ tư duy và bộ đề trắc nghiệm chuẩn định dạng Microsoft Word (.doc) dành cho ${gradeMeta.bookName} hoặc trọn bộ 3 khối lớp.`
       : utilityView === 'glossary'
       ? `Tra cứu nhanh các thuật ngữ chuyên ngành trích xuất nguyên bản từ sách giáo khoa ${gradeMeta.bookName} (Kết nối tri thức với cuộc sống).`
       : utilityView === 'teacher_docs'
-      ? `Không gian chia sẻ và lưu trữ tài liệu giảng dạy, đề kiểm tra (.docx, .pdf, .txt) do Giáo viên đăng tải cho khối ${gradeMeta.gradeLabel} và ôn thi THPT.`
+      ? `Không gian chia sẻ và lưu trữ tài liệu giảng dạy, đề kiểm tra (.doc, .pdf, .txt) do Giáo viên đăng tải cho khối ${gradeMeta.gradeLabel} và ôn thi THPT.`
       : activeMode === 'practice'
       ? gradeMeta.practiceDescription
       : gradeMeta.reviewDescription;
@@ -1404,7 +1404,7 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
                   Tải Về Đề Cương & Bộ Đề Trắc Nghiệm Ôn Tập Chương (Lớp 10 · 11 · 12)
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-600">
-                  Hỗ trợ xuất file <strong>Microsoft Word (.docx)</strong> định dạng chuẩn phông chữ Times New Roman, bảng biểu rõ ràng để giáo viên in phát trực tiếp hoặc học sinh lưu về máy tự ôn luyện.
+                  Hỗ trợ xuất file <strong>Microsoft Word (.doc)</strong> định dạng chuẩn phông chữ Times New Roman, bảng biểu rõ ràng để giáo viên in phát trực tiếp hoặc học sinh lưu về máy tự ôn luyện.
                 </p>
               </div>
 
@@ -1501,12 +1501,12 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
                         {downloadedId === docKey ? (
                           <>
                             <Check className="w-3.5 h-3.5" />
-                            <span>Đã tải file Word (.docx)</span>
+                            <span>Đã tải file Word (.doc)</span>
                           </>
                         ) : (
                           <>
                             <Download className="w-3.5 h-3.5" />
-                            <span>Tải File Word (.docx)</span>
+                            <span>Tải File Word (.doc)</span>
                           </>
                         )}
                       </button>
@@ -1525,7 +1525,7 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
                   Tải Về Từng Chương Riêng Lẻ ({downloadListChapters.length} Chương)
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Chọn tải riêng từng chương dưới dạng <strong>Đề cương có giải chi tiết (.docx)</strong> hoặc <strong>Đề luyện tập cho học sinh (.docx)</strong>.
+                  Chọn tải riêng từng chương dưới dạng <strong>Đề cương có giải chi tiết (.doc)</strong> hoặc <strong>Đề luyện tập cho học sinh (.doc)</strong>.
                 </p>
               </div>
 
@@ -1594,7 +1594,7 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
                         ) : (
                           <>
                             <Download className="w-3.5 h-3.5" />
-                            <span>Tải Đề cương (.docx)</span>
+                            <span>Tải Đề cương (.doc)</span>
                           </>
                         )}
                       </button>
@@ -1611,7 +1611,7 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
                         ) : (
                           <>
                             <Printer className="w-3.5 h-3.5" />
-                            <span>Tải Đề luyện (.docx)</span>
+                            <span>Tải Đề luyện (.doc)</span>
                           </>
                         )}
                       </button>
@@ -1869,7 +1869,7 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
                     <button
                       onClick={() => handleDownloadSingleChapterDoc(chapter, 'full_guide')}
                       className="px-3 py-2 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white border border-emerald-700 transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
-                      title="Tải file Word (.docx) đầy đủ sơ đồ, câu hỏi và lời giải chi tiết"
+                      title="Tải file Word (.doc) đầy đủ sơ đồ, câu hỏi và lời giải chi tiết"
                     >
                       {downloadedId === `${chapter.id}-full_guide` ? (
                         <>
@@ -1879,7 +1879,7 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
                       ) : (
                         <>
                           <Download className="w-3.5 h-3.5" />
-                          <span>Tải về (.docx)</span>
+                          <span>Tải về (.doc)</span>
                         </>
                       )}
                     </button>
@@ -1897,7 +1897,7 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
                       ) : (
                         <>
                           <Printer className="w-3.5 h-3.5" />
-                          <span>Tải đề luyện (.docx)</span>
+                          <span>Tải đề luyện (.doc)</span>
                         </>
                       )}
                     </button>

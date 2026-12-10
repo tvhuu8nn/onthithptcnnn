@@ -112,7 +112,7 @@ export const ExamCard: React.FC<ExamCardProps> = ({
                 ? 'Cần đăng nhập tài khoản để tải đề thi'
                 : !canDownload || isLockedCard
                 ? 'Gói Giáo viên (50.000đ) đầy đủ tính năng 15 ngày đầu; từ ngày thứ 16 khóa Kho đề và không được tải tài liệu (Cần nâng cấp Giáo viên VIP)'
-                : 'Tải đề thi về máy (Word .docx hoặc PDF in ấn)'
+                : 'Tải đề thi về máy (Word .doc hoặc PDF in ấn)'
             }
           >
             {isGuest || !canDownload || isLockedCard ? (

@@ -1214,7 +1214,7 @@ export default function App() {
 
   const handleOpenPrint = (exam: Exam) => {
     if (!currentUser) {
-      handleOpenLoginWithReason('Vui lòng đăng nhập tài khoản để tải về hoặc in đề thi (.docx / PDF)!');
+      handleOpenLoginWithReason('Vui lòng đăng nhập tài khoản để tải về hoặc in đề thi (.doc / PDF)!');
       return;
     }
     if (!canDownloadDocuments) {
@@ -1837,7 +1837,7 @@ export default function App() {
                           window.setTimeout(() => setReferenceUploadTrigger((c) => c + 1), 60);
                         }}
                         className="w-full min-h-[44px] px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-950 bg-teal-300 hover:bg-teal-200 active:scale-[0.98] transition-all rounded-xl shadow-sm flex items-center justify-center gap-2 cursor-pointer text-center"
-                        title="Giáo viên đăng tài liệu / đề tham khảo (.docx, .pdf, .txt) lên thẻ TN.THPT"
+                        title="Giáo viên đăng tài liệu / đề tham khảo (.doc, .pdf, .txt) lên thẻ TN.THPT"
                       >
                         <UploadCloud className="w-4 h-4 text-slate-900 shrink-0" />
                         <span className="truncate">Đăng Tài Liệu Đề Tham Khảo</span>
@@ -1873,10 +1873,10 @@ export default function App() {
                       <button
                         onClick={() => handleOpenPrint(currentSelectedExam)}
                         className="min-h-[42px] px-3 py-2 text-xs font-semibold text-emerald-100 bg-emerald-800/80 hover:bg-emerald-800 border border-emerald-700/80 rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-center"
-                        title="Tải đề thi về máy tính dưới dạng file Word (.docx) hoặc In/Lưu PDF"
+                        title="Tải đề thi về máy tính dưới dạng file Word (.doc) hoặc In/Lưu PDF"
                       >
                         <Download className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                        <span className="truncate">Tải Đề (.docx / PDF)</span>
+                        <span className="truncate">Tải Đề (.doc / PDF)</span>
                       </button>
 
                       <button
@@ -2660,7 +2660,7 @@ export default function App() {
                     )}
                   </div>
                   <p className="text-xs text-slate-500 mt-1">
-                    Trọn bộ 24 mã đề chuẩn hóa cố định (101 - 124) chuẩn ma trận 24 câu trắc nghiệm + 4 câu đúng/sai thực tiễn. Hỗ trợ tải file Word (.docx) và in ấn / lưu PDF.
+                    Trọn bộ 24 mã đề chuẩn hóa cố định (101 - 124) chuẩn ma trận 24 câu trắc nghiệm + 4 câu đúng/sai thực tiễn. Hỗ trợ tải file Word (.doc) và in ấn / lưu PDF.
                   </p>
                 </div>
 
@@ -3124,7 +3124,7 @@ export default function App() {
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                 {isFreeTrialTier && downloadRestrictionReason === 'khbd_trial_blocked' ? (
                   <>
-                    Tài khoản của bạn thuộc gói <strong>Trải nghiệm (free · hạn dùng 7 ngày)</strong>: chỉ hỗ trợ <strong>tối đa 3 lượt tải tài liệu</strong> và <strong>không được tải Kế hoạch bài dạy (KHBD)</strong>. Bạn vẫn có thể xem trực tuyến toàn bộ KHBD; vui lòng nâng cấp gói <strong>Giáo viên VIP (200.000đ · hạn dùng 365 ngày)</strong> để tải trọn bộ KHBD (.docx) và tải tài liệu không giới hạn.
+                    Tài khoản của bạn thuộc gói <strong>Trải nghiệm (free · hạn dùng 7 ngày)</strong>: chỉ hỗ trợ <strong>tối đa 3 lượt tải tài liệu</strong> và <strong>không được tải Kế hoạch bài dạy (KHBD)</strong>. Bạn vẫn có thể xem trực tuyến toàn bộ KHBD; vui lòng nâng cấp gói <strong>Giáo viên VIP (200.000đ · hạn dùng 365 ngày)</strong> để tải trọn bộ KHBD (.doc) và tải tài liệu không giới hạn.
                   </>
                 ) : isFreeTrialTier ? (
                   <>
@@ -3148,7 +3148,7 @@ export default function App() {
                 <span className="font-mono text-cyan-800">Hạn dùng 365 ngày</span>
               </div>
               <p className="text-[11px] text-cyan-800">
-                Mở khóa toàn bộ <strong>Kho đề (24 mã đề chuẩn hóa)</strong>, tải trọn bộ <strong>KHBD chuẩn CV 5512 – NLS 3456 – AI 2422 (.docx)</strong>, tính năng <strong>Tạo 1 đề thi ngẫu nhiên mới</strong>, <strong>Giao đề qua Mã QR</strong>, tải đề thi chuẩn hóa Word (.docx), xuất/in PDF và tải trọn bộ đề cương 24 chương SGK Lớp 10 · 11 · 12 suốt 365 ngày.
+                Mở khóa toàn bộ <strong>Kho đề (24 mã đề chuẩn hóa)</strong>, tải trọn bộ <strong>KHBD chuẩn CV 5512 – NLS 3456 – AI 2422 (.doc)</strong>, tính năng <strong>Tạo 1 đề thi ngẫu nhiên mới</strong>, <strong>Giao đề qua Mã QR</strong>, tải đề thi chuẩn hóa Word (.doc), xuất/in PDF và tải trọn bộ đề cương 24 chương SGK Lớp 10 · 11 · 12 suốt 365 ngày.
               </p>
             </div>
 

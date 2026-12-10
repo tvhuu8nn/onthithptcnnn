@@ -569,7 +569,7 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
         if (textContent.trim()) {
           setFileReadSummary('Đã đọc nguyên bản toàn bộ nội dung từ tệp văn bản.');
         }
-      } else if (lowerName.endsWith('.docx')) {
+      } else if (lowerName.endsWith('.doc')) {
         const extracted = await extractStructuredFromDocxFile(file, dataUrl);
         const imgCount = Object.keys(extracted.images || {}).length;
         const tblCount = Object.keys(extracted.tables || {}).length;
@@ -590,7 +590,7 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
           if (chartCount > 0) summaryParts.push(`${chartCount} biểu đồ số liệu gốc`);
           if (imgCount > 0) summaryParts.push(`${imgCount} hình ảnh minh họa`);
           setFileReadSummary(
-            `Đã trích xuất nguyên bản từ tệp Word (.docx)${
+            `Đã trích xuất nguyên bản từ tệp Word (.doc)${
               summaryParts.length > 0 ? ` kèm ${summaryParts.join(', ')}` : ''
             }. Nội dung bảng biểu, biểu đồ và văn bản gốc được giữ nguyên 100%.`
           );
@@ -641,7 +641,7 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
         }
       } else if (lowerName.endsWith('.doc')) {
         setFileReadSummary(
-          'Định dạng .doc cũ sẽ được lưu nguyên bản để tải về. Để hệ thống tách câu hỏi làm bài trực tuyến, vui lòng lưu tệp dưới dạng .docx hoặc .pdf rồi tải lên.'
+          'Định dạng .doc cũ sẽ được lưu nguyên bản để tải về. Để hệ thống tách câu hỏi làm bài trực tuyến, vui lòng lưu tệp dưới dạng .doc hoặc .pdf rồi tải lên.'
         );
       }
     } catch {
@@ -938,7 +938,7 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = exam.attachedFileName || `${exam.code}.docx`;
+          a.download = exam.attachedFileName || `${exam.code}.doc`;
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);
@@ -1016,7 +1016,7 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
                 </span>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed max-w-3xl">
-                Giáo viên có thể đăng tài liệu, đề tham khảo ôn thi Tốt nghiệp THPT (.docx, .pdf, .txt) lên hệ thống.
+                Giáo viên có thể đăng tài liệu, đề tham khảo ôn thi Tốt nghiệp THPT (.doc, .pdf, .txt) lên hệ thống.
                 Danh sách tự động cập nhật theo thời gian thực ngay khi đăng tải — tài liệu do người dùng nào đăng thì{' '}
                 <strong>chỉ người dùng đó và Quản trị viên (Admin)</strong> mới thấy, quản lý và sử dụng.
                 {lastSyncedAt && (
@@ -1220,7 +1220,7 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
                 ) : (
                   <span className="px-3 py-1.5 rounded-xl bg-amber-400/20 border border-amber-300/40 font-bold text-amber-200 flex items-center gap-1.5">
                     <UploadCloud className="w-3.5 h-3.5 text-amber-300" />
-                    <span>Chỉ người dùng là Giáo viên mới được đăng tài liệu (.docx, .pdf, .txt)</span>
+                    <span>Chỉ người dùng là Giáo viên mới được đăng tài liệu (.doc, .pdf, .txt)</span>
                   </span>
                 )}
               </div>
@@ -1242,7 +1242,7 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
                     </span>
                   </button>
                   <p className="text-[11px] text-emerald-100/90 text-center max-w-[260px]">
-                    Dành riêng cho Giáo viên · Giữ nguyên 100% nội dung, bảng biểu và hình ảnh từ tệp Word (.docx), PDF (.pdf), .txt
+                    Dành riêng cho Giáo viên · Giữ nguyên 100% nội dung, bảng biểu và hình ảnh từ tệp Word (.doc), PDF (.pdf), .txt
                   </p>
                 </>
               ) : isOfficialTab ? (
@@ -1451,7 +1451,7 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
                 canUploadExam ? (
                   <>
                     Bạn có thể nhấn nút <strong>&ldquo;Đăng Đề Chính Thức Lên Ngay&rdquo;</strong> để
-                    tải đề thi chính thức các năm (.docx, .pdf, .txt) lên hệ thống.
+                    tải đề thi chính thức các năm (.doc, .pdf, .txt) lên hệ thống.
                   </>
                 ) : (
                   <>
@@ -1841,7 +1841,7 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
                           ? 'Tải Tệp Gốc'
                           : exam.pdfReferenceUrl
                           ? 'Tải PDF / Word'
-                          : 'Tải Đề (.docx)'}
+                          : 'Tải Đề (.doc)'}
                       </span>
                     </button>
 
@@ -2404,12 +2404,12 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
                 </div>
               )}
 
-              {/* Bước 1: Chọn tệp đề thi đính kèm (.docx, .pdf, .txt, .json) */}
+              {/* Bước 1: Chọn tệp đề thi đính kèm (.doc, .pdf, .txt, .json) */}
               <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="font-extrabold text-emerald-950 flex items-center gap-1.5">
                     <FolderUp className="w-4 h-4 text-emerald-700" />
-                    <span>1. Chọn tệp đề thi từ máy tính (.docx, .pdf, .txt, .json)</span>
+                    <span>1. Chọn tệp đề thi từ máy tính (.doc, .pdf, .txt, .json)</span>
                   </label>
                   {isReadingFile ? (
                     <span className="px-2.5 py-0.5 rounded-full bg-amber-600 text-white font-semibold text-[11px] flex items-center gap-1">
@@ -2426,13 +2426,13 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
                 </div>
                 <input
                   type="file"
-                  accept=".docx,.pdf,.txt,.json,.md,.doc"
+                  accept=".doc,.pdf,.txt,.json,.md,.doc"
                   onChange={handleFileUploadChange}
                   className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-700 file:text-white hover:file:bg-emerald-800 cursor-pointer"
                 />
                 <p className="text-[11px] text-slate-600">
                   • Hỗ trợ trích xuất nguyên bản câu hỏi, bảng biểu và hình ảnh từ tệp Word{' '}
-                  <code>.docx</code>, <code>.pdf</code>, <code>.txt</code>, <code>.json</code>. Tệp
+                  <code>.doc</code>, <code>.pdf</code>, <code>.txt</code>, <code>.json</code>. Tệp
                   gốc cũng được lưu nguyên bản để tải về.
                 </p>
                 {fileReadSummary && (
@@ -2446,7 +2446,7 @@ export const ProvincialAndOfficialExamsView: React.FC<ProvincialAndOfficialExams
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="font-extrabold text-slate-800">
-                    2. Nội dung tài liệu / câu hỏi (Tự động đọc nguyên bản từ .docx/.pdf/.txt hoặc dán trực tiếp)
+                    2. Nội dung tài liệu / câu hỏi (Tự động đọc nguyên bản từ .doc/.pdf/.txt hoặc dán trực tiếp)
                   </label>
                   <button
                     type="button"

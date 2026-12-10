@@ -170,7 +170,7 @@ export const StudentSupabaseDocModal: React.FC<StudentSupabaseDocModalProps> = (
                     </a>
                     <a
                       href={signedUrl}
-                      download={docData.file_path ? docData.file_path.split('/').pop()?.replace(/^\d+_/, '') : 'tailieu.docx'}
+                      download={docData.file_path ? docData.file_path.split('/').pop()?.replace(/^\d+_/, '') : 'tailieu.doc'}
                       className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <Download className="w-4 h-4 text-sky-700" />

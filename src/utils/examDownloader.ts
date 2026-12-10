@@ -50,7 +50,7 @@ function detectClientDeviceShort(): { deviceType: string; browser: string; os: s
 }
 
 /**
- * Ghi nhận lượt tải tài liệu (.docx) về máy chủ thống kê theo thời gian thực
+ * Ghi nhận lượt tải tài liệu (.doc) về máy chủ thống kê theo thời gian thực
  */
 export async function trackDocumentDownload(params: TrackDownloadParams): Promise<void> {
   if (typeof window === 'undefined') return;
@@ -62,7 +62,7 @@ export async function trackDocumentDownload(params: TrackDownloadParams): Promis
     const visitorId = localStorage.getItem('agritech_visitor_id') || `vis_${Date.now()}`;
     const device = detectClientDeviceShort();
 
-    const normalizedFileName = params.fileName.replace(/\.doc$/i, '.docx');
+    const normalizedFileName = params.fileName.replace(/\.doc$/i, '.doc');
 
     const payload = {
       visitorId,
@@ -74,7 +74,7 @@ export async function trackDocumentDownload(params: TrackDownloadParams): Promis
       documentTitle: params.documentTitle,
       category: params.category,
       categoryLabel: params.categoryLabel,
-      modeLabel: params.modeLabel || 'Tài liệu Word (.docx)',
+      modeLabel: params.modeLabel || 'Tài liệu Word (.doc)',
       deviceType: device.deviceType,
       browser: device.browser,
       os: device.os,
@@ -1006,7 +1006,7 @@ function renderFixedExamChartHtml(chartData: ExamChartData): string {
 }
 
 /**
- * Tạo Blob chuẩn OpenXML (.docx) từ chuỗi HTML tài liệu/đề thi
+ * Tạo Blob chuẩn OpenXML (.doc) từ chuỗi HTML tài liệu/đề thi
  */
 export function buildDocxBlobFromHtml(htmlContent: string): Blob {
   const parser = new DOMParser();
@@ -1045,6 +1045,8 @@ export function buildDocxBlobFromHtml(htmlContent: string): Blob {
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
   <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+  <Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>
+  <Override PartName="/word/webSettings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.webSettings+xml"/>
   <Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>
 </Types>`;
 
@@ -1056,8 +1058,22 @@ export function buildDocxBlobFromHtml(htmlContent: string): Blob {
   const documentRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
-  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>
+  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/webSettings" Target="webSettings.xml"/>
+  <Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>
 </Relationships>`;
+
+  const settingsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:zoom w:percent="100"/>
+  <w:trackRevisions w:val="0"/>
+  <w:defaultTabStop w:val="708"/>
+</w:settings>`;
+
+  const webSettingsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:webSettings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:optimizeForBrowser/>
+</w:webSettings>`;
 
   const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
@@ -1123,6 +1139,8 @@ export function buildDocxBlobFromHtml(htmlContent: string): Blob {
     { name: '_rels/.rels', content: rootRelsXml },
     { name: 'word/_rels/document.xml.rels', content: documentRelsXml },
     { name: 'word/styles.xml', content: stylesXml },
+    { name: 'word/settings.xml', content: settingsXml },
+    { name: 'word/webSettings.xml', content: webSettingsXml },
     { name: 'word/footer1.xml', content: footerXml },
     { name: 'word/document.xml', content: documentXml },
   ]);
@@ -1131,12 +1149,12 @@ export function buildDocxBlobFromHtml(htmlContent: string): Blob {
 }
 
 /**
- * Tải nội dung HTML về máy dưới định dạng tệp Microsoft Word (.docx) chuẩn OpenXML
+ * Tải nội dung HTML về máy dưới định dạng tệp Microsoft Word (.doc) chuẩn OpenXML
  */
 export function downloadHtmlAsDocx(htmlContent: string, rawFileName: string): string {
-  const fileName = rawFileName.replace(/\.doc$/i, '.docx').endsWith('.docx')
-    ? rawFileName.replace(/\.doc$/i, '.docx')
-    : `${rawFileName}.docx`;
+  const fileName = rawFileName.replace(/\.doc$/i, '.doc').endsWith('.doc')
+    ? rawFileName.replace(/\.doc$/i, '.doc')
+    : `${rawFileName.replace(/\.doc$/i, '')}.doc`;
 
   const blob = buildDocxBlobFromHtml(htmlContent);
   const url = URL.createObjectURL(blob);
@@ -1151,7 +1169,7 @@ export function downloadHtmlAsDocx(htmlContent: string, rawFileName: string): st
 }
 
 /**
- * Xuất đề thi ra file Microsoft Word (.docx) có định dạng chuẩn văn bản hành chính của Bộ GD&ĐT.
+ * Xuất đề thi ra file Microsoft Word (.doc) có định dạng chuẩn văn bản hành chính của Bộ GD&ĐT.
  * Tương thích 100% với Microsoft Word, Google Docs, WPS Office và LibreOffice.
  */
 export function downloadExamAsWord(exam: Exam, options: DownloadExamOptions = {}) {
@@ -1560,8 +1578,8 @@ export function downloadExamAsWord(exam: Exam, options: DownloadExamOptions = {}
   `.trim();
 
   const fileName = includeAnswers
-    ? `De_Thi_Va_Dap_An_Cong_Nghe_NN_MaDe_${exam.code}.docx`
-    : `De_Thi_Tot_Nghiep_Cong_Nghe_NN_MaDe_${exam.code}.docx`;
+    ? `De_Thi_Va_Dap_An_Cong_Nghe_NN_MaDe_${exam.code}.doc`
+    : `De_Thi_Tot_Nghiep_Cong_Nghe_NN_MaDe_${exam.code}.doc`;
 
   downloadHtmlAsDocx(htmlContent, fileName);
 
@@ -1570,6 +1588,6 @@ export function downloadExamAsWord(exam: Exam, options: DownloadExamOptions = {}
     documentTitle: `${exam.title} (Mã đề ${exam.code})`,
     category: 'de_thi_thpt',
     categoryLabel: 'Kho 48 Đề Thi Mẫu THPT',
-    modeLabel: includeAnswers ? 'Đề + Đáp án & Giải thích (.docx)' : 'Đề gốc cho Học sinh (.docx)',
+    modeLabel: includeAnswers ? 'Đề + Đáp án & Giải thích (.doc)' : 'Đề gốc cho Học sinh (.doc)',
   });
 }

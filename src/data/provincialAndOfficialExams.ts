@@ -34,7 +34,7 @@ export interface ExternalExamItem extends Exam {
   uploadedAt?: string; // ISO string
   isUserUploaded?: boolean;
   attachedFileName?: string;
-  attachedFileDataUrl?: string; // Base64 Data URL của tệp đính kèm (.docx, .pdf, .txt)
+  attachedFileDataUrl?: string; // Base64 Data URL của tệp đính kèm (.doc, .pdf, .txt)
   hasAttachedOriginalFile?: boolean; // Đánh dấu tệp gốc được lưu an toàn trên server
   rawDocumentText?: string; // Lưu nguyên bản văn bản người dùng đăng lên (không tự ý chỉnh sửa)
   rawDocumentImages?: Record<string, string>; // Hình ảnh trích xuất nguyên bản cho tài liệu không phải trắc nghiệm
@@ -588,7 +588,7 @@ function parseChartNumericValue(raw: string): { num: number | null; display: str
 }
 
 /**
- * Trích xuất nguyên bản biểu đồ gốc nhúng trong tệp Word (.docx: word/charts/chart*.xml)
+ * Trích xuất nguyên bản biểu đồ gốc nhúng trong tệp Word (.doc: word/charts/chart*.xml)
  * Hỗ trợ đầy đủ: biểu đồ cột dọc/ngang, cột nhóm nhiều chuỗi, biểu đồ đường, miền, biểu đồ tròn.
  */
 export function parseWordChartXml(chartXml: string): ExamChartData | null {
@@ -1091,7 +1091,7 @@ export function convertWordXmlToPlainText(xml: string): string {
 
 /**
  * Giải nén và trích xuất đầy đủ nội dung (văn bản, tự động đánh số, bảng biểu, biểu đồ, hình ảnh)
- * từ tệp Word (.docx) ngay trên trình duyệt, có dự phòng qua server /api/parse-docx
+ * từ tệp Word (.doc) ngay trên trình duyệt, có dự phòng qua server /api/parse-docx
  */
 export async function extractStructuredFromDocxFile(
   file: File,
@@ -2946,7 +2946,7 @@ function createEmptyDiagnostics(): ExamParseDiagnostics {
 }
 
 /**
- * Bộ phân tích nguyên bản chuyển đổi văn bản đề thi người dùng dán hoặc tải lên (.txt / .docx / .pdf / .json)
+ * Bộ phân tích nguyên bản chuyển đổi văn bản đề thi người dùng dán hoặc tải lên (.txt / .doc / .pdf / .json)
  * thành cấu trúc câu hỏi tương tác Phần I (ABCD), Phần II (Đúng/Sai) & Phần III (Trả lời ngắn / Tự luận).
  *
  * CAM KẾT BẢO TOÀN NỘI DUNG (ZERO-DROP):

@@ -1860,21 +1860,21 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
   const handleDownloadSinglePlan = (plan: BuiltLessonPlan) => {
     if (
       !ensureDownloadPermission(
-        'Vui lòng đăng nhập tài khoản để tải Kế hoạch bài dạy (KHBD chuẩn CV 5512 – Tích hợp NLS & AI) dạng Word (.docx)!'
+        'Vui lòng đăng nhập tài khoản để tải Kế hoạch bài dạy (KHBD chuẩn CV 5512 – Tích hợp NLS & AI) dạng Word (.doc)!'
       )
     ) {
       return;
     }
     const docTitle = `KHBD LỚP ${plan.chapter.grade} (TÍCH HỢP NLS 3456 & AI 2422) - ${plan.cleanLessonTitle}`;
     const html = buildKhbdWordDocument([plan], docTitle);
-    const filename = `KHBD_5512_NLS3456_AI2422_Cong_Nghe_${plan.chapter.grade}_${plan.chapter.id.toUpperCase()}_Bai_${plan.lessonIndex + 1}.docx`;
+    const filename = `KHBD_5512_NLS3456_AI2422_Cong_Nghe_${plan.chapter.grade}_${plan.chapter.id.toUpperCase()}_Bai_${plan.lessonIndex + 1}.doc`;
     downloadHtmlAsDocx(html, filename);
     trackDocumentDownload({
       fileName: filename,
       documentTitle: `KHBD Lớp ${plan.chapter.grade} (NLS 3456 & AI 2422) - ${plan.cleanLessonTitle}`,
       category: getTrackCategory(),
       categoryLabel: `KHBD CV 5512 · NLS 3456 · AI 2422 (Lớp ${plan.chapter.grade})`,
-      modeLabel: 'Kế hoạch bài dạy chi tiết tích hợp NLS & AI (.docx)',
+      modeLabel: 'Kế hoạch bài dạy chi tiết tích hợp NLS & AI (.doc)',
     });
     setDownloadedId(plan.id);
     setTimeout(() => setDownloadedId(null), 2500);
@@ -1883,21 +1883,21 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
   const handleDownloadChapterPlans = (chapter: ChapterReviewItem, plans: BuiltLessonPlan[]) => {
     if (
       !ensureDownloadPermission(
-        'Vui lòng đăng nhập tài khoản để tải trọn bộ KHBD theo chương dạng Word (.docx)!'
+        'Vui lòng đăng nhập tài khoản để tải trọn bộ KHBD theo chương dạng Word (.doc)!'
       )
     ) {
       return;
     }
     const docTitle = `KHBD LỚP ${chapter.grade} (NLS 3456 & AI 2422) - ${chapter.chapterNumber}: ${chapter.chapterTitle}`;
     const html = buildKhbdWordDocument(plans, docTitle);
-    const filename = `KHBD_5512_NLS3456_AI2422_Cong_Nghe_${chapter.grade}_${chapter.id.toUpperCase()}_Ca_Chuong.docx`;
+    const filename = `KHBD_5512_NLS3456_AI2422_Cong_Nghe_${chapter.grade}_${chapter.id.toUpperCase()}_Ca_Chuong.doc`;
     downloadHtmlAsDocx(html, filename);
     trackDocumentDownload({
       fileName: filename,
       documentTitle: `KHBD Lớp ${chapter.grade} (NLS 3456 & AI 2422) - ${chapter.chapterNumber}: ${chapter.chapterTitle}`,
       category: getTrackCategory(),
       categoryLabel: `KHBD CV 5512 · NLS 3456 · AI 2422 (Lớp ${chapter.grade})`,
-      modeLabel: `Trọn bộ KHBD chương (${plans.length} bài .docx)`,
+      modeLabel: `Trọn bộ KHBD chương (${plans.length} bài .doc)`,
     });
     setDownloadedId(`chapter-${chapter.id}`);
     setTimeout(() => setDownloadedId(null), 2500);
@@ -1906,7 +1906,7 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
   const handleDownloadAllGradePlans = () => {
     if (
       !ensureDownloadPermission(
-        `Vui lòng đăng nhập tài khoản để tải trọn bộ KHBD Công nghệ Lớp ${activeGrade} (.docx)!`
+        `Vui lòng đăng nhập tài khoản để tải trọn bộ KHBD Công nghệ Lớp ${activeGrade} (.doc)!`
       )
     ) {
       return;
@@ -1916,14 +1916,14 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
     );
     const docTitle = `TRỌN BỘ KHBD (CV 5512 · NLS 3456 · AI 2422) CÔNG NGHỆ LỚP ${activeGrade}`;
     const html = buildKhbdWordDocument(allPlans, docTitle);
-    const filename = `Tron_Bo_KHBD_5512_NLS3456_AI2422_Cong_Nghe_Lop_${activeGrade}.docx`;
+    const filename = `Tron_Bo_KHBD_5512_NLS3456_AI2422_Cong_Nghe_Lop_${activeGrade}.doc`;
     downloadHtmlAsDocx(html, filename);
     trackDocumentDownload({
       fileName: filename,
       documentTitle: `Trọn bộ KHBD Lớp ${activeGrade} tích hợp NLS 3456 & AI 2422 (${allPlans.length} bài)`,
       category: getTrackCategory(),
       categoryLabel: `KHBD CV 5512 · NLS 3456 · AI 2422 (Lớp ${activeGrade})`,
-      modeLabel: `Trọn bộ cả năm Lớp ${activeGrade} (.docx)`,
+      modeLabel: `Trọn bộ cả năm Lớp ${activeGrade} (.doc)`,
     });
     setDownloadedId(`grade-all-${activeGrade}`);
     setTimeout(() => setDownloadedId(null), 2500);
@@ -1967,7 +1967,7 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
               title={
                 isKhbdDownloadBlockedForTrial
                   ? 'Gói Trải nghiệm (free) không được tải KHBD — Nhấn để xem nâng cấp VIP'
-                  : `Tải trọn bộ KHBD Lớp ${activeGrade} (.docx)`
+                  : `Tải trọn bộ KHBD Lớp ${activeGrade} (.doc)`
               }
               className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-xs transition-all flex items-center gap-2 cursor-pointer ${
                 isKhbdDownloadBlockedForTrial
@@ -1988,7 +1988,7 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
               ) : (
                 <>
                   <FileDown className="w-4 h-4" />
-                  <span>Tải trọn bộ KHBD Lớp {activeGrade} ({totalGradeLessons} bài .docx)</span>
+                  <span>Tải trọn bộ KHBD Lớp {activeGrade} ({totalGradeLessons} bài .doc)</span>
                 </>
               )}
             </button>
@@ -2000,7 +2000,7 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
             <div className="flex items-start sm:items-center gap-2">
               <Lock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
               <span>
-                <strong>Gói Trải nghiệm (Free · 7 ngày):</strong> Bạn có thể xem trực tuyến toàn bộ KHBD, nhưng <strong>không được tải KHBD (.docx)</strong> (chỉ hỗ trợ tối đa 3 lượt tải tài liệu khác).
+                <strong>Gói Trải nghiệm (Free · 7 ngày):</strong> Bạn có thể xem trực tuyến toàn bộ KHBD, nhưng <strong>không được tải KHBD (.doc)</strong> (chỉ hỗ trợ tối đa 3 lượt tải tài liệu khác).
               </span>
             </div>
             <button
@@ -2091,7 +2091,7 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
                   title={
                     isKhbdDownloadBlockedForTrial
                       ? 'Gói Trải nghiệm (free) không được tải KHBD — Nhấn để nâng cấp VIP'
-                      : 'Tải KHBD cả chương (.docx)'
+                      : 'Tải KHBD cả chương (.doc)'
                   }
                   className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer ${
                     isKhbdDownloadBlockedForTrial
@@ -2112,7 +2112,7 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
                   ) : (
                     <>
                       <Download className="w-3.5 h-3.5" />
-                      <span>Tải KHBD cả chương (.docx)</span>
+                      <span>Tải KHBD cả chương (.doc)</span>
                     </>
                   )}
                 </button>
@@ -2212,7 +2212,7 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
                             title={
                               isKhbdDownloadBlockedForTrial
                                 ? 'Gói Trải nghiệm (free) không được tải KHBD — Nhấn để nâng cấp VIP'
-                                : 'Tải KHBD dạng Word (.docx)'
+                                : 'Tải KHBD dạng Word (.doc)'
                             }
                             className={`px-3 py-2 rounded-lg text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${
                               isKhbdDownloadBlockedForTrial
@@ -2228,12 +2228,12 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
                             ) : downloadedId === plan.id ? (
                               <>
                                 <Check className="w-3.5 h-3.5 text-emerald-200" />
-                                <span>Đã tải .docx</span>
+                                <span>Đã tải .doc</span>
                               </>
                             ) : (
                               <>
                                 <Download className="w-3.5 h-3.5" />
-                                <span>Tải Word (.docx)</span>
+                                <span>Tải Word (.doc)</span>
                               </>
                             )}
                           </button>

@@ -116,7 +116,7 @@ export const PrintExamModal: React.FC<PrintExamModalProps> = ({
                 Tải Đề Thi Về Máy & In Ấn (Mã Đề {exam.code})
               </h2>
               <p className="text-xs text-slate-500">
-                Hỗ trợ tải file Microsoft Word (.docx) nằm gọn trong 4 trang và In / Xuất file PDF chuẩn Bộ GD&ĐT
+                Hỗ trợ tải file Microsoft Word (.doc) nằm gọn trong 4 trang và In / Xuất file PDF chuẩn Bộ GD&ĐT
               </p>
             </div>
           </div>
@@ -144,10 +144,10 @@ export const PrintExamModal: React.FC<PrintExamModalProps> = ({
             <button
               onClick={handleDownloadWord}
               className="px-3.5 py-2 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs active:scale-95 cursor-pointer text-emerald-900 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300"
-              title="Tải file Word .docx về máy tính (chuẩn 4 trang Bộ GD&ĐT)"
+              title="Tải file Word .doc về máy tính (chuẩn 4 trang Bộ GD&ĐT)"
             >
               <Download className="w-4 h-4 text-emerald-800" />
-              <span>Tải File Word (.docx)</span>
+              <span>Tải File Word (.doc)</span>
             </button>
 
             <button

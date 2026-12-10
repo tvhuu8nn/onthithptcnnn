@@ -384,7 +384,7 @@ export const Official0716ExamInteractiveBody: React.FC<{
 
   const handleDownloadSingleDoc = (includeSolutions: boolean) => {
     if (!currentUser) {
-      onRequireLogin?.('Vui lòng đăng nhập tài khoản để tải đề thi mẫu Bộ GD&ĐT (.docx)!');
+      onRequireLogin?.('Vui lòng đăng nhập tài khoản để tải đề thi mẫu Bộ GD&ĐT (.doc)!');
       return;
     }
     if (!canDownloadDocuments) {
@@ -394,14 +394,14 @@ export const Official0716ExamInteractiveBody: React.FC<{
     const html = buildOfficial0716WordHtml([exam], exam.title, includeSolutions);
     const filename = `De_Thi_CN12_Ma_${exam.code}_${
       includeSolutions ? 'Co_Giai_Chi_Tiet' : 'De_Chinh_Thuc_HS'
-    }.docx`;
+    }.doc`;
     downloadHtmlAsDocx(html, filename);
     trackDocumentDownload({
       fileName: filename,
       documentTitle: `${exam.title} (Mã đề ${exam.code})`,
       category: 'de_lop_12',
       categoryLabel: 'Bộ 4 Đề Chuẩn Mẫu 0716 Lớp 12',
-      modeLabel: includeSolutions ? 'Đề + Lời giải chi tiết (.docx)' : 'Đề chính thức Học sinh (.docx)',
+      modeLabel: includeSolutions ? 'Đề + Lời giải chi tiết (.doc)' : 'Đề chính thức Học sinh (.doc)',
     });
     setDownloadedMode(includeSolutions ? 'full' : 'student');
     setTimeout(() => setDownloadedMode(null), 2500);
@@ -559,7 +559,7 @@ export const Official0716ExamInteractiveBody: React.FC<{
               ) : (
                 <>
                   <Download className="w-3.5 h-3.5" />
-                  <span>Tải đề + giải (.docx)</span>
+                  <span>Tải đề + giải (.doc)</span>
                 </>
               )}
             </button>
@@ -576,7 +576,7 @@ export const Official0716ExamInteractiveBody: React.FC<{
               ) : (
                 <>
                   <Printer className="w-3.5 h-3.5" />
-                  <span>Tải đề HS (.docx)</span>
+                  <span>Tải đề HS (.doc)</span>
                 </>
               )}
             </button>
@@ -939,7 +939,7 @@ export const Grade12ChapterFourExamsPanel: React.FC<Grade12ChapterFourExamsPanel
 
   const handleDownloadAll4ChapterExams = (includeSolutions: boolean) => {
     if (!currentUser) {
-      onRequireLogin?.('Vui lòng đăng nhập tài khoản để tải bộ 4 đề của chương (.docx)!');
+      onRequireLogin?.('Vui lòng đăng nhập tài khoản để tải bộ 4 đề của chương (.doc)!');
       return;
     }
     if (!canDownloadDocuments) {
@@ -953,14 +953,14 @@ export const Grade12ChapterFourExamsPanel: React.FC<Grade12ChapterFourExamsPanel
     );
     const filename = `Bo_4_De_${chapterId.toUpperCase()}_${
       includeSolutions ? 'Co_Giai' : 'De_HS'
-    }.docx`;
+    }.doc`;
     downloadHtmlAsDocx(html, filename);
     trackDocumentDownload({
       fileName: filename,
       documentTitle: `Trọn Bộ 4 Đề ${chapterNumber}: ${chapterTitle} (Lớp 12)`,
       category: 'de_lop_12',
       categoryLabel: 'Bộ 4 Đề Chuẩn Mẫu 0716 Lớp 12',
-      modeLabel: includeSolutions ? 'Trọn bộ 4 đề + Giải chi tiết (.docx)' : 'Trọn bộ 4 đề Học sinh (.docx)',
+      modeLabel: includeSolutions ? 'Trọn bộ 4 đề + Giải chi tiết (.doc)' : 'Trọn bộ 4 đề Học sinh (.doc)',
     });
     setDownloadedAllMode(includeSolutions ? 'full' : 'student');
     setTimeout(() => setDownloadedAllMode(null), 2500);
@@ -995,7 +995,7 @@ export const Grade12ChapterFourExamsPanel: React.FC<Grade12ChapterFourExamsPanel
             ) : (
               <>
                 <Download className="w-3.5 h-3.5" />
-                <span>Tải cả 4 Đề chương này (.docx)</span>
+                <span>Tải cả 4 Đề chương này (.doc)</span>
               </>
             )}
           </button>
@@ -1012,7 +1012,7 @@ export const Grade12ChapterFourExamsPanel: React.FC<Grade12ChapterFourExamsPanel
             ) : (
               <>
                 <Printer className="w-3.5 h-3.5" />
-                <span>Tải 4 Đề HS (.docx)</span>
+                <span>Tải 4 Đề HS (.doc)</span>
               </>
             )}
           </button>

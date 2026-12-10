@@ -5345,7 +5345,7 @@ async function extractPdfStructuredFromDataUrlServer(dataUrl: string): Promise<{
 app.post('/api/parse-docx', (req: Request, res: Response) => {
   const { dataUrl } = req.body || {};
   if (!dataUrl || typeof dataUrl !== 'string') {
-    return res.status(400).json({ success: false, message: 'Thiếu dữ liệu tệp .docx' });
+    return res.status(400).json({ success: false, message: 'Thiếu dữ liệu tệp .doc' });
   }
   const { text, images, tables, charts } = extractDocxStructuredFromDataUrlServer(dataUrl);
   res.json({ success: true, text, images, tables, charts });
@@ -9125,7 +9125,7 @@ app.post('/api/analytics/leave', (req: Request, res: Response) => {
   res.json({ success: true });
 });
 
-// 16b. POST /api/analytics/download - Ghi nhận lượt tải tài liệu (.docx) theo thời gian thực
+// 16b. POST /api/analytics/download - Ghi nhận lượt tải tài liệu (.doc) theo thời gian thực
 app.post('/api/analytics/download', (req: Request, res: Response) => {
   const {
     visitorId,
@@ -9133,11 +9133,11 @@ app.post('/api/analytics/download', (req: Request, res: Response) => {
     fullName = 'Khách truy cập',
     role = 'guest',
     studentClass = 'Tổ Công Nghệ Nông nghiệp',
-    fileName = 'Tai_lieu_Cong_Nghe.docx',
+    fileName = 'Tai_lieu_Cong_Nghe.doc',
     documentTitle = 'Tài liệu môn Công nghệ Nông nghiệp',
     category = 'de_thi_thpt',
     categoryLabel = 'Kho 48 Đề Thi Mẫu THPT',
-    modeLabel = 'Tài liệu Word (.docx)',
+    modeLabel = 'Tài liệu Word (.doc)',
     deviceType = 'Máy tính (PC/Laptop)',
     browser = 'Chrome',
     os = 'Windows',

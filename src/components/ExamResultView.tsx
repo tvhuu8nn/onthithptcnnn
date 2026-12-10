@@ -146,7 +146,7 @@ export const ExamResultView: React.FC<ExamResultViewProps> = ({
           <button
             onClick={onPrint}
             className="px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer text-emerald-900 bg-emerald-50 border border-emerald-300 hover:bg-emerald-100 active:scale-95"
-            title="Tải đề thi về máy (File Word .docx hoặc In/Lưu PDF)"
+            title="Tải đề thi về máy (File Word .doc hoặc In/Lưu PDF)"
           >
             <Download className="w-4 h-4 text-emerald-700" />
             <span>Tải đề / In ấn</span>

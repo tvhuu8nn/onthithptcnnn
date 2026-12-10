@@ -261,7 +261,7 @@ export const Grade11PracticeExamsSection: React.FC<Grade11PracticeExamsSectionPr
     mode: 'full_guide' | 'student_exam'
   ) => {
     if (!currentUser) {
-      onRequireLogin?.('Vui lòng đăng nhập tài khoản để tải đề khảo nghiệm lớp 11 (.docx)!');
+      onRequireLogin?.('Vui lòng đăng nhập tài khoản để tải đề khảo nghiệm lớp 11 (.doc)!');
       return;
     }
     if (!canDownloadDocuments) {
@@ -270,14 +270,14 @@ export const Grade11PracticeExamsSection: React.FC<Grade11PracticeExamsSectionPr
     }
     const html = buildWordHtmlForExams([exam], exam.title, mode);
     const suffix = mode === 'full_guide' ? 'Co_Dap_An_Chi_Tiet' : 'De_Hoc_Sinh_Tu_Luyen';
-    const filename = `De_Khao_Nghiem_CN11_So_0${exam.examNumber}_Ma_${exam.code}_${suffix}.docx`;
+    const filename = `De_Khao_Nghiem_CN11_So_0${exam.examNumber}_Ma_${exam.code}_${suffix}.doc`;
     triggerDownload(html, filename);
     trackDocumentDownload({
       fileName: filename,
       documentTitle: `${exam.title} (Mã đề ${exam.code})`,
       category: 'de_lop_11',
       categoryLabel: 'Bộ 5 Đề Khảo Nghiệm Lớp 11',
-      modeLabel: mode === 'full_guide' ? 'Đề + Đáp án chi tiết (.docx)' : 'Đề tự luyện Học sinh (.docx)',
+      modeLabel: mode === 'full_guide' ? 'Đề + Đáp án chi tiết (.doc)' : 'Đề tự luyện Học sinh (.doc)',
     });
     const key = `${exam.id}-${mode}`;
     setDownloadedId(key);
@@ -286,7 +286,7 @@ export const Grade11PracticeExamsSection: React.FC<Grade11PracticeExamsSectionPr
 
   const handleDownloadAll5ExamsDoc = (mode: 'full_guide' | 'student_exam') => {
     if (!currentUser) {
-      onRequireLogin?.('Vui lòng đăng nhập tài khoản để tải trọn bộ 5 đề khảo nghiệm lớp 11 (.docx)!');
+      onRequireLogin?.('Vui lòng đăng nhập tài khoản để tải trọn bộ 5 đề khảo nghiệm lớp 11 (.doc)!');
       return;
     }
     if (!canDownloadDocuments) {
@@ -299,14 +299,14 @@ export const Grade11PracticeExamsSection: React.FC<Grade11PracticeExamsSectionPr
       mode
     );
     const suffix = mode === 'full_guide' ? 'Co_Dap_An_Chi_Tiet' : 'De_Hoc_Sinh';
-    const filename = `Tron_Bo_5_De_Khao_Nghiem_40_Cau_Cong_Nghe_11_Chan_Nuoi_${suffix}.docx`;
+    const filename = `Tron_Bo_5_De_Khao_Nghiem_40_Cau_Cong_Nghe_11_Chan_Nuoi_${suffix}.doc`;
     triggerDownload(html, filename);
     trackDocumentDownload({
       fileName: filename,
       documentTitle: 'Trọn Bộ 5 Đề Khảo Nghiệm 40 Câu Lớp 11 (Công Nghệ Chăn Nuôi)',
       category: 'de_lop_11',
       categoryLabel: 'Bộ 5 Đề Khảo Nghiệm Lớp 11',
-      modeLabel: mode === 'full_guide' ? 'Trọn bộ 5 đề + Đáp án (.docx)' : 'Trọn bộ 5 đề Học sinh (.docx)',
+      modeLabel: mode === 'full_guide' ? 'Trọn bộ 5 đề + Đáp án (.doc)' : 'Trọn bộ 5 đề Học sinh (.doc)',
     });
     const key = `all-5-11-${mode}`;
     setDownloadedId(key);
@@ -376,7 +376,7 @@ export const Grade11PracticeExamsSection: React.FC<Grade11PracticeExamsSectionPr
             <button
               onClick={() => handleDownloadAll5ExamsDoc('full_guide')}
               className="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-300 hover:bg-amber-200 text-slate-950 transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
-              title="Tải trọn bộ 5 đề khảo nghiệm lớp 11 (200 câu) kèm đáp án và lời giải chi tiết (.docx)"
+              title="Tải trọn bộ 5 đề khảo nghiệm lớp 11 (200 câu) kèm đáp án và lời giải chi tiết (.doc)"
             >
               {downloadedId === 'all-5-11-full_guide' ? (
                 <>
@@ -386,7 +386,7 @@ export const Grade11PracticeExamsSection: React.FC<Grade11PracticeExamsSectionPr
               ) : (
                 <>
                   <Download className="w-3.5 h-3.5" />
-                  <span>Tải Trọn Bộ 5 Đề Có Giải (.docx)</span>
+                  <span>Tải Trọn Bộ 5 Đề Có Giải (.doc)</span>
                 </>
               )}
             </button>
@@ -394,7 +394,7 @@ export const Grade11PracticeExamsSection: React.FC<Grade11PracticeExamsSectionPr
             <button
               onClick={() => handleDownloadAll5ExamsDoc('student_exam')}
               className="px-3.5 py-2 rounded-xl text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/30 transition-all flex items-center gap-1.5 cursor-pointer"
-              title="Tải trọn bộ 5 đề bản học sinh tự luyện kèm bảng đáp án cuối mỗi đề (.docx)"
+              title="Tải trọn bộ 5 đề bản học sinh tự luyện kèm bảng đáp án cuối mỗi đề (.doc)"
             >
               {downloadedId === 'all-5-11-student_exam' ? (
                 <>
@@ -404,7 +404,7 @@ export const Grade11PracticeExamsSection: React.FC<Grade11PracticeExamsSectionPr
               ) : (
                 <>
                   <Printer className="w-3.5 h-3.5" />
-                  <span>Tải 5 Đề Học Sinh (.docx)</span>
+                  <span>Tải 5 Đề Học Sinh (.doc)</span>
                 </>
               )}
             </button>
@@ -598,7 +598,7 @@ export const Grade11PracticeExamsSection: React.FC<Grade11PracticeExamsSectionPr
                   ) : (
                     <>
                       <Download className="w-3.5 h-3.5" />
-                      <span>Tải đề + giải (.docx)</span>
+                      <span>Tải đề + giải (.doc)</span>
                     </>
                   )}
                 </button>
@@ -615,7 +615,7 @@ export const Grade11PracticeExamsSection: React.FC<Grade11PracticeExamsSectionPr
                   ) : (
                     <>
                       <Printer className="w-3.5 h-3.5" />
-                      <span>Tải đề HS (.docx)</span>
+                      <span>Tải đề HS (.doc)</span>
                     </>
                   )}
                 </button>

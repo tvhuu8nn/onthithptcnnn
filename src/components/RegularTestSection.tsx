@@ -272,7 +272,7 @@ export const RegularTestSection: React.FC<RegularTestSectionProps> = ({
       uploadedByFullName: doc.uploader_name,
       uploadedAt: doc.created_at || new Date().toISOString(),
       isUserUploaded: true,
-      attachedFileName: doc.file_path ? doc.file_path.split('/').pop()?.replace(/^\d+_/, '') : 'Tai_lieu.docx',
+      attachedFileName: doc.file_path ? doc.file_path.split('/').pop()?.replace(/^\d+_/, '') : 'Tai_lieu.doc',
       hasAttachedOriginalFile: true,
       supabaseFilePath: doc.file_path,
       startTime: doc.start_time,
@@ -472,7 +472,7 @@ function sanitizeFileName(name: string): string {
       if (lowerName.endsWith('.txt') || lowerName.endsWith('.md') || lowerName.endsWith('.json')) {
         const textContent = await file.text();
         setUploadRawText(textContent);
-      } else if (lowerName.endsWith('.docx')) {
+      } else if (lowerName.endsWith('.doc')) {
         const extracted = await extractStructuredFromDocxFile(file, dataUrl);
         setExtractedImages(extracted.images || {});
         setExtractedTables(extracted.tables || {});
@@ -662,7 +662,7 @@ function sanitizeFileName(name: string): string {
         if (currentUser?.username) incrementFreeTrialDownloadCount(currentUser.username);
         const a = document.createElement('a');
         a.href = data.signedUrl;
-        a.download = exam.attachedFileName || 'tailieu.docx';
+        a.download = exam.attachedFileName || 'tailieu.doc';
         a.target = '_blank';
         document.body.appendChild(a);
         a.click();
@@ -698,7 +698,7 @@ function sanitizeFileName(name: string): string {
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = exam.attachedFileName || `${exam.code}.docx`;
+          a.download = exam.attachedFileName || `${exam.code}.doc`;
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);
@@ -736,7 +736,7 @@ function sanitizeFileName(name: string): string {
   ) => {
     if (
       !ensureDownloadPermission(
-        'Vui lòng đăng nhập tài khoản để tải đề Kiểm tra thường xuyên 15 phút (.docx)!'
+        'Vui lòng đăng nhập tài khoản để tải đề Kiểm tra thường xuyên 15 phút (.doc)!'
       )
     ) {
       return;
@@ -749,8 +749,8 @@ function sanitizeFileName(name: string): string {
       category: trackCategory,
       categoryLabel: `Kiểm Tra Thường Xuyên 15 Phút (Lớp ${activeGrade})`,
       modeLabel: includeSolutions
-        ? 'Đề KTTX 15 phút + Đáp án chi tiết (.docx)'
-        : 'Đề KTTX 15 phút Học sinh (.docx)',
+        ? 'Đề KTTX 15 phút + Đáp án chi tiết (.doc)'
+        : 'Đề KTTX 15 phút Học sinh (.doc)',
     });
     setDownloadedId(keyId);
     setTimeout(() => setDownloadedId(null), 2500);
@@ -887,8 +887,8 @@ function sanitizeFileName(name: string): string {
               Gồm <strong>{allGradeTests.length} đề kiểm tra thường xuyên (5 đề/chương)</strong> chỉ sử dụng{' '}
               <strong>100% nội dung chương trình SGK Công nghệ Lớp {activeGrade} ({bookName})</strong>, mỗi đề chấm theo công thức:{' '}
               <strong>trắc nghiệm 1,0đ/câu (tối đa 8,0đ/8 câu) + Đúng/Sai mỗi ý nhỏ 0,25đ/ý (= 2,0đ) = 10,0 điểm</strong>. Hỗ trợ{' '}
-              <strong>tải đề cá nhân lên (.docx / .pdf / dán trực tiếp)</strong>, <strong>làm bài trực tuyến</strong>,{' '}
-              <strong>giao Mã QR chấm tự động</strong> và <strong>tải Word (.docx)</strong>.
+              <strong>tải đề cá nhân lên (.doc / .pdf / dán trực tiếp)</strong>, <strong>làm bài trực tuyến</strong>,{' '}
+              <strong>giao Mã QR chấm tự động</strong> và <strong>tải Word (.doc)</strong>.
             </p>
           </div>
 
@@ -897,7 +897,7 @@ function sanitizeFileName(name: string): string {
               type="button"
               onClick={handleOpenUploadModal}
               className="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
-              title={`Tải đề Kiểm tra thường xuyên Lớp ${activeGrade} của bạn lên hệ thống (.docx, .pdf, .txt hoặc dán trực tiếp)`}
+              title={`Tải đề Kiểm tra thường xuyên Lớp ${activeGrade} của bạn lên hệ thống (.doc, .pdf, .txt hoặc dán trực tiếp)`}
             >
               <UploadCloud className="w-4 h-4" />
               <span>Tải đề lên</span>
@@ -909,7 +909,7 @@ function sanitizeFileName(name: string): string {
                 handleDownloadExams(
                   allGradeTests,
                   true,
-                  `Tron_Bo_KTTX_15Phut_Lop_${activeGrade}_Co_Dap_An.docx`,
+                  `Tron_Bo_KTTX_15Phut_Lop_${activeGrade}_Co_Dap_An.doc`,
                   `TRỌN BỘ ${allGradeTests.length} ĐỀ KIỂM TRA THƯỜNG XUYÊN 15 PHÚT LỚP ${activeGrade} (CÓ ĐÁP ÁN)`,
                   `all-full-${activeGrade}`
                 )
@@ -919,12 +919,12 @@ function sanitizeFileName(name: string): string {
               {downloadedId === `all-full-${activeGrade}` ? (
                 <>
                   <Check className="w-4 h-4 text-emerald-200" />
-                  <span>Đã tải trọn bộ (.docx)</span>
+                  <span>Đã tải trọn bộ (.doc)</span>
                 </>
               ) : (
                 <>
                   <FileDown className="w-4 h-4" />
-                  <span>Tải trọn bộ {allGradeTests.length} đề (.docx)</span>
+                  <span>Tải trọn bộ {allGradeTests.length} đề (.doc)</span>
                 </>
               )}
             </button>
@@ -935,7 +935,7 @@ function sanitizeFileName(name: string): string {
                 handleDownloadExams(
                   allGradeTests,
                   false,
-                  `Tron_Bo_KTTX_15Phut_Lop_${activeGrade}_De_HS.docx`,
+                  `Tron_Bo_KTTX_15Phut_Lop_${activeGrade}_De_HS.doc`,
                   `TRỌN BỘ ${allGradeTests.length} ĐỀ KIỂM TRA THƯỜNG XUYÊN 15 PHÚT LỚP ${activeGrade} (ĐỀ HỌC SINH)`,
                   `all-student-${activeGrade}`
                 )
@@ -950,7 +950,7 @@ function sanitizeFileName(name: string): string {
               ) : (
                 <>
                   <Printer className="w-4 h-4 text-slate-600" />
-                  <span>Tải bộ đề HS (.docx)</span>
+                  <span>Tải bộ đề HS (.doc)</span>
                 </>
               )}
             </button>
@@ -963,7 +963,7 @@ function sanitizeFileName(name: string): string {
             <div className="flex items-start sm:items-center gap-2.5">
               <Lock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
               <span>
-                <strong>Yêu cầu đăng nhập:</strong> Vui lòng đăng nhập tài khoản để xem nội dung chi tiết đề Kiểm tra thường xuyên, làm bài trực tuyến, tạo Mã QR hoặc tải file Word (.docx).
+                <strong>Yêu cầu đăng nhập:</strong> Vui lòng đăng nhập tài khoản để xem nội dung chi tiết đề Kiểm tra thường xuyên, làm bài trực tuyến, tạo Mã QR hoặc tải file Word (.doc).
               </span>
             </div>
             <button
@@ -1330,7 +1330,7 @@ function sanitizeFileName(name: string): string {
                               className="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 flex items-center gap-1.5 cursor-pointer"
                             >
                               <Printer className="w-3.5 h-3.5" />
-                              <span>In / Xuất Word (.docx)</span>
+                              <span>In / Xuất Word (.doc)</span>
                             </button>
                           )}
                         </div>
@@ -1521,7 +1521,7 @@ function sanitizeFileName(name: string): string {
                       handleDownloadExams(
                         tests,
                         true,
-                        `Bo_${tests.length}_De_KTTX_15Phut_${chapter.id.toUpperCase()}_Co_Dap_An.docx`,
+                        `Bo_${tests.length}_De_KTTX_15Phut_${chapter.id.toUpperCase()}_Co_Dap_An.doc`,
                         `BỘ ${tests.length} ĐỀ KIỂM TRA THƯỜNG XUYÊN 15 PHÚT ${chapter.chapterNumber.toUpperCase()}: ${chapter.chapterTitle.toUpperCase()} (LỚP ${activeGrade})`,
                         chapterDownloadKey
                       )
@@ -1536,7 +1536,7 @@ function sanitizeFileName(name: string): string {
                     ) : (
                       <>
                         <Download className="w-3.5 h-3.5" />
-                        <span>Tải cả {tests.length} đề chương (.docx)</span>
+                        <span>Tải cả {tests.length} đề chương (.doc)</span>
                       </>
                     )}
                   </button>
@@ -1655,13 +1655,13 @@ function sanitizeFileName(name: string): string {
                                 handleDownloadExams(
                                   [exam],
                                   true,
-                                  `De_KTTX_15Phut_${exam.code}_Co_Dap_An.docx`,
+                                  `De_KTTX_15Phut_${exam.code}_Co_Dap_An.doc`,
                                   exam.title,
                                   fullKey
                                 )
                               }
                               className="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-700 hover:bg-rose-800 text-white transition-all flex items-center gap-1.5 cursor-pointer"
-                              title="Tải đề KTTX kèm đáp án & giải thích (.docx)"
+                              title="Tải đề KTTX kèm đáp án & giải thích (.doc)"
                             >
                               {downloadedId === fullKey ? (
                                 <>
@@ -1671,7 +1671,7 @@ function sanitizeFileName(name: string): string {
                               ) : (
                                 <>
                                   <Download className="w-3.5 h-3.5" />
-                                  <span>Tải .docx</span>
+                                  <span>Tải .doc</span>
                                 </>
                               )}
                             </button>
@@ -1751,7 +1751,7 @@ function sanitizeFileName(name: string): string {
                                     handleDownloadExams(
                                       [exam],
                                       false,
-                                      `De_KTTX_15Phut_${exam.code}_De_HS.docx`,
+                                      `De_KTTX_15Phut_${exam.code}_De_HS.doc`,
                                       `${exam.title} (Đề Học sinh)`,
                                       studentKey
                                     )
@@ -1766,7 +1766,7 @@ function sanitizeFileName(name: string): string {
                                   ) : (
                                     <>
                                       <Printer className="w-3.5 h-3.5" />
-                                      <span>Tải Đề HS (.docx)</span>
+                                      <span>Tải Đề HS (.doc)</span>
                                     </>
                                   )}
                                 </button>
@@ -1945,7 +1945,7 @@ function sanitizeFileName(name: string): string {
                     Tải Đề Kiểm Tra Thường Xuyên Lên — Lớp {activeGrade}
                   </h3>
                   <p className="text-xs text-emerald-100">
-                    {bookName} · Hỗ trợ tệp Word (.docx), PDF, văn bản (.txt) hoặc dán trực tiếp
+                    {bookName} · Hỗ trợ tệp Word (.doc), PDF, văn bản (.txt) hoặc dán trực tiếp
                   </p>
                 </div>
               </div>
@@ -1969,7 +1969,7 @@ function sanitizeFileName(name: string): string {
                     <FolderUp className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
                     <div className="text-xs">
                       <p className="font-bold text-slate-900">
-                        Chọn tệp đề Kiểm tra thường xuyên từ máy tính (.docx, .pdf, .doc, .txt)
+                        Chọn tệp đề Kiểm tra thường xuyên từ máy tính (.doc, .pdf, .doc, .txt)
                       </p>
                       <p className="text-slate-600 mt-0.5">
                         Hệ thống tự động tách câu hỏi Phần I (TN), Phần II (Đúng/Sai), giữ nguyên bảng biểu, hình ảnh và lưu tệp gốc để giao Mã QR / làm bài trực tuyến.
@@ -1990,7 +1990,7 @@ function sanitizeFileName(name: string): string {
                     )}
                     <input
                       type="file"
-                      accept=".docx,.doc,.pdf,.txt,.md,.json"
+                      accept=".doc,.doc,.pdf,.txt,.md,.json"
                       onChange={handleFileUploadChange}
                       className="hidden"
                     />
