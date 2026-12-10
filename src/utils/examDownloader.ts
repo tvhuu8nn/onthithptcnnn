@@ -1094,9 +1094,9 @@ export function buildDocxBlobFromHtml(htmlContent: string): Blob {
   </w:docDefaults>
 </w:styles>`;
 
-  // Footer chuẩn Bộ GD&ĐT: "Trang X/4 - Mã đề thi XXX"
+  // Footer chuẩn Bộ GD&ĐT: "Trang X/Y - Mã đề thi XXX"
   const footerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
   <w:p>
     <w:pPr>
       <w:jc w:val="right"/>
@@ -1117,17 +1117,26 @@ export function buildDocxBlobFromHtml(htmlContent: string): Blob {
         <w:i/><w:iCs/>
         <w:sz w:val="18"/><w:szCs w:val="18"/>
       </w:rPr>
-      <w:t xml:space="preserve">/4${examCode ? ` - Mã đề thi ${examCode}` : ''}</w:t>
+      <w:t xml:space="preserve">/</w:t>
+    </w:r>
+    <w:fldSimple w:instr="NUMPAGES"/>
+    <w:r>
+      <w:rPr>
+        <w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>
+        <w:i/><w:iCs/>
+        <w:sz w:val="18"/><w:szCs w:val="18"/>
+      </w:rPr>
+      <w:t xml:space="preserve">${examCode ? ` - Mã đề thi ${escapeXml(examCode)}` : ''}</w:t>
     </w:r>
   </w:p>
 </w:ftr>`;
 
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
   <w:body>
     ${bodyBlocks.join('\n    ')}
     <w:sectPr>
-      <w:footerReference w:type="default" r:id="rId2"/>
+      <w:footerReference w:type="default" r:id="rId4"/>
       <w:pgSz w:w="11906" w:h="16838" w:orient="portrait"/>
       <w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="850" w:header="360" w:footer="360" w:gutter="0"/>
     </w:sectPr>
