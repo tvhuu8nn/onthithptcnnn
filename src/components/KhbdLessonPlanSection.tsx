@@ -33,6 +33,15 @@ import {
   TheoryDocTable,
 } from '../data/chapterReviewData';
 import { AuthUser } from '../types/auth';
+import {
+  buildCyberSafetyIntegrationForLesson,
+  CYBER_SAFETY_GROUP_LIST,
+  CYBER_SAFETY_LEGAL_PILLARS,
+  CyberSafetyPlanIntegration,
+  GRADE_CYBER_SAFETY_FOCUS,
+  INCIDENT_SUPPORT_LEVELS,
+  STUDENT_DATA_PROTECTION_RULES,
+} from '../data/khbdCyberSafety';
 import { downloadHtmlAsDocx, trackDocumentDownload } from '../utils/examDownloader';
 
 interface KhbdLessonPlanSectionProps {
@@ -60,39 +69,6 @@ interface AiEducationStrand {
   strandName: string;
   activityRef: string;
   integrationContent: string;
-}
-
-type CyberSafetyGroupCode =
-  | 'ATM1'
-  | 'ATM2'
-  | 'ATM3'
-  | 'ATM4'
-  | 'ATM5'
-  | 'ATM6'
-  | 'ATM7'
-  | 'ATM8';
-
-interface CyberSafetyFrameworkGroup {
-  code: CyberSafetyGroupCode;
-  name: string;
-  tt02Codes: string;
-  coreContent: string;
-  assessmentEvidence: string;
-}
-
-interface CyberSafetyLessonItem extends CyberSafetyFrameworkGroup {
-  activityRef: string;
-  lessonIntegration: string;
-}
-
-interface CyberSafetyPlanIntegration {
-  themeLabel: string;
-  rationale: string;
-  items: CyberSafetyLessonItem[];
-  scenarioTitle: string;
-  scenarioContext: string;
-  groupTask: string;
-  expectedEvidence: string;
 }
 
 interface DetailedBoardPoint {
@@ -141,7 +117,7 @@ interface BuiltLessonPlan {
   techCompetencies: string[];
   digitalCompetencies: DigitalCompetencyIndicator[];
   aiEducationStrands: AiEducationStrand[];
-  cyberSafetyIntegration?: CyberSafetyPlanIntegration;
+  cyberSafetyIntegration: CyberSafetyPlanIntegration;
   qualities: string[];
   teacherMaterials: string[];
   studentMaterials: string[];
@@ -159,322 +135,6 @@ interface BuiltLessonPlan {
   };
   worksheetTasks: string[];
   digitalAiRubric: string[];
-}
-
-// Bảng 1.3. Khung 8 nhóm nội dung cốt lõi của giáo dục an toàn mạng toàn diện (CV 6206/BGDĐT-GDPT ngày 14/09/2026)
-const CYBER_SAFETY_FRAMEWORK: Record<CyberSafetyGroupCode, CyberSafetyFrameworkGroup> = {
-  ATM1: {
-    code: 'ATM1',
-    name: 'ATM1. Khai thác, đánh giá thông tin số và nhận diện rủi ro thông tin',
-    tt02Codes: '1.1; 1.2; 1.3',
-    coreContent:
-      'Tìm kiếm, đánh giá, kiểm chứng thông tin; nhận diện tin giả, lừa đảo, thao túng cảm xúc.',
-    assessmentEvidence:
-      'Bài tập kiểm chứng nguồn tin; phân tích tình huống tin giả, lừa đảo; quan sát cách học sinh xử lí thông tin.',
-  },
-  ATM2: {
-    code: 'ATM2',
-    name: 'ATM2. Giao tiếp, hợp tác, ứng xử và công dân số',
-    tt02Codes: '2.1; 2.2; 2.3; 2.4; 2.5; 2.6',
-    coreContent:
-      'Giao tiếp văn minh, chia sẻ có trách nhiệm, phòng chống bắt nạt mạng và dụ dỗ trực tuyến; tôn trọng quyền riêng tư.',
-    assessmentEvidence:
-      'Phiếu tự đánh giá ứng xử số; xử lí tình huống bắt nạt mạng; sản phẩm truyền thông tích cực.',
-  },
-  ATM3: {
-    code: 'ATM3',
-    name: 'ATM3. Quản lí danh tính số, dữ liệu cá nhân và quyền riêng tư',
-    tt02Codes: '2.6; 4.2',
-    coreContent:
-      'Quản lí tài khoản, hồ sơ cá nhân, dấu vết số, danh tiếng số, mật khẩu, mã OTP, quyền riêng tư.',
-    assessmentEvidence:
-      'Thực hành thiết lập tài khoản an toàn; rà soát dữ liệu cá nhân cần bảo vệ; xử lí tình huống chia sẻ dữ liệu.',
-  },
-  ATM4: {
-    code: 'ATM4',
-    name: 'ATM4. An toàn thiết bị, tài khoản và ứng phó sự cố',
-    tt02Codes: '4.1; 4.2; 5.1; 5.2',
-    coreContent:
-      'Bảo vệ thiết bị, tài khoản, dữ liệu; lưu bằng chứng, chặn, báo cáo, tìm hỗ trợ, phục hồi.',
-    assessmentEvidence:
-      'Mô phỏng quy trình xử lí sự cố; thực hành báo cáo, chặn tài khoản; lưu bằng chứng đúng cách.',
-  },
-  ATM5: {
-    code: 'ATM5',
-    name: 'ATM5. Sức khỏe số, an sinh số và cân bằng đời sống số',
-    tt02Codes: '4.3; 4.4 [KK]',
-    coreContent:
-      'Quản lí thời gian sử dụng thiết bị, bảo vệ sức khỏe thể chất và tinh thần, giảm lệ thuộc thiết bị, trò chơi điện tử, mạng xã hội.',
-    assessmentEvidence:
-      'Nhật kí sử dụng thiết bị; kế hoạch cân bằng đời sống số; phiếu tự đánh giá sức khỏe số.',
-  },
-  ATM6: {
-    code: 'ATM6',
-    name: 'ATM6. Sáng tạo nội dung số, bản quyền và trách nhiệm số',
-    tt02Codes: '3.1; 3.2; 3.3; 3.4',
-    coreContent:
-      'Tạo sản phẩm số tích cực, tôn trọng bản quyền, không tạo và phát tán nội dung gây hại.',
-    assessmentEvidence:
-      'Sản phẩm số có trích dẫn nguồn; nhận diện hành vi vi phạm bản quyền; đánh giá nội dung số an toàn.',
-  },
-  ATM7: {
-    code: 'ATM7',
-    name: 'ATM7. Sử dụng AI an toàn khi học tập và sinh hoạt',
-    tt02Codes: '6.1; 6.2; 6.3',
-    coreContent:
-      'Dùng AI hỗ trợ học tập, kiểm chứng kết quả, không gian lận, không nhập dữ liệu cá nhân; nhận diện nội dung giả mạo bằng AI, tin giả, nội dung AI gây hại.',
-    assessmentEvidence:
-      'Bản ghi kiểm chứng kết quả AI; bài tập nhận diện nội dung giả mạo bằng AI; sản phẩm có chú thích cách sử dụng AI.',
-  },
-  ATM8: {
-    code: 'ATM8',
-    name: 'ATM8. Tìm kiếm hỗ trợ, phục hồi và đóng góp cộng đồng số',
-    tt02Codes: '2.2; 2.3; 4.3; 5.4',
-    coreContent:
-      'Tìm kiếm trợ giúp, báo cáo, lưu bằng chứng, hỗ trợ bạn bè, xây dựng môi trường số an toàn.',
-    assessmentEvidence:
-      'Mô phỏng quy trình tìm kiếm hỗ trợ; đánh giá khả năng phối hợp, hỗ trợ bạn bè trong tình huống số.',
-  },
-};
-
-const CYBER_SAFETY_GROUP_LIST: CyberSafetyFrameworkGroup[] = Object.values(CYBER_SAFETY_FRAMEWORK);
-
-function makeCyberItem(
-  code: CyberSafetyGroupCode,
-  activityRef: string,
-  lessonIntegration: string
-): CyberSafetyLessonItem {
-  return {
-    ...CYBER_SAFETY_FRAMEWORK[code],
-    activityRef,
-    lessonIntegration,
-  };
-}
-
-/**
- * Tích hợp chọn lọc Giáo dục an toàn mạng toàn diện (CV 6206/BGDĐT-GDPT ngày 14/09/2026 – Bảng 1.3)
- * vào những bài học có mạch nội dung thực sự phù hợp, tránh gán ghép máy móc vào các bài thuần cấu tạo/thực hành đo đạc.
- */
-function buildCyberSafetyIntegrationForLesson(
-  chapter: ChapterReviewItem,
-  cleanTitle: string,
-  isPractical: boolean,
-  domainLabel: string,
-  domainCtx: ReturnType<typeof getDomainRealWorldContext>
-): CyberSafetyPlanIntegration | undefined {
-  if (isPractical) return undefined;
-
-  const titleLower = cleanTitle.toLowerCase();
-
-  // 1. Bài mở đầu / Vai trò & triển vọng ngành (Lớp 10 Bài 1, Lớp 11 Bài 1, Lớp 12 Bài 1 & Bài 8)
-  if (/giới thiệu về trồng trọt|vai trò và triển vọng/i.test(titleLower)) {
-    return {
-      themeLabel: 'Định hướng nghề nghiệp & an toàn thông tin ngành',
-      rationale: `Bài học gắn với định hướng nghề nghiệp và tìm hiểu triển vọng ${domainLabel.toLowerCase()}, phù hợp tích hợp kiểm chứng thông tin tuyển dụng/thị trường, cân bằng sức khỏe số và dùng AI học tập an toàn.`,
-      items: [
-        makeCyberItem(
-          'ATM1',
-          'Hoạt động 1 & 2',
-          `Tìm kiếm, kiểm chứng thông tin thị trường nông sản, cơ hội việc làm và học bổng ngành ${domainLabel.toLowerCase()} từ nguồn chính thống (${domainCtx.officialSource}); nhận diện tin giả, chiêu trò lừa đảo việc làm "việc nhẹ lương cao" trên mạng.`
-        ),
-        makeCyberItem(
-          'ATM5',
-          'Hoạt động 2 & 4',
-          `Xây dựng thói quen sử dụng thiết bị số hợp lí khi tra cứu học liệu và tìm hiểu nghề nghiệp; lập kế hoạch cân bằng giữa thời gian dùng mạng xã hội/trò chơi điện tử với học tập, trải nghiệm thực tiễn lao động sản xuất.`
-        ),
-        makeCyberItem(
-          'ATM7',
-          'Hoạt động 2 & 4',
-          `Dùng AI hỗ trợ tổng hợp triển vọng ${domainLabel.toLowerCase()} có kiểm chứng số liệu, không nhập thông tin cá nhân/hồ sơ gia đình vào công cụ AI và ghi rõ chú thích phần có sử dụng AI.`
-        ),
-      ],
-      scenarioTitle: 'Xử lí tình huống: Tin tuyển dụng/học bổng nông nghiệp công nghệ cao trên mạng xã hội',
-      scenarioContext: `Một trang mạng xã hội đăng tin "Tuyển học sinh THPT thực tập nông nghiệp công nghệ cao lương 15 triệu/tháng, yêu cầu gửi ảnh CCCD và chuyển phí làm hồ sơ 300.000đ", kèm đoạn video quảng bá nghi được tạo bằng AI.`,
-      groupTask: `8 nhóm (Nhóm 1 – Nhóm 8) áp dụng tiêu chí ATM1 & ATM7 để chỉ ra ít nhất 03 dấu hiệu lừa đảo/thao túng cảm xúc, đề xuất cách kiểm chứng nguồn tin chính thống và lập kế hoạch cân bằng thời gian sử dụng thiết bị số trong tuần (ATM5).`,
-      expectedEvidence: `Bài tập kiểm chứng nguồn tin & phân tích dấu hiệu lừa đảo của 8 nhóm; kế hoạch cân bằng đời sống số (1 tuần) và bản ghi kiểm chứng kết quả AI có chú thích rõ ràng.`,
-    };
-  }
-
-  // 2. Bài Công nghệ cao / Tự động hóa / Trồng cây không dùng đất (Lớp 10 Bài 20, 23, 24, 25; Lớp 11 Bài 19; Lớp 12 Bài 21)
-  if (/công nghệ cao|không dùng đất/i.test(titleLower)) {
-    return {
-      themeLabel: 'An toàn hệ thống IoT, tài khoản điều khiển & AI nông nghiệp',
-      rationale: `Bài học đề cập trực tiếp đến hệ thống cảm biến IoT, điều khiển tự động và dữ liệu số trong ${domainLabel.toLowerCase()}, đặc biệt phù hợp tích hợp bảo mật danh tính, an toàn thiết bị – ứng phó sự cố và sử dụng AI an toàn.`,
-      items: [
-        makeCyberItem(
-          'ATM3',
-          'Hoạt động 2',
-          `Thiết lập tài khoản quản trị hệ thống cảm biến/ứng dụng điều khiển ${domainLabel.toLowerCase()} an toàn (mật khẩu mạnh, xác thực 2 lớp, bảo mật mã OTP); bảo vệ dữ liệu vận hành trang trại và quyền riêng tư của cơ sở sản xuất.`
-        ),
-        makeCyberItem(
-          'ATM4',
-          'Hoạt động 2 & 3',
-          `Nhận diện nguy cơ mã độc, liên kết giả mạo chiếm quyền điều khiển thiết bị IoT (${domainCtx.sensorExample}); thực hành mô phỏng quy trình ứng phó sự cố: ngắt kết nối khẩn cấp, lưu bằng chứng, đổi mật khẩu, chặn/báo cáo và phục hồi hệ thống.`
-        ),
-        makeCyberItem(
-          'ATM7',
-          'Hoạt động 2 & 4',
-          `Khai thác AI phân tích dữ liệu cảm biến trong "${cleanTitle}" an toàn: đối chiếu khuyến nghị AI với ngưỡng kỹ thuật SGK, không nhập dữ liệu nhạy cảm của trang trại vào công cụ AI công cộng và nhận diện thông số/hình ảnh AI giả mạo.`
-        ),
-      ],
-      scenarioTitle: 'Mô phỏng sự cố an toàn thiết bị & tài khoản điều khiển trang trại thông minh',
-      scenarioContext: `Tài khoản ứng dụng điều khiển hệ thống cảm biến/tưới – chăm sóc tự động tại ${domainCtx.localPracticeExample} bất ngờ nhận được tin nhắn yêu cầu nhập mã OTP vào một đường link lạ để "nâng cấp phần mềm điều khiển từ xa".`,
-      groupTask: `8 nhóm thảo luận quy tắc bảo vệ danh tính số & mã OTP (ATM3), xây dựng sơ đồ 4 bước ứng phó khi nghi ngờ thiết bị/tài khoản bị xâm nhập (ATM4) và nêu nguyên tắc kiểm chứng khi AI đề xuất điều chỉnh thông số tự động (ATM7).`,
-      expectedEvidence: `Bảng kiểm thiết lập tài khoản an toàn (ATM3); sơ đồ quy trình mô phỏng xử lí sự cố & lưu bằng chứng (ATM4); bản ghi kiểm chứng khuyến nghị AI (ATM7).`,
-    };
-  }
-
-  // 3. Bài Tiêu chuẩn VietGAP (Lớp 11 Bài 18; Lớp 12 Bài 20)
-  if (/vietgap/i.test(titleLower)) {
-    return {
-      themeLabel: 'Bảo mật dữ liệu truy xuất nguồn gốc & bản quyền nhãn hiệu VietGAP',
-      rationale: `Quy trình sản xuất theo tiêu chuẩn VietGAP gắn liền với ghi chép nhật kí điện tử, mã QR truy xuất nguồn gốc và công bố chất lượng trên môi trường số, phù hợp tích hợp ATM1, ATM3 và ATM6.`,
-      items: [
-        makeCyberItem(
-          'ATM1',
-          'Hoạt động 1 & 2',
-          `Kiểm chứng thông tin chứng nhận VietGAP, mã QR truy xuất nguồn gốc sản phẩm trên cổng thông tin chính thống; nhận diện tem nhãn giả và bài quảng cáo sai sự thật về nông sản sạch trên mạng.`
-        ),
-        makeCyberItem(
-          'ATM3',
-          'Hoạt động 2',
-          `Rà soát dữ liệu cần công khai (quy trình sản xuất, ngày thu hoạch) và dữ liệu cá nhân cần bảo vệ (số điện thoại riêng, địa chỉ nhà riêng, tài khoản ngân hàng của hộ sản xuất) khi quản lí nhật kí điện tử VietGAP.`
-        ),
-        makeCyberItem(
-          'ATM6',
-          'Hoạt động 4',
-          `Sáng tạo mẫu tem/infographic số giới thiệu sản phẩm đạt chuẩn VietGAP trung thực, có trích dẫn tiêu chuẩn và nguồn minh bạch, tôn trọng bản quyền logo chứng nhận và không phát tán thông tin gây hiểu nhầm.`
-        ),
-      ],
-      scenarioTitle: 'Rà soát dữ liệu nhật kí điện tử & nhận diện tem truy xuất nguồn gốc giả',
-      scenarioContext: `Một cơ sở áp dụng VietGAP muốn đăng tải hồ sơ truy xuất nguồn gốc lên mạng nhưng vô tình công khai cả ảnh CCCD chủ hộ và hợp đồng cá nhân; đồng thời xuất hiện gian hàng trực tuyến sao chép logo VietGAP của cơ sở để bán hàng kém chất lượng.`,
-      groupTask: `8 nhóm phân loại dữ liệu được phép công khai và dữ liệu cá nhân bắt buộc che/bảo vệ (ATM3), hướng dẫn cách kiểm chứng mã QR/chứng nhận VietGAP thật – giả (ATM1) và thiết kế mẫu nhãn thông tin số đúng quy định bản quyền (ATM6).`,
-      expectedEvidence: `Bảng rà soát dữ liệu cá nhân cần bảo vệ (ATM3); bài tập kiểm chứng mã chứng nhận VietGAP (ATM1); sản phẩm infographic/tem số có trích dẫn nguồn hợp lệ (ATM6).`,
-    };
-  }
-
-  // 4. Bài Phòng trừ sâu bệnh / Phòng trị bệnh vật nuôi & thủy sản (Lớp 10 Bài 15, 18; Lớp 11 Bài 11, 15; Lớp 12 Bài 23, 25)
-  if (/(phòng.*trừ|phòng.*trị|dịch bệnh)/i.test(titleLower)) {
-    return {
-      themeLabel: 'Kiểm chứng tin dịch bệnh, nhận diện AI giả mạo & hỗ trợ cộng đồng',
-      rationale: `Thông tin về sâu bệnh hại và dịch bệnh rất dễ bị lợi dụng để tung tin giả gây hoang mang hoặc quảng cáo thuốc/chế phẩm lừa đảo; bài học phù hợp tích hợp ATM1, ATM7 và ATM8.`,
-      items: [
-        makeCyberItem(
-          'ATM1',
-          'Hoạt động 1 & 2',
-          `Kiểm chứng thông tin dịch bệnh và khuyến cáo phòng trừ từ nguồn chính thống (${domainCtx.officialSource}); nhận diện tin giả gây hoang mang, quảng cáo thuốc/chế phẩm "thần dược" lừa đảo thao túng cảm xúc người sản xuất.`
-        ),
-        makeCyberItem(
-          'ATM7',
-          'Hoạt động 2 & 3',
-          `Nhận diện hình ảnh/video dịch bệnh giả mạo bằng AI (deepfake) lan truyền trên mạng xã hội; kiểm chứng kết quả AI chẩn đoán bệnh qua ảnh với SGK và khuyến cáo chuyên môn trước khi áp dụng.`
-        ),
-        makeCyberItem(
-          'ATM8',
-          'Hoạt động 4',
-          `Thực hành quy trình lưu bằng chứng, báo cáo tin giả dịch bệnh/tài khoản bán thuốc lừa đảo; tìm kiếm hỗ trợ từ cơ quan thú y/BVTV, thầy cô, gia đình và hướng dẫn bạn bè/người thân kiểm chứng thông tin an toàn.`
-        ),
-      ],
-      scenarioTitle: 'Phân tích tin giả dịch bệnh & hình ảnh AI giả mạo trên nhóm cộng đồng',
-      scenarioContext: `Trên một nhóm mạng xã hội địa phương lan truyền bài viết giật gân kèm hình ảnh nghi tạo bằng AI về "dịch bệnh lạ gây chết hàng loạt" và gắn link bán loại thuốc không rõ nguồn gốc, kêu gọi chia sẻ gấp.`,
-      groupTask: `8 nhóm thực hành quy trình 3 bước kiểm chứng nguồn tin dịch bệnh (ATM1), nhận diện dấu hiệu ảnh/nội dung giả mạo bằng AI (ATM7) và mô phỏng thao tác lưu bằng chứng – báo cáo – hỗ trợ người thân tránh bị lừa đảo (ATM8).`,
-      expectedEvidence: `Phiếu phân tích tình huống tin giả dịch bệnh (ATM1); bài tập nhận diện nội dung AI giả mạo & bản ghi kiểm chứng AI (ATM7); quy trình tìm kiếm hỗ trợ và cảnh báo cộng đồng (ATM8).`,
-    };
-  }
-
-  // 5. Bài Bảo vệ môi trường, đất, rừng & nguồn lợi thủy sản (Lớp 10 Bài 4, 26, 27; Lớp 11 Bài 21, 22; Lớp 12 Bài 2, 6, 7, 11, 26, 27)
-  if (
-    /bảo vệ môi trường|chất thải|bảo vệ đất|suy thoái rừng|bảo vệ và khai thác rừng|quản lí.*môi trường|bảo vệ nguồn lợi|khai thác nguồn lợi/i.test(
-      titleLower
-    )
-  ) {
-    return {
-      themeLabel: 'Công dân số văn minh, truyền thông xanh & bảo vệ cộng đồng số',
-      rationale: `Nội dung về bảo vệ môi trường, tài nguyên rừng và nguồn lợi thủy sản gắn chặt với trách nhiệm công dân và chiến dịch truyền thông cộng đồng trên không gian mạng, phù hợp tích hợp ATM2, ATM6 và ATM8.`,
-      items: [
-        makeCyberItem(
-          'ATM2',
-          'Hoạt động 2',
-          `Giao tiếp văn minh, tranh luận khoa học và chia sẻ có trách nhiệm khi thảo luận các vấn đề môi trường/tài nguyên trên mạng xã hội; không bình luận công kích, bắt nạt mạng và tôn trọng quyền riêng tư của cá nhân/cộng đồng.`
-        ),
-        makeCyberItem(
-          'ATM6',
-          'Hoạt động 2 & 4',
-          `Sáng tạo sản phẩm truyền thông số tích cực (poster, infographic, video ngắn) tuyên truyền nội dung "${cleanTitle}"; trích dẫn đầy đủ nguồn số liệu/hình ảnh, tôn trọng bản quyền và không phát tán nội dung sai lệch gây hại.`
-        ),
-        makeCyberItem(
-          'ATM8',
-          'Hoạt động 4',
-          `Biết lưu bằng chứng và báo cáo qua kênh chính thống khi phát hiện nội dung cổ xúy phá rừng, hủy hoại môi trường/nguồn lợi thủy sản hoặc hành vi công kích mạng; phối hợp, hỗ trợ bạn bè xây dựng môi trường số an toàn.`
-        ),
-      ],
-      scenarioTitle: 'Xây dựng chiến dịch truyền thông xanh & ứng xử văn minh khi gặp bình luận công kích mạng',
-      scenarioContext: `Nhóm HS đăng tải infographic tuyên truyền "${cleanTitle}" lên trang cộng đồng nhà trường nhưng xuất hiện một số tài khoản ẩn danh bình luận công kích cá nhân và đăng tải thông tin sai lệch kích động phá hoại tài nguyên.`,
-      groupTask: `8 nhóm đề xuất cách ứng xử công dân số văn minh, phòng chống bắt nạt mạng (ATM2), kiểm tra tiêu chí bản quyền – trích dẫn nguồn cho sản phẩm truyền thông số (ATM6) và mô phỏng quy trình báo cáo, tìm kiếm hỗ trợ từ GV/quản trị viên để bảo vệ bạn bè (ATM8).`,
-      expectedEvidence: `Phiếu tự đánh giá ứng xử số & kịch bản xử lí bắt nạt mạng (ATM2); sản phẩm truyền thông xanh có trích dẫn nguồn (ATM6); mô phỏng quy trình tìm kiếm hỗ trợ và hỗ trợ bạn bè (ATM8).`,
-    };
-  }
-
-  // 6. Bài Chế biến, bảo quản sản phẩm & Ứng dụng CNSH / Chọn tạo giống (Lớp 10 Bài 9, 12, 21; Lớp 11 Bài 6, 20; Lớp 12 Bài 15, 18, 22)
-  if (
-    /chế biến sản phẩm|bảo quản.*chế biến sản phẩm|chọn,\s*tạo giống|ứng dụng công nghệ sinh học|ứng dụng công nghệ vi sinh/i.test(
-      titleLower
-    )
-  ) {
-    return {
-      themeLabel: 'Kiểm chứng thông tin khoa học, bản quyền sản phẩm số & dùng AI minh bạch',
-      rationale: `Bài học liên quan đến công nghệ sinh học, giống và chế biến – bảo quản nông sản, nơi người học thường tìm kiếm tài liệu số và tạo sản phẩm giới thiệu quy trình; phù hợp tích hợp ATM1, ATM6 và ATM7.`,
-      items: [
-        makeCyberItem(
-          'ATM1',
-          'Hoạt động 1 & 2',
-          `Tìm kiếm, đánh giá và kiểm chứng thông tin khoa học về "${cleanTitle}"; nhận diện các bài viết giật gân, tin giả thao túng cảm xúc người tiêu dùng về nông sản chế biến hoặc công nghệ sinh học.`
-        ),
-        makeCyberItem(
-          'ATM6',
-          'Hoạt động 2 & 4',
-          `Tạo sản phẩm số (sơ đồ quy trình, video/infographic quảng bá sản phẩm ${domainLabel.toLowerCase()}) trung thực, có trích dẫn nguồn hình ảnh – số liệu, tôn trọng quyền sở hữu trí tuệ/bản quyền giống và không tạo nội dung gây hại.`
-        ),
-        makeCyberItem(
-          'ATM7',
-          'Hoạt động 2 & 4',
-          `Sử dụng AI hỗ trợ tóm tắt quy trình hoặc lên ý tưởng thiết kế sản phẩm học tập có kiểm chứng với SGK Công nghệ ${chapter.grade}, không gian lận sao chép và ghi rõ chú thích cách sử dụng AI.`
-        ),
-      ],
-      scenarioTitle: 'Kiểm chứng tin đồn thất thiệt về nông sản & chú thích bản quyền/AI khi làm sản phẩm số',
-      scenarioContext: `Một video ngắn lan truyền thông tin sai lệch gây hoang mang về phương pháp "${cleanTitle}" nhằm hạ uy tín nông sản địa phương; đồng thời nhóm HS cần làm poster giới thiệu quy trình chuẩn có sử dụng hình ảnh sưu tầm và hỗ trợ của AI.`,
-      groupTask: `8 nhóm thực hành đối chiếu nguồn khoa học để bác bỏ tin giả (ATM1), kiểm tra quyền sử dụng hình ảnh/trích dẫn nguồn đúng bản quyền (ATM6) và lập mục chú thích minh bạch phần có dùng AI hỗ trợ kèm bản ghi kiểm chứng (ATM7).`,
-      expectedEvidence: `Bài tập kiểm chứng nguồn tin khoa học (ATM1); sản phẩm số có trích dẫn nguồn & nhận diện vi phạm bản quyền (ATM6); sản phẩm có chú thích cách sử dụng AI & bản ghi kiểm chứng AI (ATM7).`,
-    };
-  }
-
-  // 7. Bài Sử dụng & bảo quản phân bón / Thức ăn chăn nuôi & thủy sản (Lớp 10 Bài 8; Lớp 11 Bài 9; Lớp 12 Bài 17)
-  if (
-    /sử dụng và bảo quản phân bón|bảo quản thức ăn|bảo quản và chế biến thức ăn/i.test(titleLower)
-  ) {
-    return {
-      themeLabel: 'Phòng tránh lừa đảo vật tư nông nghiệp trực tuyến & ứng phó sự cố',
-      rationale: `Việc tra cứu nhãn mác, mua bán phân bón/thức ăn qua sàn thương mại điện tử và mạng xã hội tiềm ẩn nhiều rủi ro hàng giả, lừa đảo chuyển khoản; bài học phù hợp tích hợp ATM1 và ATM4.`,
-      items: [
-        makeCyberItem(
-          'ATM1',
-          'Hoạt động 2',
-          `Tra cứu, kiểm chứng thông tin nhãn mác, hạn sử dụng, đơn vị sản xuất và khuyến cáo kĩ thuật về "${cleanTitle}" từ nguồn chính thống; nhận diện quảng cáo giá rẻ bất thường và thủ đoạn lừa đảo trực tuyến.`
-        ),
-        makeCyberItem(
-          'ATM4',
-          'Hoạt động 3 & 4',
-          `Bảo vệ tài khoản mua sắm/ngân hàng số khi giao dịch vật tư nông nghiệp trực tuyến; thực hành mô phỏng quy trình lưu bằng chứng (ảnh chụp màn hình, đường link, lịch sử nhắn tin), chặn, báo cáo tài khoản lừa đảo và tìm hỗ trợ kịp thời.`
-        ),
-      ],
-      scenarioTitle: 'Phòng tránh lừa đảo mua bán phân bón/thức ăn trực tuyến & quy trình lưu bằng chứng',
-      scenarioContext: `Một tài khoản mạng xã hội rao bán phân bón/thức ăn với giá rẻ hơn 50% thị trường, gửi đường link thanh toán lạ yêu cầu nhập mật khẩu tài khoản và chuyển tiền đặt cọc trước khi giao hàng.`,
-      groupTask: `8 nhóm xác định các dấu hiệu lừa đảo qua kiểm chứng thông tin sản phẩm/người bán (ATM1) và diễn tập quy trình 4 bước ứng phó sự cố: dừng giao dịch – lưu bằng chứng đúng cách – chặn & báo cáo tài khoản – tìm hỗ trợ từ gia đình/cơ quan chức năng (ATM4).`,
-      expectedEvidence: `Phiếu phân tích tình huống lừa đảo trực tuyến (ATM1); sơ đồ mô phỏng quy trình xử lí sự cố, chặn – báo cáo và lưu bằng chứng đúng cách (ATM4).`,
-    };
-  }
-
-  return undefined;
 }
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D'] as const;
@@ -1172,7 +832,7 @@ function buildLessonPlan(
     },
   ];
 
-  // Giáo dục an toàn mạng toàn diện theo Công văn số 6206/BGDĐT-GDPT ngày 14/09/2026 (Bảng 1.3 – tích hợp chọn lọc vào bài phù hợp)
+  // Giáo dục an toàn mạng toàn diện theo Công văn số 6206/BGDĐT-GDPT ngày 14/09/2026 (ATM1–ATM8 · Bậc NC1)
   const cyberSafetyIntegration = buildCyberSafetyIntegrationForLesson(
     chapter,
     cleanTitle,
@@ -1181,15 +841,11 @@ function buildLessonPlan(
     domainCtx
   );
 
-  const cyberCodesLabel = cyberSafetyIntegration
-    ? cyberSafetyIntegration.items.map((item) => item.code).join(', ')
-    : '';
+  const cyberCodesLabel = cyberSafetyIntegration.items.map((item) => item.code).join(', ');
 
   const qualities = [
     'Chăm chỉ: Tích cực hoàn thành nhiệm vụ học tập, phiếu học tập số và bài tập vận dụng thực tiễn.',
-    cyberSafetyIntegration
-      ? `Trung thực, An toàn & Trách nhiệm số (CV 6206 – ${cyberCodesLabel}): Sử dụng tài liệu số và AI minh bạch, biết kiểm chứng thông tin, bảo vệ dữ liệu cá nhân, ứng xử văn minh và tôn trọng bản quyền trên không gian mạng.`
-      : 'Trung thực & Trách nhiệm số: Sử dụng tài liệu số và AI minh bạch, biết kiểm chứng khoa học, tôn trọng bản quyền và bảo vệ môi trường sinh thái.',
+    `Trung thực, An toàn & Trách nhiệm số (CV 6206 – ${cyberCodesLabel}): Sử dụng tài liệu số và AI minh bạch, biết kiểm chứng thông tin theo SIFT, bảo vệ dữ liệu cá nhân (Luật 91/2025/QH15), ứng xử văn minh và tôn trọng bản quyền trên không gian mạng.`,
     'Yêu lao động: Trân trọng thành quả lao động sản xuất nông, lâm, thủy sản hiện đại và chủ động định hướng nghề nghiệp.',
   ];
 
@@ -1197,26 +853,22 @@ function buildLessonPlan(
     ? [
         `SGK, SGV ${chapter.bookTitle} (Bộ Kết nối tri thức với cuộc sống).`,
         'Bộ dụng cụ, mẫu vật thực hành, trang bị bảo hộ lao động theo hướng dẫn SGK.',
-        'Video/học liệu số minh họa quy trình thao tác mẫu, Phiếu hướng dẫn thực hành, Rubric đánh giá sản phẩm và tiêu chí đánh giá Năng lực số (CV 3456) & GD AI (QĐ 2422).',
+        `Video/học liệu số minh họa quy trình thao tác mẫu, Phiếu hướng dẫn thực hành, biểu mẫu nhập số liệu phân quyền an toàn, thẻ tình huống An toàn mạng (${cyberCodesLabel} – CV 6206/BGDĐT-GDPT) và Rubric đánh giá NLS (CV 3456) – GD AI (QĐ 2422) – ATM (CV 6206).`,
       ]
     : [
         `SGK, SGV ${chapter.bookTitle} (Bộ Kết nối tri thức với cuộc sống).`,
         'Bài giảng điện tử (PowerPoint/Canva), máy chiếu, video thực tế về ứng dụng công nghệ số & AI trong sản xuất.',
-        cyberSafetyIntegration
-          ? `Hệ thống Phiếu học tập số (Google Docs/Padlet/QR luyện tập), bộ câu hỏi trắc nghiệm củng cố, tình huống Đúng/Sai, phiếu kiểm chứng AI và tình huống thực tế về An toàn mạng (${cyberCodesLabel} – CV 6206/BGDĐT-GDPT).`
-          : 'Hệ thống Phiếu học tập số (Google Docs/Padlet/QR luyện tập), bộ câu hỏi trắc nghiệm củng cố, tình huống Đúng/Sai và phiếu kiểm chứng kết quả AI.',
+        `Hệ thống Phiếu học tập số phân quyền nhóm (Google Docs/Padlet/QR luyện tập), bộ câu hỏi trắc nghiệm củng cố, tình huống Đúng/Sai, phiếu kiểm chứng AI trong 5 phút và thẻ tình huống giả định An toàn mạng (${cyberCodesLabel} – CV 6206/BGDĐT-GDPT).`,
       ];
 
   const studentMaterials = isPractical
     ? [
-        `SGK ${chapter.bookTitle}, vở ghi chép, điện thoại/máy tính bảng (nếu GV cho phép) để chụp ảnh quy trình, nhập bảng số liệu thực hành.`,
+        `SGK ${chapter.bookTitle}, vở ghi chép, điện thoại/máy tính bảng (nếu GV cho phép) để chụp ảnh mẫu vật quy trình (không chụp rõ mặt bạn khi chưa xin phép) và nhập bảng số liệu thực hành an toàn.`,
         'Chuẩn bị mẫu vật/nguyên liệu theo phân công nhóm trước buổi học và trang phục gọn gàng, an toàn.',
       ]
     : [
         `SGK ${chapter.bookTitle}, vở ghi chép, thiết bị học tập kết nối mạng (theo hướng dẫn của GV).`,
-        cyberSafetyIntegration
-          ? `Đọc trước nội dung bài học, sưu tầm 01 ví dụ thực tế ứng dụng công nghệ số/AI hoặc tình huống an toàn thông tin liên quan đến "${cleanTitle}" tại địa phương.`
-          : 'Đọc trước nội dung bài học, sưu tầm hình ảnh hoặc ví dụ thực tế ứng dụng công nghệ số/AI tại địa phương.',
+        `Đọc trước nội dung bài học, sưu tầm 01 ví dụ thực tế ứng dụng công nghệ số/AI hoặc tình huống an toàn thông tin liên quan đến "${cleanTitle}" tại địa phương (đảm bảo ẩn danh, không đưa thông tin cá nhân).`,
       ];
 
   // Pick practice MCQs distributed per lesson
@@ -1236,23 +888,21 @@ function buildLessonPlan(
   // Warmup prompt
   const firstQuestion = chapter.questions[lessonIndex % Math.max(1, chapter.questions.length)];
   const warmupPrompt = firstQuestion
-    ? `GV trình chiếu hình ảnh/video thực tế tại ${domainCtx.localPracticeExample} (kèm tình huống ứng dụng công nghệ số & AI) liên quan đến ${cleanTitle} và đặt câu hỏi gợi mở: "${firstQuestion.question}" HS quan sát, huy động kiến thức nền và nêu nhận định ban đầu để dẫn dắt vào bài mới. [Tích hợp NLS: 1.1.NC1a | GD AI: Mạch 1 – Tư duy lấy con người làm trung tâm${cyberSafetyIntegration ? ` | ATM 6206: ${cyberCodesLabel}` : ''}]`
-    : `GV trình chiếu hình ảnh thực tiễn về ${cleanTitle} và câu chuyện ứng dụng công nghệ số/AI trong ${domainLabel.toLowerCase()}, yêu cầu HS trả lời nhanh: Tại sao cần áp dụng đúng kỹ thuật này và công nghệ số/AI có thể hỗ trợ con người khâu nào? [Tích hợp NLS: 1.1.NC1a | GD AI: Mạch 1${cyberSafetyIntegration ? ` | ATM 6206: ${cyberCodesLabel}` : ''}]`;
+    ? `GV trình chiếu hình ảnh/video thực tế tại ${domainCtx.localPracticeExample} (kèm tình huống ứng dụng công nghệ số & AI) liên quan đến ${cleanTitle} và đặt câu hỏi gợi mở: "${firstQuestion.question}" HS quan sát, huy động kiến thức nền và nêu nhận định ban đầu để dẫn dắt vào bài mới. [Tích hợp NLS: 1.1.NC1a | GD AI: Mạch 1 – Tư duy lấy con người làm trung tâm | ATM 6206: ${cyberCodesLabel}]`
+    : `GV trình chiếu hình ảnh thực tiễn về ${cleanTitle} và câu chuyện ứng dụng công nghệ số/AI trong ${domainLabel.toLowerCase()}, yêu cầu HS trả lời nhanh: Tại sao cần áp dụng đúng kỹ thuật này và công nghệ số/AI có thể hỗ trợ con người khâu nào? [Tích hợp NLS: 1.1.NC1a | GD AI: Mạch 1 | ATM 6206: ${cyberCodesLabel}]`;
 
   // Application task
-  const cyberAppSuffix = cyberSafetyIntegration
-    ? ` Đồng thời đính kèm mục kiểm tra An toàn mạng (${cyberCodesLabel} – CV 6206/BGDĐT-GDPT): ${cyberSafetyIntegration.expectedEvidence}`
-    : '';
+  const cyberAppSuffix = ` Đồng thời đính kèm minh chứng An toàn mạng (${cyberCodesLabel} – CV 6206/BGDĐT-GDPT): ${cyberSafetyIntegration.scenario.expectedEvidence}`;
   const applicationTask = applicationTf
-    ? `Phân tích tình huống thực tiễn (Câu hỏi Đúng/Sai gắn với ${chapter.chapterNumber}); đồng thời 8 nhóm (Nhóm 1 – Nhóm 8) tiếp tục phối hợp phác thảo sơ đồ ý tưởng 1 giải pháp số/AI hỗ trợ "${cleanTitle}" tại địa phương (nêu rõ dữ liệu đầu vào – cách AI xử lý – con người kiểm soát & tiêu chí đạo đức AI), nộp báo cáo số (1 trang A4/infographic) vào tiết học sau.${cyberAppSuffix} [Tích hợp NLS: 3.1.NC1a, 5.2.NC1a, 6.2.NC1a | GD AI: Mạch 2, 4${cyberSafetyIntegration ? ` | ATM 6206: ${cyberCodesLabel}` : ''}]`
-    : `8 nhóm (Nhóm 1 – Nhóm 8) tìm hiểu một mô hình thực tế tại địa phương liên quan đến "${cleanTitle}", thiết kế 01 infographic số đề xuất quy trình áp dụng kết hợp công nghệ số/AI (chỉ rõ dữ liệu cảm biến/ảnh đầu vào, khuyến nghị kỹ thuật và bước kiểm chứng khoa học của con người).${cyberAppSuffix} [Tích hợp NLS: 3.1.NC1a, 6.2.NC1a | GD AI: Mạch 2, 4${cyberSafetyIntegration ? ` | ATM 6206: ${cyberCodesLabel}` : ''}]`;
+    ? `Phân tích tình huống thực tiễn (Câu hỏi Đúng/Sai gắn với ${chapter.chapterNumber}); đồng thời 8 nhóm (Nhóm 1 – Nhóm 8) tiếp tục phối hợp phác thảo sơ đồ ý tưởng 1 giải pháp số/AI hỗ trợ "${cleanTitle}" tại địa phương (nêu rõ dữ liệu đầu vào – cách AI xử lý – con người kiểm soát & tiêu chí đạo đức AI), nộp báo cáo số phân quyền đúng nhóm (1 trang A4/infographic) vào tiết học sau.${cyberAppSuffix} [Tích hợp NLS: 3.1.NC1a, 5.2.NC1a, 6.2.NC1a | GD AI: Mạch 2, 4 | ATM 6206: ${cyberCodesLabel}]`
+    : `8 nhóm (Nhóm 1 – Nhóm 8) tìm hiểu một mô hình thực tế tại địa phương liên quan đến "${cleanTitle}", thiết kế 01 infographic số đề xuất quy trình áp dụng kết hợp công nghệ số/AI (chỉ rõ dữ liệu cảm biến/ảnh đầu vào, khuyến nghị kỹ thuật, nguồn trích dẫn Creative Commons và bước kiểm chứng khoa học của con người).${cyberAppSuffix} [Tích hợp NLS: 3.1.NC1a, 6.2.NC1a | GD AI: Mạch 2, 4 | ATM 6206: ${cyberCodesLabel}]`;
 
   // Structured AI + Digital Competency mini-activity
   const aiPracticeActivity = {
     title: `Hoạt động 2.${knowledgeActivities.length + 1}: Thực hành tích hợp Năng lực số (CV 3456) & Giáo dục AI (QĐ 2422) theo 8 nhóm`,
     promptTemplate: `"Đóng vai kỹ sư ${domainLabel.toLowerCase()}, hãy lập bảng so sánh ngắn gọn các yếu tố kỹ thuật trọng tâm của bài '${cleanTitle}' (${chapter.chapterNumber}, SGK Công nghệ ${chapter.grade} Kết nối tri thức) và nêu 2 lưu ý sai sót thường gặp trong thực tế tại Việt Nam."`,
-    verificationRule: `Cả 8 nhóm đối chiếu từng ý do AI tạo ra với ${domainCtx.officialSource}, gạch chân ít nhất 01 điểm cần chỉnh sửa hoặc bổ sung số liệu chính xác, ghi chú rõ nguồn kiểm chứng (thực hiện Mạch 2 – Đạo đức AI & Mã 1.2.NC1a, 6.2.NC1a).`,
-    expectedProduct: `08 Phiếu kiểm chứng AI của 8 nhóm (bản số trên Google Docs/Padlet hoặc bảng phụ) kèm sơ đồ 3 khối của giải pháp AI gợi ý (Đầu vào → Xử lý AI → Quyết định của con người).`,
+    verificationRule: `Cả 8 nhóm thực hành quy trình kiểm chứng kết quả AI trong 5 phút (ATM7): không nhập tên/dữ liệu cá nhân HS hay hộ dân vào AI; đối chiếu từng ý do AI tạo ra với nguồn độc lập (${domainCtx.officialSource}, không dùng AI khác kiểm tra AI), gạch chân ít nhất 01 điểm cần chỉnh sửa hoặc bổ sung số liệu chính xác, ghi rõ nguồn gốc thực và chú thích phần dùng AI (Mạch 2 – Đạo đức AI & Mã 1.2.NC1a, 6.2.NC1c).`,
+    expectedProduct: `08 Phiếu kiểm chứng AI trong 5 phút của 8 nhóm (bản số phân quyền đúng nhóm trên Google Docs/Padlet hoặc bảng phụ) kèm sơ đồ 3 khối giải pháp AI (Đầu vào → Xử lý AI → Quyết định kiểm soát của con người).`,
   };
 
   // Worksheet tasks synchronized with detailed knowledge activities
@@ -1261,27 +911,23 @@ function buildLessonPlan(
       `Phiếu học tập số ${idx + 1} (${act.activityCode} – NLS ${act.nlsCodes}): ${act.guidingQuestions[0]} | ${act.guidingQuestions[1]}`
   );
   worksheetTasks.push(
-    `Phiếu kiểm chứng AI (CV 3456: 1.2.NC1a, 6.2.NC1a | QĐ 2422: Mạch 2, 3): Thực hành đặt câu lệnh có cấu trúc hỏi trợ lý AI về một tình huống của "${cleanTitle}", sau đó đối chiếu với SGK để kiểm chứng tính chính xác và chỉnh sửa lỗi sai (nếu có).`
+    `Phiếu kiểm chứng AI trong 5 phút (CV 3456: 1.2.NC1a, 6.2.NC1c | QĐ 2422: Mạch 2, 3 | ATM7): Đặt câu lệnh có cấu trúc hỏi trợ lý AI về một tình huống của "${cleanTitle}" (không nhập dữ liệu cá nhân), sau đó đối chiếu với SGK để kiểm chứng và ghi nguồn gốc thực.`
   );
   worksheetTasks.push(
     `Phiếu thiết kế ý tưởng AI (CV 3456: 3.1.NC1a, 5.2.NC1a | QĐ 2422: Mạch 1, 4): Phác thảo luồng dữ liệu cho một ứng dụng AI hỗ trợ "${cleanTitle}" (${domainCtx.sensorExample} → Mô hình AI → Cảnh báo cho người sản xuất).`
   );
-  if (cyberSafetyIntegration) {
-    worksheetTasks.push(
-      `Phiếu xử lí tình huống An toàn mạng (CV 6206/BGDĐT-GDPT · ${cyberCodesLabel}): ${cyberSafetyIntegration.scenarioTitle}. Nhiệm vụ: ${cyberSafetyIntegration.groupTask}`
-    );
-  }
+  worksheetTasks.push(
+    `Phiếu xử lí tình huống An toàn mạng toàn diện (CV 6206/BGDĐT-GDPT · ${cyberCodesLabel}): ${cyberSafetyIntegration.scenario.title}. Điểm quyết định: ${cyberSafetyIntegration.scenario.decisionPoint} | Nhiệm vụ 8 nhóm: ${cyberSafetyIntegration.scenario.groupTask}`
+  );
 
   const digitalAiRubric = [
-    'Mức Tốt (CV 3456 & QĐ 2422): Khai thác đúng nguồn chính thống (1.1.NC1a, 1.2.NC1a), đặt prompt rõ ràng, tự kiểm chứng và phát hiện được sai lệch của AI, trích dẫn minh bạch và phác thảo được luồng hệ thống AI lấy con người làm trung tâm.',
-    'Mức Đạt: Biết sử dụng công cụ số hợp tác nhóm (2.4.NC1a) và tạo sản phẩm số (3.1.NC1a); sử dụng AI có đối chiếu SGK dưới sự hướng dẫn của GV, không sao chép nguyên văn.',
+    'Mức Tốt (CV 3456 & QĐ 2422): Khai thác đúng nguồn chính thống (1.1.NC1a, 1.2.NC1a), đặt prompt rõ ràng, tự kiểm chứng AI trong 5 phút và phát hiện được sai lệch, trích dẫn minh bạch và phác thảo được luồng hệ thống AI lấy con người làm trung tâm.',
+    'Mức Đạt: Biết sử dụng công cụ số hợp tác nhóm văn minh (2.4.NC1a) và tạo sản phẩm số có nguồn (3.1.NC1a); sử dụng AI có đối chiếu SGK dưới sự hướng dẫn của GV, không sao chép nguyên văn.',
     'Mức Cần cố gắng: Còn phụ thuộc vào kết quả AI chưa kiểm chứng hoặc chưa tuân thủ quy tắc an toàn dữ liệu và trích dẫn nguồn (cần GV hướng dẫn củng cố Mã 1.2.NC1a & 4.2.NC1a).',
+    ...cyberSafetyIntegration.rubricLevels.map(
+      (rl) => `An toàn mạng toàn diện (CV 6206 · ${cyberCodesLabel}) – ${rl.level}: ${rl.descriptor}`
+    ),
   ];
-  if (cyberSafetyIntegration) {
-    digitalAiRubric.push(
-      `Tiêu chí Giáo dục An toàn mạng toàn diện (CV 6206/BGDĐT-GDPT · Bảng 1.3 – ${cyberCodesLabel}): ${cyberSafetyIntegration.expectedEvidence}`
-    );
-  }
 
   return {
     id: `${chapter.id}-lesson-${lessonIndex + 1}`,
@@ -1315,9 +961,11 @@ function buildLessonPlan(
 }
 
 function buildLessonPlanPlainText(plan: BuiltLessonPlan): string {
+  const cyber = plan.cyberSafetyIntegration;
+  const cyberCodesLabel = cyber.items.map((it) => it.code).join(', ');
   const lines: string[] = [
     `KẾ HOẠCH BÀI DẠY (CHUẨN CÔNG VĂN 5512/BGDĐT-GDTrH)`,
-    `Tích hợp Năng lực số theo Công văn số 3456/BGDĐT-GDPT ngày 27/06/2025 & Khung nội dung giáo dục AI theo Quyết định số 2422/QĐ-BGDĐT ngày 18/08/2026 của Bộ GD&ĐT`,
+    `Tích hợp Năng lực số (CV 3456/BGDĐT-GDPT ngày 27/06/2025), Khung nội dung giáo dục AI (QĐ 2422/QĐ-BGDĐT ngày 18/08/2026) & Giáo dục An toàn mạng toàn diện (CV 6206/BGDĐT-GDPT ngày 14/09/2026)`,
     `Môn học: Công nghệ ${plan.chapter.grade} (${plan.domainLabel}) – Bộ sách Kết nối tri thức với cuộc sống`,
     `${plan.chapter.chapterNumber}: ${plan.chapter.chapterTitle}`,
     `TÊN BÀI DẠY: ${plan.cleanLessonTitle.toUpperCase()}`,
@@ -1338,6 +986,13 @@ function buildLessonPlanPlainText(plan: BuiltLessonPlan): string {
     `   d) Giáo dục Trí tuệ nhân tạo tích hợp (theo Quyết định số 2422/QĐ-BGDĐT ngày 18/08/2026 – Cấp THPT):`,
     ...plan.aiEducationStrands.map(
       (ai) => `      - ${ai.strandCode} – ${ai.strandName} (${ai.activityRef}): ${ai.integrationContent}`
+    ),
+    `   e) Giáo dục An toàn mạng toàn diện tích hợp (theo Công văn số 6206/BGDĐT-GDPT ngày 14/09/2026 – ${cyberCodesLabel}):`,
+    `      - Mục tiêu tích hợp (Bậc NC1): ${cyber.integratedObjective}`,
+    `      - Chủ đề tích hợp: ${cyber.themeLabel}`,
+    ...cyber.items.map(
+      (it) =>
+        `      - [${it.code} | NC1: ${it.nc1Codes}] ${it.name} (${it.activityRef}): ${it.lessonIntegration} (Minh chứng: ${it.assessmentEvidence})`
     ),
     `3. Về phẩm chất:`,
     ...plan.qualities.map((item) => `   - ${item}`),
@@ -1389,6 +1044,15 @@ function buildLessonPlanPlainText(plan: BuiltLessonPlan): string {
     `     - Gợi ý câu lệnh (Prompt): ${plan.aiPracticeActivity.promptTemplate}`,
     `     - Quy tắc kiểm chứng & Đạo đức AI: ${plan.aiPracticeActivity.verificationRule}`,
     `     - Sản phẩm dự kiến: ${plan.aiPracticeActivity.expectedProduct}`,
+    ``,
+    `   * Hoạt động thực hành & Xử lí tình huống An toàn mạng toàn diện (CV 6206 · Mẫu 6 thành phần): ${cyber.scenario.title}`,
+    `     - Phạm vi & Mã tích hợp: ${cyber.scenario.appliedScope}`,
+    `     - Bối cảnh giả định an toàn tâm lí: ${cyber.scenario.context}`,
+    `     - Điểm quyết định: ${cyber.scenario.decisionPoint}`,
+    `     - Nhiệm vụ thảo luận 8 nhóm: ${cyber.scenario.groupTask}`,
+    `     - Hành vi kì vọng: ${cyber.scenario.expectedBehavior}`,
+    `     - Sản phẩm / Minh chứng đánh giá ATM: ${cyber.scenario.expectedEvidence}`,
+    `     - Lưu ý cho GV (An toàn tâm lí & bảo vệ dữ liệu): ${cyber.scenario.teacherNote}`,
     ...(plan.matchedGlossary.length > 0
       ? [
           `   * Hệ thống thuật ngữ SGK trọng tâm:`,
@@ -1396,13 +1060,13 @@ function buildLessonPlanPlainText(plan: BuiltLessonPlan): string {
         ]
       : []),
     ``,
-    `3. Hoạt động 3: Luyện tập (10 phút) [Tích hợp NLS: 4.2.NC1a, 5.2.NC1a]`,
+    `3. Hoạt động 3: Luyện tập (10 phút) [Tích hợp NLS: 4.2.NC1a, 5.2.NC1a | ATM 6206: ${cyberCodesLabel}]`,
     ...plan.practiceMcqs.map(
       (q, i) =>
         `   Câu ${i + 1}: ${q.question}\n   A. ${q.options[0]} | B. ${q.options[1]} | C. ${q.options[2]} | D. ${q.options[3]}\n   -> Đáp án: ${OPTION_LABELS[q.correctIndex]} (${q.explanation})`
     ),
     ``,
-    `4. Hoạt động 4: Vận dụng và mở rộng (5 phút) [Tích hợp NLS: 3.1.NC1a, 6.2.NC1a | GD AI: Mạch 2, 4]`,
+    `4. Hoạt động 4: Vận dụng và mở rộng (5 phút) [Tích hợp NLS: 3.1.NC1a, 6.2.NC1a | GD AI: Mạch 2, 4 | ATM 6206: ${cyberCodesLabel}]`,
     `   - Nhiệm vụ: ${plan.applicationTask}`,
     ...(plan.applicationTf
       ? [
@@ -1413,11 +1077,15 @@ function buildLessonPlanPlainText(plan: BuiltLessonPlan): string {
         ]
       : []),
     ``,
-    `IV. HỒ SƠ DẠY HỌC (PHIẾU HỌC TẬP & TIÊU CHÍ ĐÁNH GIÁ NLS – AI)`,
+    `IV. HỒ SƠ DẠY HỌC (PHIẾU HỌC TẬP, RUBRIC NLS – AI – ATM & BẢO VỆ DỮ LIỆU HS)`,
     `1. Phiếu học tập:`,
     ...plan.worksheetTasks.map((t) => `   - ${t}`),
-    `2. Tiêu chí đánh giá tích hợp Năng lực số (CV 3456) & Giáo dục AI (QĐ 2422):`,
+    `2. Tiêu chí đánh giá tích hợp Năng lực số (CV 3456), Giáo dục AI (QĐ 2422) & An toàn mạng toàn diện (CV 6206):`,
     ...plan.digitalAiRubric.map((r) => `   - ${r}`),
+    `3. Lưu ý An toàn tâm lí, 6 Quy tắc bảo vệ dữ liệu học sinh (Luật 91/2025/QH15) & Kênh hỗ trợ sự cố số 3 mức:`,
+    ...STUDENT_DATA_PROTECTION_RULES.map((rule) => `   - ${rule}`),
+    `   * Chuỗi tìm kiếm hỗ trợ sự cố số 3 mức (Tổng đài quốc gia bảo vệ trẻ em 111 – miễn phí 24/7 | Công an 113):`,
+    ...INCIDENT_SUPPORT_LEVELS.map((lv) => `   - ${lv}`),
   ];
 
   return lines.join('\n');
@@ -1444,6 +1112,20 @@ function buildSingleLessonHtmlFragment(plan: BuiltLessonPlan, isFirst: boolean):
         <td style="border:1px solid #94a3b8; padding:5pt; font-weight:bold;">${escapeHtml(ai.strandName)}</td>
         <td style="border:1px solid #94a3b8; padding:5pt;">${escapeHtml(ai.integrationContent)}</td>
         <td style="border:1px solid #94a3b8; padding:5pt; text-align:center;">${escapeHtml(ai.activityRef)}</td>
+      </tr>`
+    )
+    .join('');
+
+  const cyber = plan.cyberSafetyIntegration;
+  const cyberCodesLabel = cyber.items.map((it) => it.code).join(', ');
+  const cyberTableRows = cyber.items
+    .map(
+      (it) => `
+      <tr>
+        <td style="border:1px solid #94a3b8; padding:5pt; font-weight:bold; color:#9f1239; white-space:nowrap;">${escapeHtml(it.code)}<br/><span style="font-weight:normal; font-size:9pt; color:#475569;">(${escapeHtml(it.nc1Codes)})</span></td>
+        <td style="border:1px solid #94a3b8; padding:5pt; font-weight:bold;">${escapeHtml(it.name)}</td>
+        <td style="border:1px solid #94a3b8; padding:5pt;">${escapeHtml(it.lessonIntegration)}</td>
+        <td style="border:1px solid #94a3b8; padding:5pt; text-align:center;">${escapeHtml(it.activityRef)}</td>
       </tr>`
     )
     .join('');
@@ -1622,7 +1304,7 @@ function buildSingleLessonHtmlFragment(plan: BuiltLessonPlan, isFirst: boolean):
         KẾ HOẠCH BÀI DẠY (THEO CÔNG VĂN 5512/BGDĐT-GDTrH)
       </p>
       <p style="margin:2pt 0 4pt 0; font-size:10pt; color:#3730a3; font-weight:bold;">
-        Tích hợp Năng lực số (CV 3456/BGDĐT-GDPT ngày 27/06/2025) &amp; Khung Giáo dục AI (QĐ 2422/QĐ-BGDĐT ngày 18/08/2026)
+        Tích hợp Năng lực số (CV 3456/BGDĐT-GDPT · 27/06/2025), Giáo dục AI (QĐ 2422/QĐ-BGDĐT · 18/08/2026) &amp; Giáo dục An toàn mạng toàn diện (CV 6206/BGDĐT-GDPT · 14/09/2026)
       </p>
       <h2 style="margin:4pt 0; font-size:14.5pt; color:#064e3b; text-transform:uppercase;">
         ${escapeHtml(plan.cleanLessonTitle)}
@@ -1681,6 +1363,22 @@ function buildSingleLessonHtmlFragment(plan: BuiltLessonPlan, isFirst: boolean):
       </tbody>
     </table>
 
+    <p style="margin:4pt 0 4pt 12pt;"><em>e) Nội dung Giáo dục An toàn mạng toàn diện tích hợp (theo Công văn số 6206/BGDĐT-GDPT ngày 14/09/2026 của Bộ GD&amp;ĐT – ${escapeHtml(cyberCodesLabel)} · Bậc NC1):</em></p>
+    <p style="margin:0 0 4pt 12pt; font-size:10.5pt;"><strong>Mục tiêu tích hợp ATM:</strong> ${escapeHtml(cyber.integratedObjective)}</p>
+    <table style="width:100%; border-collapse:collapse; margin-bottom:8pt; font-size:10.5pt;">
+      <thead>
+        <tr style="background-color:#fff1f2;">
+          <th style="border:1px solid #94a3b8; padding:5pt; width:17%; text-align:left;">Mã ATM / NC1</th>
+          <th style="border:1px solid #94a3b8; padding:5pt; width:24%; text-align:left;">Nhóm nội dung cốt lõi</th>
+          <th style="border:1px solid #94a3b8; padding:5pt; width:45%; text-align:left;">Nội dung tích hợp gắn với bài học</th>
+          <th style="border:1px solid #94a3b8; padding:5pt; width:14%; text-align:center;">Hoạt động</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${cyberTableRows}
+      </tbody>
+    </table>
+
     <p style="margin:4pt 0 2pt 0;"><strong>3. Về phẩm chất:</strong></p>
     <ul style="margin:0 0 8pt 0; padding-left:18pt;">
       ${plan.qualities.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}
@@ -1717,24 +1415,45 @@ function buildSingleLessonHtmlFragment(plan: BuiltLessonPlan, isFirst: boolean):
       <p style="margin:0;"><strong>Sản phẩm dự kiến:</strong> ${escapeHtml(plan.aiPracticeActivity.expectedProduct)}</p>
     </div>
 
+    <div style="background-color:#fff1f2; border:1px solid #fda4af; padding:8pt; margin:8pt 0; font-size:11pt;">
+      <p style="margin:0 0 4pt 0; font-weight:bold; color:#9f1239;">
+        Hoạt động 2.${plan.knowledgeActivities.length + 2}: Thực hành &amp; Xử lí tình huống An toàn mạng toàn diện (CV 6206/BGDĐT-GDPT · Mẫu 6 thành phần) — ${escapeHtml(cyber.scenario.title)}
+      </p>
+      <p style="margin:0 0 3pt 0;"><strong>Phạm vi &amp; Mã tích hợp:</strong> ${escapeHtml(cyber.scenario.appliedScope)}</p>
+      <p style="margin:0 0 3pt 0;"><strong>Bối cảnh giả định an toàn tâm lí:</strong> ${escapeHtml(cyber.scenario.context)}</p>
+      <p style="margin:0 0 3pt 0;"><strong>Điểm quyết định:</strong> ${escapeHtml(cyber.scenario.decisionPoint)}</p>
+      <p style="margin:0 0 3pt 0;"><strong>Nhiệm vụ thảo luận 8 nhóm:</strong> ${escapeHtml(cyber.scenario.groupTask)}</p>
+      <p style="margin:0 0 3pt 0;"><strong>Hành vi kì vọng:</strong> ${escapeHtml(cyber.scenario.expectedBehavior)}</p>
+      <p style="margin:0 0 3pt 0;"><strong>Sản phẩm / Minh chứng đánh giá ATM:</strong> ${escapeHtml(cyber.scenario.expectedEvidence)}</p>
+      <p style="margin:0; font-style:italic; color:#881337;"><strong>Lưu ý cho GV:</strong> ${escapeHtml(cyber.scenario.teacherNote)}</p>
+    </div>
+
     ${glossaryHtml}
 
-    <p style="margin:6pt 0 3pt 0; font-weight:bold;">C. Hoạt động 3: Luyện tập (10 phút) — <em>Tích hợp NLS: 4.2.NC1a, 5.2.NC1a</em></p>
+    <p style="margin:6pt 0 3pt 0; font-weight:bold;">C. Hoạt động 3: Luyện tập (10 phút) — <em>Tích hợp NLS: 4.2.NC1a, 5.2.NC1a | ATM 6206: ${escapeHtml(cyberCodesLabel)}</em></p>
     <p style="margin:0 0 4pt 0;"><em>GV tổ chức cho HS hoàn thành nhanh bộ câu hỏi trắc nghiệm củng cố (trên phiếu hoặc hệ thống luyện đề trực tuyến):</em></p>
     ${mcqHtml}
 
-    <p style="margin:6pt 0 3pt 0; font-weight:bold;">D. Hoạt động 4: Vận dụng và mở rộng (5 phút) — <em>Tích hợp NLS: 3.1.NC1a, 6.2.NC1a | GD AI: Mạch 2, 4</em></p>
+    <p style="margin:6pt 0 3pt 0; font-weight:bold;">D. Hoạt động 4: Vận dụng và mở rộng (5 phút) — <em>Tích hợp NLS: 3.1.NC1a, 6.2.NC1a | GD AI: Mạch 2, 4 | ATM 6206: ${escapeHtml(cyberCodesLabel)}</em></p>
     <p style="margin:0 0 4pt 0;"><strong>Nhiệm vụ giao về nhà:</strong> ${escapeHtml(plan.applicationTask)}</p>
     ${tfHtml}
 
-    <h3 style="margin:10pt 0 4pt 0; font-size:12.5pt; color:#065f46; text-transform:uppercase;">IV. HỒ SƠ DẠY HỌC (PHIẾU HỌC TẬP &amp; RUBRIC ĐÁNH GIÁ NLS – AI)</h3>
+    <h3 style="margin:10pt 0 4pt 0; font-size:12.5pt; color:#065f46; text-transform:uppercase;">IV. HỒ SƠ DẠY HỌC (PHIẾU HỌC TẬP, RUBRIC NLS – AI – ATM &amp; AN TOÀN DỮ LIỆU HS)</h3>
     <p style="margin:4pt 0 2pt 0;"><strong>1. Phiếu học tập gợi ý:</strong></p>
     <ul style="margin:0 0 6pt 0; padding-left:18pt;">
       ${plan.worksheetTasks.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}
     </ul>
-    <p style="margin:4pt 0 2pt 0;"><strong>2. Tiêu chí đánh giá tích hợp Năng lực số (CV 3456) &amp; Giáo dục AI (QĐ 2422):</strong></p>
+    <p style="margin:4pt 0 2pt 0;"><strong>2. Tiêu chí đánh giá tích hợp Năng lực số (CV 3456), Giáo dục AI (QĐ 2422) &amp; An toàn mạng toàn diện (CV 6206):</strong></p>
     <ul style="margin:0 0 6pt 0; padding-left:18pt;">
       ${plan.digitalAiRubric.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}
+    </ul>
+    <p style="margin:4pt 0 2pt 0;"><strong>3. Lưu ý An toàn tâm lí, 6 Quy tắc bảo vệ dữ liệu học sinh (Luật 91/2025/QH15) &amp; Kênh hỗ trợ sự cố số 3 mức:</strong></p>
+    <ul style="margin:0 0 4pt 0; padding-left:18pt; font-size:10.5pt;">
+      ${STUDENT_DATA_PROTECTION_RULES.map((rule) => `<li>${escapeHtml(rule)}</li>`).join('')}
+    </ul>
+    <p style="margin:3pt 0 2pt 0; font-size:10.5pt;"><strong>Chuỗi tìm kiếm hỗ trợ sự cố số 3 mức (Tổng đài quốc gia bảo vệ trẻ em 111 – miễn phí 24/7 | Công an 113):</strong></p>
+    <ul style="margin:0 0 6pt 0; padding-left:18pt; font-size:10.5pt;">
+      ${INCIDENT_SUPPORT_LEVELS.map((lv) => `<li>${escapeHtml(lv)}</li>`).join('')}
     </ul>
     <p style="margin:6pt 0 0 0; font-style:italic; color:#475569;">Rút kinh nghiệm sau tiết dạy: ..............................................................................................................</p>
   </div>`;
@@ -1794,6 +1513,7 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
 }) => {
   const isKhbdDownloadBlockedForTrial = Boolean(currentUser && (isFreeTrialTier || !canDownloadKhbd));
   const [expandedPlanId, setExpandedPlanId] = useState<string | null>(null);
+  const [showCyberFramework, setShowCyberFramework] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [downloadedId, setDownloadedId] = useState<string | null>(null);
 
@@ -1860,21 +1580,21 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
   const handleDownloadSinglePlan = (plan: BuiltLessonPlan) => {
     if (
       !ensureDownloadPermission(
-        'Vui lòng đăng nhập tài khoản để tải Kế hoạch bài dạy (KHBD chuẩn CV 5512 – Tích hợp NLS & AI) dạng Word (.doc)!'
+        'Vui lòng đăng nhập tài khoản để tải Kế hoạch bài dạy (KHBD chuẩn CV 5512 – Tích hợp NLS, AI & An toàn mạng) dạng Word (.docx)!'
       )
     ) {
       return;
     }
-    const docTitle = `KHBD LỚP ${plan.chapter.grade} (TÍCH HỢP NLS 3456 & AI 2422) - ${plan.cleanLessonTitle}`;
+    const docTitle = `KHBD LỚP ${plan.chapter.grade} (TÍCH HỢP NLS 3456 · AI 2422 · ATM 6206) - ${plan.cleanLessonTitle}`;
     const html = buildKhbdWordDocument([plan], docTitle);
-    const filename = `KHBD_5512_NLS3456_AI2422_Cong_Nghe_${plan.chapter.grade}_${plan.chapter.id.toUpperCase()}_Bai_${plan.lessonIndex + 1}.doc`;
+    const filename = `KHBD_5512_NLS3456_AI2422_ATM6206_Cong_Nghe_${plan.chapter.grade}_${plan.chapter.id.toUpperCase()}_Bai_${plan.lessonIndex + 1}.docx`;
     downloadHtmlAsDocx(html, filename);
     trackDocumentDownload({
       fileName: filename,
-      documentTitle: `KHBD Lớp ${plan.chapter.grade} (NLS 3456 & AI 2422) - ${plan.cleanLessonTitle}`,
+      documentTitle: `KHBD Lớp ${plan.chapter.grade} (NLS 3456 · AI 2422 · ATM 6206) - ${plan.cleanLessonTitle}`,
       category: getTrackCategory(),
-      categoryLabel: `KHBD CV 5512 · NLS 3456 · AI 2422 (Lớp ${plan.chapter.grade})`,
-      modeLabel: 'Kế hoạch bài dạy chi tiết tích hợp NLS & AI (.doc)',
+      categoryLabel: `KHBD CV 5512 · NLS 3456 · AI 2422 · ATM 6206 (Lớp ${plan.chapter.grade})`,
+      modeLabel: 'Kế hoạch bài dạy chi tiết tích hợp NLS, AI & An toàn mạng (.docx)',
     });
     setDownloadedId(plan.id);
     setTimeout(() => setDownloadedId(null), 2500);
@@ -1883,21 +1603,21 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
   const handleDownloadChapterPlans = (chapter: ChapterReviewItem, plans: BuiltLessonPlan[]) => {
     if (
       !ensureDownloadPermission(
-        'Vui lòng đăng nhập tài khoản để tải trọn bộ KHBD theo chương dạng Word (.doc)!'
+        'Vui lòng đăng nhập tài khoản để tải trọn bộ KHBD theo chương dạng Word (.docx)!'
       )
     ) {
       return;
     }
-    const docTitle = `KHBD LỚP ${chapter.grade} (NLS 3456 & AI 2422) - ${chapter.chapterNumber}: ${chapter.chapterTitle}`;
+    const docTitle = `KHBD LỚP ${chapter.grade} (NLS 3456 · AI 2422 · ATM 6206) - ${chapter.chapterNumber}: ${chapter.chapterTitle}`;
     const html = buildKhbdWordDocument(plans, docTitle);
-    const filename = `KHBD_5512_NLS3456_AI2422_Cong_Nghe_${chapter.grade}_${chapter.id.toUpperCase()}_Ca_Chuong.doc`;
+    const filename = `KHBD_5512_NLS3456_AI2422_ATM6206_Cong_Nghe_${chapter.grade}_${chapter.id.toUpperCase()}_Ca_Chuong.docx`;
     downloadHtmlAsDocx(html, filename);
     trackDocumentDownload({
       fileName: filename,
-      documentTitle: `KHBD Lớp ${chapter.grade} (NLS 3456 & AI 2422) - ${chapter.chapterNumber}: ${chapter.chapterTitle}`,
+      documentTitle: `KHBD Lớp ${chapter.grade} (NLS 3456 · AI 2422 · ATM 6206) - ${chapter.chapterNumber}: ${chapter.chapterTitle}`,
       category: getTrackCategory(),
-      categoryLabel: `KHBD CV 5512 · NLS 3456 · AI 2422 (Lớp ${chapter.grade})`,
-      modeLabel: `Trọn bộ KHBD chương (${plans.length} bài .doc)`,
+      categoryLabel: `KHBD CV 5512 · NLS 3456 · AI 2422 · ATM 6206 (Lớp ${chapter.grade})`,
+      modeLabel: `Trọn bộ KHBD chương (${plans.length} bài .docx)`,
     });
     setDownloadedId(`chapter-${chapter.id}`);
     setTimeout(() => setDownloadedId(null), 2500);
@@ -1906,7 +1626,7 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
   const handleDownloadAllGradePlans = () => {
     if (
       !ensureDownloadPermission(
-        `Vui lòng đăng nhập tài khoản để tải trọn bộ KHBD Công nghệ Lớp ${activeGrade} (.doc)!`
+        `Vui lòng đăng nhập tài khoản để tải trọn bộ KHBD Công nghệ Lớp ${activeGrade} (.docx)!`
       )
     ) {
       return;
@@ -1914,16 +1634,16 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
     const allPlans = allGradeChapters.flatMap((ch) =>
       ch.lessons.map((raw, idx) => buildLessonPlan(ch, raw, idx))
     );
-    const docTitle = `TRỌN BỘ KHBD (CV 5512 · NLS 3456 · AI 2422) CÔNG NGHỆ LỚP ${activeGrade}`;
+    const docTitle = `TRỌN BỘ KHBD (CV 5512 · NLS 3456 · AI 2422 · ATM 6206) CÔNG NGHỆ LỚP ${activeGrade}`;
     const html = buildKhbdWordDocument(allPlans, docTitle);
-    const filename = `Tron_Bo_KHBD_5512_NLS3456_AI2422_Cong_Nghe_Lop_${activeGrade}.doc`;
+    const filename = `Tron_Bo_KHBD_5512_NLS3456_AI2422_ATM6206_Cong_Nghe_Lop_${activeGrade}.docx`;
     downloadHtmlAsDocx(html, filename);
     trackDocumentDownload({
       fileName: filename,
-      documentTitle: `Trọn bộ KHBD Lớp ${activeGrade} tích hợp NLS 3456 & AI 2422 (${allPlans.length} bài)`,
+      documentTitle: `Trọn bộ KHBD Lớp ${activeGrade} tích hợp NLS 3456, AI 2422 & ATM 6206 (${allPlans.length} bài)`,
       category: getTrackCategory(),
-      categoryLabel: `KHBD CV 5512 · NLS 3456 · AI 2422 (Lớp ${activeGrade})`,
-      modeLabel: `Trọn bộ cả năm Lớp ${activeGrade} (.doc)`,
+      categoryLabel: `KHBD CV 5512 · NLS 3456 · AI 2422 · ATM 6206 (Lớp ${activeGrade})`,
+      modeLabel: `Trọn bộ cả năm Lớp ${activeGrade} (.docx)`,
     });
     setDownloadedId(`grade-all-${activeGrade}`);
     setTimeout(() => setDownloadedId(null), 2500);
@@ -1948,15 +1668,19 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
                 <Bot className="w-3.5 h-3.5" />
                 <span>Khung GD AI · QĐ 2422/QĐ-BGDĐT (18/08/2026)</span>
               </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-rose-50 text-rose-800 border border-rose-200 text-xs font-bold">
+                <ShieldAlert className="w-3.5 h-3.5" />
+                <span>An toàn mạng · CV 6206/BGDĐT-GDPT (14/09/2026)</span>
+              </span>
             </div>
 
             <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">
-              Kho KHBD {bookName} (Lớp {activeGrade}) — Biên Soạn Chi Tiết &amp; Tích Hợp NLS – AI
+              Kho KHBD {bookName} (Lớp {activeGrade}) — Tích Hợp NLS · AI · An Toàn Mạng Toàn Diện
             </h2>
 
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-4xl">
               Gồm <strong>{allGradeChapters.length} chương</strong> ·{' '}
-              <strong>{totalGradeLessons} bài học</strong> (dự kiến ~{totalGradePeriods} tiết) bám sát SGK Kết nối tri thức với cuộc sống. Phần <strong>Hình thành kiến thức mới</strong> được biên soạn chi tiết theo từng tiểu mục (Mục tiêu – Câu hỏi định hướng – Bảng 2 cột tổ chức 4 bước CV 5512 – Nội dung ghi bảng – Giải thích cơ sở khoa học SGK &amp; Thuật ngữ), tích hợp đầy đủ <strong>Năng lực số (CV 3456)</strong> và <strong>Giáo dục AI (QĐ 2422)</strong>.
+              <strong>{totalGradeLessons} bài học</strong> (dự kiến ~{totalGradePeriods} tiết) bám sát SGK Kết nối tri thức với cuộc sống. Phần <strong>Hình thành kiến thức mới</strong> được biên soạn chi tiết theo từng tiểu mục (Mục tiêu – Câu hỏi định hướng – Bảng 2 cột tổ chức 4 bước CV 5512 – Nội dung ghi bảng – Giải thích cơ sở khoa học SGK &amp; Thuật ngữ), tích hợp đồng bộ <strong>Năng lực số (CV 3456)</strong>, <strong>Giáo dục AI (QĐ 2422)</strong> và <strong>Giáo dục An toàn mạng toàn diện (CV 6206 · ATM1–ATM8)</strong>.
             </p>
           </div>
 
@@ -1967,7 +1691,7 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
               title={
                 isKhbdDownloadBlockedForTrial
                   ? 'Gói Trải nghiệm (free) không được tải KHBD — Nhấn để xem nâng cấp VIP'
-                  : `Tải trọn bộ KHBD Lớp ${activeGrade} (.doc)`
+                  : `Tải trọn bộ KHBD Lớp ${activeGrade} (.docx)`
               }
               className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-xs transition-all flex items-center gap-2 cursor-pointer ${
                 isKhbdDownloadBlockedForTrial
@@ -1988,7 +1712,7 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
               ) : (
                 <>
                   <FileDown className="w-4 h-4" />
-                  <span>Tải trọn bộ KHBD Lớp {activeGrade} ({totalGradeLessons} bài .doc)</span>
+                  <span>Tải trọn bộ KHBD Lớp {activeGrade} ({totalGradeLessons} bài .docx)</span>
                 </>
               )}
             </button>
@@ -2000,7 +1724,7 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
             <div className="flex items-start sm:items-center gap-2">
               <Lock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
               <span>
-                <strong>Gói Trải nghiệm (Free · 7 ngày):</strong> Bạn có thể xem trực tuyến toàn bộ KHBD, nhưng <strong>không được tải KHBD (.doc)</strong> (chỉ hỗ trợ tối đa 3 lượt tải tài liệu khác).
+                <strong>Gói Trải nghiệm (Free · 7 ngày):</strong> Bạn có thể xem trực tuyến toàn bộ KHBD, nhưng <strong>không được tải KHBD (.docx)</strong> (chỉ hỗ trợ tối đa 3 lượt tải tài liệu khác).
               </span>
             </div>
             <button
@@ -2013,28 +1737,105 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
           </div>
         )}
 
-        {/* Two Reference Framework Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+        {/* Three Reference Framework Summary Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
           <div className="rounded-xl bg-teal-50/70 border border-teal-200 p-3.5 space-y-1">
             <p className="text-xs font-extrabold text-teal-900 flex items-center gap-1.5">
               <Cpu className="w-4 h-4 text-teal-700 shrink-0" />
-              <span>Tích hợp Năng lực số — CV 3456/BGDĐT-GDPT (27/06/2025)</span>
+              <span>Năng lực số — CV 3456 (27/06/2025)</span>
             </p>
             <p className="text-[11px] text-teal-900/85 leading-relaxed">
-              Gắn mã chỉ báo bậc Nâng cao cấp THPT (<strong>1.1.NC1a – 6.2.NC1a</strong>) trải đều 6 miền: Khai thác dữ liệu · Giao tiếp &amp; hợp tác số · Sáng tạo nội dung số · An toàn không gian mạng · Giải quyết vấn đề · Ứng dụng AI.
+              Gắn mã chỉ báo bậc Nâng cao cấp THPT (<strong>1.1.NC1a – 6.2.NC1c</strong>) trải đều 6 miền theo Thông tư 02/2025/TT-BGDĐT.
             </p>
           </div>
 
           <div className="rounded-xl bg-violet-50/70 border border-violet-200 p-3.5 space-y-1">
             <p className="text-xs font-extrabold text-violet-900 flex items-center gap-1.5">
               <Bot className="w-4 h-4 text-violet-700 shrink-0" />
-              <span>Tích hợp Khung Giáo dục AI — QĐ 2422/QĐ-BGDĐT (18/08/2026)</span>
+              <span>Khung Giáo dục AI — QĐ 2422 (18/08/2026)</span>
             </p>
             <p className="text-[11px] text-violet-900/85 leading-relaxed">
-              Lồng ghép đủ 4 mạch kiến thức cấp THPT: <strong>(1) Tư duy lấy con người làm trung tâm · (2) Đạo đức AI · (3) Kỹ thuật &amp; ứng dụng AI · (4) Thiết kế hệ thống AI</strong> gắn định hướng nghề nghiệp.
+              Lồng ghép đủ 4 mạch cấp THPT: <strong>(1) Lấy con người làm trung tâm · (2) Đạo đức AI · (3) Kỹ thuật AI · (4) Thiết kế hệ thống AI</strong>.
+            </p>
+          </div>
+
+          <div className="rounded-xl bg-rose-50/70 border border-rose-200 p-3.5 space-y-1.5">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xs font-extrabold text-rose-900 flex items-center gap-1.5">
+                <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0" />
+                <span>An toàn mạng — CV 6206 (14/09/2026)</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowCyberFramework((prev) => !prev)}
+                className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 hover:bg-rose-200 text-rose-900 shrink-0 transition-colors cursor-pointer"
+              >
+                {showCyberFramework ? 'Ẩn khung' : 'Xem 8 nhóm ATM'}
+              </button>
+            </div>
+            <p className="text-[11px] text-rose-950/85 leading-relaxed">
+              {GRADE_CYBER_SAFETY_FOCUS[activeGrade]}
             </p>
           </div>
         </div>
+
+        {/* Collapsible 8-Group ATM Reference Matrix & Legal Pillars */}
+        {showCyberFramework && (
+          <div className="rounded-xl bg-rose-50/40 border border-rose-200 p-4 space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rose-200/80 pb-2">
+              <p className="font-extrabold text-rose-950 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-rose-700" />
+                <span>Khung 8 nhóm nội dung An toàn mạng toàn diện (ATM1–ATM8 · CV 6206/BGDĐT-GDPT · Bậc NC1 THPT)</span>
+              </p>
+              <span className="text-[11px] font-bold text-rose-800">
+                Đường dây nóng khẩn cấp: Tổng đài 111 (24/7) · Công an 113
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {CYBER_SAFETY_GROUP_LIST.map((grp) => (
+                <div
+                  key={grp.code}
+                  className="bg-white rounded-lg border border-rose-200/80 p-2.5 space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-extrabold text-rose-800 text-[11px]">{grp.code}</span>
+                    <span className="text-[10px] font-semibold text-slate-500">
+                      TT02: {grp.tt02Codes}
+                    </span>
+                  </div>
+                  <p className="font-bold text-slate-900 text-[11px] leading-snug">
+                    {grp.shortName}
+                  </p>
+                  <p className="text-[11px] text-slate-600 leading-relaxed">{grp.coreContent}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-1">
+              <div className="bg-white rounded-lg border border-slate-200 p-3 space-y-1">
+                <p className="font-bold text-slate-900 text-[11px] uppercase">
+                  Căn cứ pháp lí &amp; chính sách tích hợp (2025–2026)
+                </p>
+                <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-slate-700">
+                  {CYBER_SAFETY_LEGAL_PILLARS.map((item, idx) => (
+                    <li key={idx}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+              <div className="bg-white rounded-lg border border-slate-200 p-3 space-y-1">
+                <p className="font-bold text-rose-900 text-[11px] uppercase">
+                  Chuỗi tìm kiếm hỗ trợ sự cố số 3 mức trong nhà trường
+                </p>
+                <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-slate-700">
+                  {INCIDENT_SUPPORT_LEVELS.map((lv, idx) => (
+                    <li key={idx}>{lv}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-4 text-xs text-slate-600">
           <span className="inline-flex items-center gap-1.5 font-semibold text-indigo-800">
@@ -2047,7 +1848,7 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <BookOpenCheck className="w-3.5 h-3.5 text-amber-600" />
-            Kèm Giải thích chuyên sâu SGK, Thuật ngữ, Phiếu học tập &amp; Rubric
+            Kèm Tình huống ATM 6 thành phần, Rubric NLS–AI–ATM &amp; 6 Quy tắc bảo vệ dữ liệu HS
           </span>
         </div>
       </div>
@@ -2078,7 +1879,7 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
                     <span>•</span>
                     <span>{chapter.pageRef}</span>
                     <span>•</span>
-                    <span>{plans.length} KHBD (Tích hợp NLS 3456 &amp; AI 2422)</span>
+                    <span>{plans.length} KHBD (NLS 3456 · AI 2422 · ATM 6206)</span>
                   </div>
                   <h3 className="text-base sm:text-lg font-extrabold mt-0.5 text-white">
                     {chapter.chapterTitle}
@@ -2091,7 +1892,7 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
                   title={
                     isKhbdDownloadBlockedForTrial
                       ? 'Gói Trải nghiệm (free) không được tải KHBD — Nhấn để nâng cấp VIP'
-                      : 'Tải KHBD cả chương (.doc)'
+                      : 'Tải KHBD cả chương (.docx)'
                   }
                   className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer ${
                     isKhbdDownloadBlockedForTrial
@@ -2112,7 +1913,7 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
                   ) : (
                     <>
                       <Download className="w-3.5 h-3.5" />
-                      <span>Tải KHBD cả chương (.doc)</span>
+                      <span>Tải KHBD cả chương (.docx)</span>
                     </>
                   )}
                 </button>
@@ -2138,6 +1939,13 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-violet-50 text-violet-800 border border-violet-200 text-[11px] font-bold">
                               <Bot className="w-3 h-3" />
                               GD AI 2422
+                            </span>
+                            <span
+                              title={plan.cyberSafetyIntegration.themeLabel}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200 text-[11px] font-bold"
+                            >
+                              <ShieldAlert className="w-3 h-3" />
+                              ATM 6206 ({plan.cyberSafetyIntegration.items.map((it) => it.code).join(' · ')})
                             </span>
                             {plan.isPractical && (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">
@@ -2212,7 +2020,7 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
                             title={
                               isKhbdDownloadBlockedForTrial
                                 ? 'Gói Trải nghiệm (free) không được tải KHBD — Nhấn để nâng cấp VIP'
-                                : 'Tải KHBD dạng Word (.doc)'
+                                : 'Tải KHBD dạng Word (.docx)'
                             }
                             className={`px-3 py-2 rounded-lg text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${
                               isKhbdDownloadBlockedForTrial
@@ -2228,12 +2036,12 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
                             ) : downloadedId === plan.id ? (
                               <>
                                 <Check className="w-3.5 h-3.5 text-emerald-200" />
-                                <span>Đã tải .doc</span>
+                                <span>Đã tải .docx</span>
                               </>
                             ) : (
                               <>
                                 <Download className="w-3.5 h-3.5" />
-                                <span>Tải Word (.doc)</span>
+                                <span>Tải Word (.docx)</span>
                               </>
                             )}
                           </button>
@@ -2368,6 +2176,62 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
                                 </table>
                               </div>
                             </div>
+
+                            {/* I.2e Giáo dục An toàn mạng toàn diện theo CV 6206/BGDĐT-GDPT (14/09/2026) */}
+                            <div className="bg-white rounded-xl border border-rose-200 overflow-hidden">
+                              <div className="bg-rose-50 px-4 py-2.5 border-b border-rose-200 flex flex-wrap items-center justify-between gap-2">
+                                <p className="font-extrabold text-rose-900 text-xs flex items-center gap-1.5">
+                                  <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0" />
+                                  <span>
+                                    2e. Giáo dục An toàn mạng toàn diện tích hợp — Công văn số 6206/BGDĐT-GDPT (14/09/2026 · {plan.cyberSafetyIntegration.themeLabel})
+                                  </span>
+                                </p>
+                              </div>
+                              <div className="px-4 py-2.5 bg-rose-50/35 border-b border-rose-100 text-xs text-slate-800 leading-relaxed space-y-1">
+                                <p>
+                                  <strong className="text-rose-900">Mục tiêu tích hợp (Bậc NC1):</strong>{' '}
+                                  {plan.cyberSafetyIntegration.integratedObjective}
+                                </p>
+                                <p className="text-[11px] text-slate-600">
+                                  <strong>Cơ sở tích hợp tự nhiên:</strong> {plan.cyberSafetyIntegration.rationale}
+                                </p>
+                              </div>
+                              <div className="overflow-x-auto">
+                                <table className="w-full text-left border-collapse text-xs">
+                                  <thead>
+                                    <tr className="bg-slate-50 text-slate-700 border-b border-slate-200">
+                                      <th className="px-3 py-2 font-bold w-36">Mã ATM / NC1</th>
+                                      <th className="px-3 py-2 font-bold w-52">Nhóm nội dung cốt lõi</th>
+                                      <th className="px-3 py-2 font-bold">Nội dung lồng ghép gắn với bài học</th>
+                                      <th className="px-3 py-2 font-bold w-28 text-center">Hoạt động</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-slate-100">
+                                    {plan.cyberSafetyIntegration.items.map((atm, idx) => (
+                                      <tr key={idx} className="hover:bg-rose-50/30">
+                                        <td className="px-3 py-2 align-top whitespace-nowrap">
+                                          <span className="font-extrabold text-rose-800 block">
+                                            {atm.code}
+                                          </span>
+                                          <span className="text-[10px] text-slate-500">
+                                            {atm.nc1Codes}
+                                          </span>
+                                        </td>
+                                        <td className="px-3 py-2 font-semibold text-slate-800 align-top">
+                                          {atm.name}
+                                        </td>
+                                        <td className="px-3 py-2 text-slate-700 align-top">
+                                          {atm.lessonIntegration}
+                                        </td>
+                                        <td className="px-3 py-2 text-center text-rose-700 font-semibold align-top whitespace-nowrap">
+                                          {atm.activityRef}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </div>
                           </section>
 
                           {/* II. THIẾT BỊ DẠY HỌC VÀ HỌC LIỆU */}
@@ -2400,7 +2264,7 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
                           <section className="space-y-4">
                             <h5 className="text-sm font-extrabold text-indigo-900 uppercase flex items-center gap-1.5">
                               <Sparkles className="w-4 h-4 text-indigo-700" />
-                              III. Tiến trình dạy học (4 hoạt động chuẩn CV 5512 tích hợp NLS &amp; AI)
+                              III. Tiến trình dạy học (4 hoạt động chuẩn CV 5512 tích hợp NLS · AI · An toàn mạng)
                             </h5>
 
                             {/* Hoạt động 1 */}
@@ -2606,11 +2470,49 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
                                     <span className="italic">{plan.aiPracticeActivity.promptTemplate}</span>
                                   </p>
                                   <p className="text-xs text-slate-800">
-                                    <strong>Kiểm chứng &amp; Đạo đức AI (Mạch 2 · Mã 1.2.NC1a, 6.2.NC1a):</strong>{' '}
+                                    <strong>Kiểm chứng 5 phút &amp; Đạo đức AI (Mạch 2 · Mã 1.2.NC1a, 6.2.NC1c · ATM7):</strong>{' '}
                                     {plan.aiPracticeActivity.verificationRule}
                                   </p>
                                   <p className="text-xs text-slate-800">
                                     <strong>Sản phẩm học tập:</strong> {plan.aiPracticeActivity.expectedProduct}
+                                  </p>
+                                </div>
+
+                                {/* Điểm nhấn Thực hành & Xử lí tình huống An toàn mạng (Mẫu 6 thành phần – CV 6206) */}
+                                <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-4 space-y-2">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="font-extrabold text-rose-950 text-xs sm:text-sm flex items-center gap-1.5">
+                                      <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0" />
+                                      <span>
+                                        Hoạt động 2.{plan.knowledgeActivities.length + 2}: Thực hành An toàn mạng toàn diện (CV 6206) — {plan.cyberSafetyIntegration.scenario.title}
+                                      </span>
+                                    </p>
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-900 border border-rose-200">
+                                      {plan.cyberSafetyIntegration.scenario.appliedScope}
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-slate-800 leading-relaxed">
+                                    <strong className="text-rose-950">Bối cảnh giả định an toàn tâm lí:</strong>{' '}
+                                    {plan.cyberSafetyIntegration.scenario.context}
+                                  </p>
+                                  <p className="text-xs text-slate-800 leading-relaxed">
+                                    <strong className="text-rose-950">Điểm quyết định:</strong>{' '}
+                                    {plan.cyberSafetyIntegration.scenario.decisionPoint}
+                                  </p>
+                                  <p className="text-xs text-slate-800 leading-relaxed">
+                                    <strong className="text-rose-950">Nhiệm vụ 8 nhóm (Nhóm 1 – Nhóm 8):</strong>{' '}
+                                    {plan.cyberSafetyIntegration.scenario.groupTask}
+                                  </p>
+                                  <p className="text-xs text-slate-800 leading-relaxed">
+                                    <strong className="text-emerald-900">Hành vi kì vọng:</strong>{' '}
+                                    {plan.cyberSafetyIntegration.scenario.expectedBehavior}
+                                  </p>
+                                  <p className="text-xs text-slate-800 leading-relaxed">
+                                    <strong className="text-indigo-900">Sản phẩm / Minh chứng đánh giá ATM:</strong>{' '}
+                                    {plan.cyberSafetyIntegration.scenario.expectedEvidence}
+                                  </p>
+                                  <p className="text-[11px] text-rose-900 italic bg-white/80 rounded-lg px-3 py-2 border border-rose-200/70">
+                                    <strong>Lưu ý cho GV:</strong> {plan.cyberSafetyIntegration.scenario.teacherNote}
                                   </p>
                                 </div>
 
@@ -2711,29 +2613,64 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
                             </div>
                           </section>
 
-                          {/* IV. HỒ SƠ DẠY HỌC & RUBRIC NLS - AI */}
-                          <section className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                            <div className="bg-white rounded-xl p-4 border border-slate-200 space-y-1.5">
-                              <h5 className="text-xs sm:text-sm font-extrabold text-indigo-900 uppercase">
-                                IV.1. Phiếu học tập gợi ý
-                              </h5>
-                              <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
-                                {plan.worksheetTasks.map((task, tIdx) => (
-                                  <li key={tIdx}>{task}</li>
-                                ))}
-                              </ul>
+                          {/* IV. HỒ SƠ DẠY HỌC, RUBRIC NLS - AI - ATM & BẢO VỆ DỮ LIỆU HS */}
+                          <section className="space-y-3">
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                              <div className="bg-white rounded-xl p-4 border border-slate-200 space-y-1.5">
+                                <h5 className="text-xs sm:text-sm font-extrabold text-indigo-900 uppercase">
+                                  IV.1. Phiếu học tập gợi ý
+                                </h5>
+                                <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
+                                  {plan.worksheetTasks.map((task, tIdx) => (
+                                    <li key={tIdx}>{task}</li>
+                                  ))}
+                                </ul>
+                              </div>
+
+                              <div className="bg-white rounded-xl p-4 border border-teal-200 space-y-1.5">
+                                <h5 className="text-xs sm:text-sm font-extrabold text-teal-900 uppercase flex items-center gap-1.5">
+                                  <ShieldCheck className="w-4 h-4 text-teal-700 shrink-0" />
+                                  <span>
+                                    IV.2. Tiêu chí đánh giá NLS (CV 3456) · GD AI (QĐ 2422) · ATM (CV 6206)
+                                  </span>
+                                </h5>
+                                <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
+                                  {plan.digitalAiRubric.map((rubric, rIdx) => (
+                                    <li key={rIdx}>{rubric}</li>
+                                  ))}
+                                </ul>
+                              </div>
                             </div>
 
-                            <div className="bg-white rounded-xl p-4 border border-teal-200 space-y-1.5">
-                              <h5 className="text-xs sm:text-sm font-extrabold text-teal-900 uppercase flex items-center gap-1.5">
-                                <ShieldCheck className="w-4 h-4 text-teal-700 shrink-0" />
-                                <span>IV.2. Tiêu chí đánh giá NLS (CV 3456) &amp; GD AI (QĐ 2422)</span>
+                            <div className="bg-white rounded-xl p-4 border border-rose-200 space-y-2.5">
+                              <h5 className="text-xs sm:text-sm font-extrabold text-rose-900 uppercase flex items-center gap-1.5">
+                                <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0" />
+                                <span>
+                                  IV.3. Lưu ý An toàn tâm lí, 6 Quy tắc bảo vệ dữ liệu học sinh (Luật 91/2025/QH15) &amp; Kênh hỗ trợ sự cố số 3 mức
+                                </span>
                               </h5>
-                              <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
-                                {plan.digitalAiRubric.map((rubric, rIdx) => (
-                                  <li key={rIdx}>{rubric}</li>
-                                ))}
-                              </ul>
+                              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+                                <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 space-y-1">
+                                  <p className="font-bold text-slate-900 text-[11px] uppercase">
+                                    6 Quy tắc bảo vệ dữ liệu &amp; an toàn tâm lí trong lớp học
+                                  </p>
+                                  <ul className="list-disc pl-4 space-y-1 text-slate-700">
+                                    {STUDENT_DATA_PROTECTION_RULES.map((rule, idx) => (
+                                      <li key={idx}>{rule}</li>
+                                    ))}
+                                  </ul>
+                                </div>
+                                <div className="rounded-lg bg-rose-50/50 border border-rose-200 p-3 space-y-1">
+                                  <p className="font-bold text-rose-950 text-[11px] uppercase">
+                                    Chuỗi tìm kiếm hỗ trợ sự cố số 3 mức (Tổng đài 111 · Công an 113)
+                                  </p>
+                                  <ul className="list-disc pl-4 space-y-1 text-slate-700">
+                                    {INCIDENT_SUPPORT_LEVELS.map((lv, idx) => (
+                                      <li key={idx}>{lv}</li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              </div>
                             </div>
                           </section>
                         </div>

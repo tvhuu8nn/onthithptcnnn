@@ -3148,7 +3148,7 @@ export default function App() {
                 <span className="font-mono text-cyan-800">Hạn dùng 365 ngày</span>
               </div>
               <p className="text-[11px] text-cyan-800">
-                Mở khóa toàn bộ <strong>Kho đề (24 mã đề chuẩn hóa)</strong>, tải trọn bộ <strong>KHBD chuẩn CV 5512 – NLS 3456 – AI 2422 (.doc)</strong>, tính năng <strong>Tạo 1 đề thi ngẫu nhiên mới</strong>, <strong>Giao đề qua Mã QR</strong>, tải đề thi chuẩn hóa Word (.doc), xuất/in PDF và tải trọn bộ đề cương 24 chương SGK Lớp 10 · 11 · 12 suốt 365 ngày.
+                Mở khóa toàn bộ <strong>Kho đề (24 mã đề chuẩn hóa)</strong>, tải trọn bộ <strong>KHBD chuẩn CV 5512 – NLS 3456 – AI 2422 – ATM 6206 (.docx)</strong>, tính năng <strong>Tạo 1 đề thi ngẫu nhiên mới</strong>, <strong>Giao đề qua Mã QR</strong>, tải đề thi chuẩn hóa Word (.docx), xuất/in PDF và tải trọn bộ đề cương 24 chương SGK Lớp 10 · 11 · 12 suốt 365 ngày.
               </p>
             </div>
 

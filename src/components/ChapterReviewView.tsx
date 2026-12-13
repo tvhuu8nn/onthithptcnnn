@@ -897,7 +897,7 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
     utilityView === 'regular_test'
       ? `${gradeMeta.gradeLabel} – Kiểm Tra Thường Xuyên (10 Câu · Tỉ Lệ 4:3:3)`
       : utilityView === 'khbd'
-      ? `${gradeMeta.gradeLabel} – KHBD (CV 5512 · Tích hợp NLS 3456 & GD AI 2422)`
+      ? `${gradeMeta.gradeLabel} – KHBD (CV 5512 · NLS 3456 · GD AI 2422 · ATM 6206)`
       : utilityView === 'download'
       ? `${gradeMeta.gradeLabel} – Trung Tâm Tải Về Tài Liệu (.doc)`
       : utilityView === 'glossary'
@@ -912,7 +912,7 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
     utilityView === 'regular_test'
       ? `Ngân hàng ${totalRegularTestsForActiveGrade} đề Kiểm tra thường xuyên (5 đề/chương · mỗi đề 10 câu) cho ${gradeMeta.bookName}: trắc nghiệm 1,0đ/câu (tối đa 8,0đ/8 câu) + câu Đúng/Sai mỗi ý nhỏ 0,25đ/ý (= 2,0đ), hỗ trợ tải đề lên, làm bài trực tuyến, giao Mã QR và tải Word (.doc).`
       : utilityView === 'khbd'
-      ? `Hệ thống Kế hoạch bài dạy chuẩn CV 5512/BGDĐT-GDTrH cho ${gradeMeta.bookName}, tích hợp Năng lực số theo Công văn số 3456/BGDĐT-GDPT (27/06/2025) và Khung nội dung giáo dục AI theo Quyết định số 2422/QĐ-BGDĐT (18/08/2026), hỗ trợ xem chi tiết và tải file Word (.doc).`
+      ? `Hệ thống Kế hoạch bài dạy chuẩn CV 5512/BGDĐT-GDTrH cho ${gradeMeta.bookName}, tích hợp đồng bộ Năng lực số (CV 3456/BGDĐT-GDPT · 27/06/2025), Giáo dục AI (QĐ 2422/QĐ-BGDĐT · 18/08/2026) và Giáo dục An toàn mạng toàn diện (CV 6206/BGDĐT-GDPT · 14/09/2026), hỗ trợ xem chi tiết và tải file Word (.docx).`
       : utilityView === 'download'
       ? `Tải nhanh đề cương ôn tập chương, sơ đồ tư duy và bộ đề trắc nghiệm chuẩn định dạng Microsoft Word (.doc) dành cho ${gradeMeta.bookName} hoặc trọn bộ 3 khối lớp.`
       : utilityView === 'glossary'
@@ -1036,7 +1036,7 @@ export const ChapterReviewView: React.FC<ChapterReviewViewProps> = ({
               <span className="text-sm sm:text-base font-extrabold block mt-1 tabular-nums">
                 {totalLessonsForActiveGrade} Bài
               </span>
-              <span className="text-[11px] opacity-90 block truncate">5512 · NLS · AI</span>
+              <span className="text-[11px] opacity-90 block truncate">5512 · NLS · AI · ATM</span>
             </div>
           </button>
 
