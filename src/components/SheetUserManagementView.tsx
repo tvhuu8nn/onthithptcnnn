@@ -154,12 +154,18 @@ export const SheetUserManagementView: React.FC<SheetUserManagementViewProps> = (
       const mustChange = false;
 
       const createdAt = u.created_at || u.createdAt || '2026-11-06T11:50:24.301Z';
+      const defaultRolePay = u.role === 'student' ? 100000 : 200000;
       const rawCandidate = u.payment_amount ?? u.paymentAmount;
       const rawPayment =
-        rawCandidate !== undefined && rawCandidate !== null ? Number(rawCandidate) : 200000;
+        rawCandidate !== undefined && rawCandidate !== null ? Number(rawCandidate) : defaultRolePay;
       const paymentAmount = normalizePaymentAmount(rawPayment);
       const startDate = normalizeDateYMD(u.start_date || u.startDate || createdAt);
-      const expiresAt = computeExpiresAtYMD(startDate, paymentAmount, u.role);
+      const rawExpires = u.expires_at || u.expiresAt;
+      const expiresAt = isUnlimitedAccount({ role: u.role, username: u.username })
+        ? 'Vĩnh viễn'
+        : rawExpires && /^\d{4}-\d{2}-\d{2}$/.test(String(rawExpires))
+        ? String(rawExpires)
+        : computeExpiresAtYMD(startDate, paymentAmount, u.role);
 
       return {
         id: u.id || idx + 1,
@@ -358,6 +364,7 @@ export const SheetUserManagementView: React.FC<SheetUserManagementViewProps> = (
       start_date: user.startDate,
       expires_at: user.expiresAt,
       aliases: user.aliases,
+      adminExplicitSubscription: false,
     });
 
     if (saveRes.success) {

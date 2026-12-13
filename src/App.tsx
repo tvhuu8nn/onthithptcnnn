@@ -265,11 +265,16 @@ export default function App() {
                 setIsLoginModalOpen(true);
                 return;
               }
+              const nextRole = matched.role || latestActive.role;
+              const defaultRolePay = nextRole === 'student' ? 100000 : 200000;
               const rawPayCandidate = matched.payment_amount ?? latestActive.paymentAmount;
               const rawPay =
-                rawPayCandidate !== undefined && rawPayCandidate !== null ? Number(rawPayCandidate) : 200000;
+                rawPayCandidate !== undefined && rawPayCandidate !== null
+                  ? Number(rawPayCandidate)
+                  : defaultRolePay;
               const updatedUser: AuthUser = {
                 ...latestActive,
+                role: nextRole,
                 fullName: matched.fullName || latestActive.fullName,
                 className: matched.className || latestActive.className,
                 paymentAmount: normalizePaymentAmount(rawPay),
@@ -340,16 +345,22 @@ export default function App() {
             setIsLoginModalOpen(true);
             return;
           }
-          const rawPayCandidate = payload.user.payment_amount ?? payload.user.paymentAmount;
+          const nextRole = payload.user.role || active.role;
+          const defaultRolePay = nextRole === 'student' ? 100000 : 200000;
+          const rawPayCandidate =
+            payload.user.payment_amount ?? payload.user.paymentAmount ?? active.paymentAmount;
           const rawPay =
-            rawPayCandidate !== undefined && rawPayCandidate !== null ? Number(rawPayCandidate) : 200000;
+            rawPayCandidate !== undefined && rawPayCandidate !== null
+              ? Number(rawPayCandidate)
+              : defaultRolePay;
           const updatedUser: AuthUser = {
             ...active,
+            role: nextRole,
             fullName: payload.user.fullName || active.fullName,
             className: payload.user.className || active.className,
             paymentAmount: normalizePaymentAmount(rawPay),
-            startDate: payload.user.start_date || payload.user.startDate,
-            expiresAt: payload.user.expires_at || payload.user.expiresAt,
+            startDate: payload.user.start_date || payload.user.startDate || active.startDate,
+            expiresAt: payload.user.expires_at || payload.user.expiresAt || active.expiresAt,
           };
           authService.saveSession(updatedUser, active.token);
           setCurrentUser(updatedUser);

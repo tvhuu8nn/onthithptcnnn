@@ -869,6 +869,8 @@ export const authService = {
     start_date?: string;
     expires_at?: string;
     aliases?: string[];
+    updated_at?: number;
+    subscription_updated_at?: number;
   }> {
     try {
       const stored = localStorage.getItem(STORAGE_KEY_CUSTOM_ACCOUNTS);
@@ -940,19 +942,26 @@ export const authService = {
       if (!res.ok) return;
       const text = await res.text();
       const lines = text.split('\n').filter((l) => l.trim().length > 0);
-      const latestByUser = new Map<string, { action: 'upsert' | 'delete'; account?: any }>();
+      const latestByUser = new Map<
+        string,
+        { action: 'upsert' | 'delete'; account?: any; ts: number }
+      >();
       for (const line of lines) {
         try {
           const evt = JSON.parse(line);
           if (evt?.event !== 'message' || !evt.message) continue;
           const payload = JSON.parse(evt.message);
+          const evtTs = Number(payload?.ts) || (Number(evt.time || 0) * 1000) || 0;
           if (payload?.action === 'delete' && payload.username) {
             const delU = removeVietnameseTones(cleanString(payload.username))
               .replace(/^@+/, '')
               .replace(/\s+/g, '')
               .toLowerCase();
             if (delU && delU !== 'admin') {
-              latestByUser.set(delU, { action: 'delete' });
+              const prev = latestByUser.get(delU);
+              if (!prev || evtTs >= prev.ts) {
+                latestByUser.set(delU, { action: 'delete', ts: evtTs });
+              }
             }
           } else if (payload?.action === 'upsert' && payload.account?.username) {
             const upU = removeVietnameseTones(cleanString(payload.account.username))
@@ -960,7 +969,10 @@ export const authService = {
               .replace(/\s+/g, '')
               .toLowerCase();
             if (upU) {
-              latestByUser.set(upU, { action: 'upsert', account: payload.account });
+              const prev = latestByUser.get(upU);
+              if (!prev || evtTs >= prev.ts) {
+                latestByUser.set(upU, { action: 'upsert', account: payload.account, ts: evtTs });
+              }
             }
           }
         } catch {}
@@ -1000,20 +1012,54 @@ export const authService = {
           // Do not resurrect an account that was already deleted locally
           if (localDeletedSet.has(cleanU)) continue;
           const acc = entry.account;
+          const existingLocal = this.getCustomAccounts().find(
+            (a) =>
+              removeVietnameseTones(cleanString(a.username))
+                .replace(/^@+/, '')
+                .replace(/\s+/g, '')
+                .toLowerCase() === cleanU
+          );
+          const localTs = Math.max(
+            Number(existingLocal?.subscription_updated_at || 0),
+            Number(existingLocal?.updated_at || 0)
+          );
+          const incomingTs = Math.max(
+            Number(acc.subscription_updated_at || 0),
+            Number(acc.updated_at || 0),
+            entry.ts
+          );
+          // Không ghi đè dữ liệu cục bộ mới hơn bằng sự kiện ntfy cũ hơn
+          if (existingLocal && localTs > 0 && incomingTs <= localTs) {
+            continue;
+          }
+          const incomingSubTs = Number(acc.subscription_updated_at || 0) || (acc.adminExplicitSubscription ? entry.ts : 0);
+          const canApplySub =
+            !existingLocal || (incomingSubTs > 0 && incomingSubTs > Number(existingLocal.subscription_updated_at || 0));
+
           this.upsertCustomAccountLocal({
             ...acc,
             username: acc.username,
             password: decodeStoredSecret(String(acc.password || '')),
-            role: acc.role || 'teacher',
+            role: canApplySub ? (acc.role || 'teacher') : (existingLocal?.role || acc.role || 'teacher'),
             fullName: acc.fullName || acc.username,
             email: acc.email,
             className: acc.className,
             is_active: acc.is_active !== false,
-            payment_amount: acc.payment_amount ?? acc.paymentAmount,
-            start_date: acc.start_date || acc.startDate,
-            expires_at: acc.expires_at || acc.expiresAt,
+            payment_amount: canApplySub
+              ? (acc.payment_amount ?? acc.paymentAmount)
+              : existingLocal?.payment_amount,
+            start_date: canApplySub
+              ? (acc.start_date || acc.startDate)
+              : existingLocal?.start_date,
+            expires_at: canApplySub
+              ? (acc.expires_at || acc.expiresAt)
+              : existingLocal?.expires_at,
             aliases: Array.isArray(acc.aliases) ? acc.aliases : undefined,
-            adminExplicitSubscription: true,
+            updated_at: incomingTs || undefined,
+            subscription_updated_at: canApplySub
+              ? (incomingSubTs || undefined)
+              : existingLocal?.subscription_updated_at,
+            adminExplicitSubscription: canApplySub,
           });
         }
       }
@@ -1023,24 +1069,18 @@ export const authService = {
   },
 
   /**
-   * Synchronize any custom accounts stored on this device to the server so users can log in across all devices
+   * Synchronize any custom accounts stored on this device to the server (Admin only)
    */
   async syncLocalCustomAccountsToServer(): Promise<void> {
     try {
+      const current = this.getCurrentUser();
+      if (!current || current.role !== 'admin') return;
       const customList = this.getCustomAccounts();
       if (!Array.isArray(customList) || customList.length === 0) return;
       await fetch('/api/auth/sync-accounts', {
         method: 'POST',
         headers: this.getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ accounts: customList }),
-      });
-      const peers = getCounterpartOrigins();
-      peers.forEach((peer) => {
-        fetch(`${peer}/api/auth/sync-accounts`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Admin-Role': 'admin' },
-          body: JSON.stringify({ accounts: customList }),
-        }).catch(() => {});
       });
     } catch {}
   },
@@ -1086,6 +1126,8 @@ export const authService = {
     aliases?: string[];
     onlyResetPassword?: boolean;
     adminExplicitSubscription?: boolean;
+    updated_at?: number;
+    subscription_updated_at?: number;
   }): void {
     const cleanU = cleanString(account.username).replace(/^@+/, '').toLowerCase();
     const cleanOrigU = account.originalUsername
@@ -1105,31 +1147,49 @@ export const authService = {
 
     const cleanP = cleanString(account.password);
 
-    // Chỉ khi Admin tạo mới hoặc chủ động cập nhật hạn dùng (adminExplicitSubscription) mới đổi start_date / payment_amount
-    const defaultRolePay = (account.role || existing?.role) === 'student' ? 100000 : 200000;
-    const rawCandidate =
-      account.payment_amount ??
-      account.paymentAmount ??
-      existing?.payment_amount;
+    const existingSubTs = Number(existing?.subscription_updated_at || 0);
+    const incomingSubTs = Number(account.subscription_updated_at || 0);
+    const existingUpdTs = Number(existing?.updated_at || 0);
+    const incomingUpdTs = Number(account.updated_at || 0);
+
+    // Chỉ cập nhật gói khi là tài khoản mới, hoặc Admin chủ động sửa gói, hoặc dữ liệu mới hơn bản cục bộ
+    const shouldKeepExistingSubscription =
+      Boolean(existing) &&
+      (Boolean(account.onlyResetPassword) ||
+        (!account.adminExplicitSubscription &&
+          existingSubTs > 0 &&
+          (incomingSubTs === 0 || incomingSubTs < existingSubTs)));
+
+    const resolvedRole = shouldKeepExistingSubscription
+      ? (existing?.role || account.role || 'teacher')
+      : (account.role || existing?.role || 'teacher');
+    const defaultRolePay = resolvedRole === 'student' ? 100000 : 200000;
+    const rawCandidate = shouldKeepExistingSubscription
+      ? existing?.payment_amount
+      : account.payment_amount ?? account.paymentAmount ?? existing?.payment_amount;
     const rawResolvedPayment =
       rawCandidate !== undefined && rawCandidate !== null ? Number(rawCandidate) : defaultRolePay;
     const resolvedPayment = normalizePaymentAmount(rawResolvedPayment);
 
-    const resolvedStart = normalizeDateYMD(
-      account.start_date ||
-        account.startDate ||
-        existing?.start_date ||
-        existing?.created_at ||
-        account.created_at
-    );
-    const candidateExpires = account.expires_at || account.expiresAt || existing?.expires_at;
-    const resolvedExpires = isUnlimitedAccount({ role: account.role || existing?.role, username: cleanU })
+    const resolvedStart = shouldKeepExistingSubscription
+      ? normalizeDateYMD(existing?.start_date || existing?.created_at)
+      : normalizeDateYMD(
+          account.start_date ||
+            account.startDate ||
+            existing?.start_date ||
+            existing?.created_at ||
+            account.created_at
+        );
+    const candidateExpires = shouldKeepExistingSubscription
+      ? existing?.expires_at
+      : account.expires_at || account.expiresAt || existing?.expires_at;
+    const resolvedExpires = isUnlimitedAccount({ role: resolvedRole, username: cleanU })
       ? 'Vĩnh viễn'
-      : (!account.adminExplicitSubscription || account.onlyResetPassword) &&
+      : (!account.adminExplicitSubscription || account.onlyResetPassword || shouldKeepExistingSubscription) &&
         candidateExpires &&
         /^\d{4}-\d{2}-\d{2}$/.test(String(candidateExpires))
       ? String(candidateExpires)
-      : computeExpiresAtYMD(resolvedStart, resolvedPayment, account.role || existing?.role);
+      : computeExpiresAtYMD(resolvedStart, resolvedPayment, resolvedRole);
 
     const resolvedFullName = (account.fullName || existing?.fullName || cleanU).trim();
     const resolvedEmail = (account.email || existing?.email || `${cleanU}@truong.edu.vn`).trim();
@@ -1147,17 +1207,22 @@ export const authService = {
       )
     );
 
+    const nextUpdatedAt = Math.max(existingUpdTs, incomingUpdTs) || undefined;
+    const nextSubUpdatedAt = shouldKeepExistingSubscription
+      ? existingSubTs || undefined
+      : Math.max(existingSubTs, incomingSubTs) || undefined;
+
     const record = {
       id: account.id || (existing ? existing.id : Date.now()),
       username: cleanU,
       password: cleanP,
-      role: account.role || existing?.role || 'teacher',
+      role: resolvedRole,
       fullName: resolvedFullName,
       email: resolvedEmail,
       className:
         account.className ||
         existing?.className ||
-        (account.role === 'student' ? '12A1' : 'Tổ Công Nghệ Nông nghiệp'),
+        (resolvedRole === 'student' ? '12A1' : 'Tổ Công Nghệ Nông nghiệp'),
       must_change_password: false,
       is_active: account.is_active ?? existing?.is_active ?? true,
       created_at: existing?.created_at || account.created_at || '2026-11-06T11:50:24.301Z',
@@ -1165,6 +1230,8 @@ export const authService = {
       start_date: resolvedStart,
       expires_at: resolvedExpires,
       aliases: enrichedAliases,
+      ...(nextUpdatedAt ? { updated_at: nextUpdatedAt } : {}),
+      ...(nextSubUpdatedAt ? { subscription_updated_at: nextSubUpdatedAt } : {}),
     };
 
     let updatedList;
@@ -1236,13 +1303,8 @@ export const authService = {
 
     const cleanPass = cleanString(password);
 
-    // 0. Pull any newly added/updated accounts from the real-time Cloud Sync Stream first
-    // so users can log in immediately on any device/URL even if Admin hasn't clicked "Xuất bản"
-    await this.pullAccountsFromCloudStream();
-
-    // 1. REAL-TIME SERVER-SIDE DATAUSER FILE (current origin + automatic counterpart origin fallback)
+    // 1. REAL-TIME SERVER-SIDE DATAUSER FILE (chỉ xác thực đọc từ máy chủ, không gửi cache cũ ghi đè gói)
     const loginBaseUrls = ['', ...getCounterpartOrigins()];
-    const localCustomAccounts = this.getCustomAccounts();
 
     for (const baseUrl of loginBaseUrls) {
       try {
@@ -1255,7 +1317,6 @@ export const authService = {
           body: JSON.stringify({
             username: username.replace(/^@+/, '').trim(),
             password,
-            customAccounts: localCustomAccounts,
           }),
           signal: controller.signal,
         });
@@ -1279,11 +1340,14 @@ export const authService = {
             rawCandidate !== undefined && rawCandidate !== null ? Number(rawCandidate) : defaultRolePay;
           const paymentAmount = normalizePaymentAmount(rawPayment);
           const startDate = normalizeDateYMD(data.user.startDate || data.user.start_date);
+          const serverExpires = data.user.expiresAt || data.user.expires_at;
           const expiresAt = isUnlimitedAccount({
             role: data.user.role,
             username: data.user.username,
           })
             ? 'Vĩnh viễn'
+            : serverExpires && /^\d{4}-\d{2}-\d{2}$/.test(String(serverExpires))
+            ? String(serverExpires)
             : computeExpiresAtYMD(startDate, paymentAmount, data.user.role);
           const authUser: AuthUser = {
             username: data.user.username,
@@ -1297,7 +1361,9 @@ export const authService = {
             loggedInAt: new Date().toISOString(),
           };
 
-          const accountRecordForSync = {
+          const serverUpdTs = Number(data.user.updated_at || 0) || Date.now();
+          const serverSubTs = Number(data.user.subscription_updated_at || 0) || serverUpdTs;
+          this.upsertCustomAccountLocal({
             username: authUser.username,
             password: cleanPass,
             role: authUser.role,
@@ -1307,23 +1373,11 @@ export const authService = {
             start_date: startDate,
             expires_at: expiresAt,
             is_active: true,
-          };
-
-          this.upsertCustomAccountLocal(accountRecordForSync);
+            updated_at: serverUpdTs,
+            subscription_updated_at: serverSubTs,
+            adminExplicitSubscription: true,
+          });
           this.saveSession(authUser, authUser.token);
-
-          if (baseUrl !== '') {
-            fetch('/api/auth/sync-accounts', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'X-Admin-Role': 'admin' },
-              body: JSON.stringify({ accounts: [accountRecordForSync] }),
-            }).catch(() => {});
-            fetch('/api/auth/datauser?adminRole=admin', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'X-Admin-Role': 'admin' },
-              body: JSON.stringify({ ...accountRecordForSync, adminRole: 'admin' }),
-            }).catch(() => {});
-          }
 
           return {
             success: true,
@@ -1341,7 +1395,8 @@ export const authService = {
       }
     }
 
-    // 2. Fallback to Admin-saved accounts & system teacher accounts (including accounts pulled from Cloud Sync Stream)
+    // 2. Chỉ kéo Cloud Sync Stream khi máy chủ không phản hồi (chế độ dự phòng ngoại tuyến)
+    await this.pullAccountsFromCloudStream();
     const fallbackMatch = this.checkLocalAndTeacherAccounts(username, cleanPass);
     if (fallbackMatch) {
       return fallbackMatch;
@@ -1474,19 +1529,6 @@ export const authService = {
       const isFirst = this.isFirstLoginNeeded(authUser, cleanPass);
       this.acknowledgeFirstLogin(authUser, cleanPass);
       this.saveSession(authUser, authUser.token);
-
-      // Re-sync Admin's custom account back to server datauser.json in background so all devices can log in
-      fetch('/api/auth/sync-accounts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accounts: [customMatched] }),
-      }).catch(() => {});
-
-      fetch('/api/auth/datauser', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Admin-Role': 'admin' },
-        body: JSON.stringify({ ...customMatched, adminRole: 'admin' }),
-      }).catch(() => {});
 
       return {
         success: true,
@@ -1683,40 +1725,9 @@ export const authService = {
   },
 
   /**
-   * Log out current user
+   * Log out current user (chỉ xóa phiên đăng nhập hiện tại, tuyệt đối không ghi đè gói vào bộ nhớ đệm tài khoản)
    */
   logout(): void {
-    try {
-      const current = this.getCurrentUser();
-      if (current && current.username) {
-        const cleanU = cleanString(current.username).replace(/^@+/, '').toLowerCase();
-        const isDeleted = this.getDeletedUsernames().some(
-          (u) => cleanString(u).replace(/^@+/, '').toLowerCase() === cleanU
-        );
-        if (!isDeleted) {
-          const existingCustom = this.getCustomAccounts().find(
-            (a) => cleanString(a.username).replace(/^@+/, '').toLowerCase() === cleanU
-          );
-          const defaultPass =
-            current.role === 'admin' || cleanU === 'admin'
-              ? 'admin123'
-              : current.role === 'student'
-              ? 'hs123'
-              : 'gv123';
-          this.upsertCustomAccountLocal({
-            username: cleanU,
-            password: existingCustom?.password || defaultPass,
-            role: current.role,
-            fullName: current.fullName || cleanU,
-            className: current.className,
-            payment_amount: current.paymentAmount ?? existingCustom?.payment_amount ?? 200000,
-            start_date: current.startDate || existingCustom?.start_date,
-            expires_at: current.expiresAt || existingCustom?.expires_at,
-            is_active: true,
-          });
-        }
-      }
-    } catch {}
     inMemoryCurrentUser = null;
     inMemoryAuthToken = null;
     try {
@@ -1753,7 +1764,8 @@ export const authService = {
   },
 
   /**
-   * Helper to merge server users with Admin's saved custom accounts
+   * Helper to merge server users with Admin's saved custom accounts.
+   * Dữ liệu từ máy chủ luôn là nguồn chính thức, chỉ ưu tiên bản cục bộ khi bản cục bộ có timestamp mới hơn rõ ràng.
    */
   mergeUsersWithAdminCustom(serverUsersRaw: any[]): any[] {
     const adminAddedList = this.getCustomAccounts();
@@ -1768,106 +1780,106 @@ export const authService = {
       serverUserMap.set(cleanString(u.username).toLowerCase(), u);
     });
 
-    const missingOnServer: any[] = [];
     adminAddedList.forEach((localAcc) => {
       const key = cleanString(localAcc.username).toLowerCase();
       if (!key || deletedSet.has(key)) return;
-      if (!serverUserMap.has(key)) {
-        missingOnServer.push(localAcc);
-      } else {
-        const srvAcc = serverUserMap.get(key);
-        const isUnlimited = isUnlimitedAccount({
-          role: srvAcc.role || localAcc.role,
-          username: key,
-        });
-        const resolvedFullName =
-          localAcc.fullName &&
-          localAcc.fullName.toLowerCase() !== key &&
-          (!srvAcc.fullName || srvAcc.fullName.toLowerCase() === key)
-            ? localAcc.fullName
-            : srvAcc.fullName || localAcc.fullName;
-        serverUserMap.set(key, {
-          ...localAcc,
-          ...srvAcc,
-          fullName: resolvedFullName,
-          password: srvAcc.password || localAcc.password,
-          start_date: srvAcc.start_date || localAcc.start_date,
-          payment_amount: srvAcc.payment_amount ?? localAcc.payment_amount,
-          expires_at: isUnlimited ? 'Vĩnh viễn' : (srvAcc.expires_at || localAcc.expires_at),
-        });
+      const srvAcc = serverUserMap.get(key);
+      if (!srvAcc) {
+        return;
       }
+      const srvSubTs = Math.max(
+        Number(srvAcc.subscription_updated_at || 0),
+        Number(srvAcc.updated_at || 0)
+      );
+      const localSubTs = Number(localAcc.subscription_updated_at || 0);
+      const useLocalSub = localSubTs > 0 && localSubTs > srvSubTs;
+
+      const resolvedRole = useLocalSub ? localAcc.role : (srvAcc.role || localAcc.role);
+      const isUnlimited = isUnlimitedAccount({
+        role: resolvedRole,
+        username: key,
+      });
+      const resolvedFullName =
+        localAcc.fullName &&
+        localAcc.fullName.toLowerCase() !== key &&
+        (!srvAcc.fullName || srvAcc.fullName.toLowerCase() === key)
+          ? localAcc.fullName
+          : srvAcc.fullName || localAcc.fullName;
+      serverUserMap.set(key, {
+        ...localAcc,
+        ...srvAcc,
+        role: resolvedRole,
+        fullName: resolvedFullName,
+        password: srvAcc.password || localAcc.password,
+        start_date: useLocalSub ? localAcc.start_date : (srvAcc.start_date || localAcc.start_date),
+        payment_amount: useLocalSub
+          ? localAcc.payment_amount
+          : (srvAcc.payment_amount ?? localAcc.payment_amount),
+        expires_at: isUnlimited
+          ? 'Vĩnh viễn'
+          : useLocalSub
+          ? localAcc.expires_at
+          : (srvAcc.expires_at || localAcc.expires_at),
+      });
     });
 
-    // If any Admin-added account is missing on the server (e.g. after Cloud Run restart), sync it back
-    if (missingOnServer.length > 0) {
-      missingOnServer.forEach((acc) => {
-        fetch('/api/auth/datauser', {
-          method: 'POST',
-          headers: this.getAuthHeaders({
-            'Content-Type': 'application/json',
-            'X-Admin-Role': 'admin',
-          }),
-          body: JSON.stringify({ ...acc, adminRole: 'admin' }),
-        }).catch(() => {});
-      });
-    }
-
-    return [
-      ...missingOnServer,
-      ...Array.from(serverUserMap.values()),
-    ];
+    return Array.from(serverUserMap.values());
   },
 
   /**
-   * Fetch full datauser account details (for Admin Dashboard) from server datauser.json
-   * and merge any accounts explicitly added by Admin.
+   * Fetch full datauser account details (for Admin Dashboard) strictly from server datauser.json / Cloud SQL.
    */
   async fetchDataUserAccounts(): Promise<{ count: number; fileName: string; filePath?: string; lastModified: string; users: any[] }> {
     try {
-      await this.pullAccountsFromCloudStream();
-      const peerPromises = getCounterpartOrigins().map(async (peer) => {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 2500);
-        try {
-          const r = await fetch(`${peer}/api/auth/datauser?adminRole=admin&_t=${Date.now()}`, {
-            headers: { 'X-Admin-Role': 'admin' },
-            signal: controller.signal,
-          });
-          if (r.ok) {
-            const d = await r.json();
-            return Array.isArray(d?.users) ? d.users : [];
-          }
-        } catch {} finally {
-          clearTimeout(timer);
-        }
-        return [];
+      const res = await fetch(`/api/auth/datauser?_t=${Date.now()}`, {
+        headers: this.getAuthHeaders({ 'X-Admin-Role': 'admin' }),
+        cache: 'no-store',
       });
-
-      const [res, peerResults] = await Promise.all([
-        fetch(`/api/auth/datauser?_t=${Date.now()}`, {
-          headers: this.getAuthHeaders({ 'X-Admin-Role': 'admin' }),
-          cache: 'no-store',
-        }),
-        Promise.all(peerPromises),
-      ]);
 
       if (res.ok) {
         const data = await res.json();
         if (data && Array.isArray(data.users)) {
-          const combinedServerUsers = [...data.users];
-          const seenKeys = new Set(
-            combinedServerUsers.map((u: any) => cleanString(u?.username || '').toLowerCase())
-          );
-          for (const peerList of peerResults) {
-            for (const pUser of peerList) {
-              const k = cleanString(pUser?.username || '').toLowerCase();
-              if (k && !seenKeys.has(k)) {
-                seenKeys.add(k);
-                combinedServerUsers.push(pUser);
-              }
+          // Đồng bộ ngược dữ liệu chính thức từ máy chủ về cache cục bộ để loại bỏ hoàn toàn bản ghi cũ
+          try {
+            const localCache = this.getCustomAccounts();
+            if (localCache.length > 0) {
+              const serverByKey = new Map<string, any>();
+              data.users.forEach((u: any) => {
+                const k = cleanString(u?.username || '').replace(/^@+/, '').toLowerCase();
+                if (k) serverByKey.set(k, u);
+              });
+              const refreshedCache = localCache.map((localItem) => {
+                const k = cleanString(localItem.username).replace(/^@+/, '').toLowerCase();
+                const srv = serverByKey.get(k);
+                if (!srv) return localItem;
+                const srvTs = Math.max(Number(srv.subscription_updated_at || 0), Number(srv.updated_at || 0));
+                const locTs = Number(localItem.subscription_updated_at || 0);
+                if (locTs > srvTs) return localItem;
+                return {
+                  ...localItem,
+                  role: srv.role || localItem.role,
+                  fullName: srv.fullName || localItem.fullName,
+                  className: srv.className || localItem.className,
+                  is_active: srv.is_active !== false,
+                  payment_amount: srv.payment_amount ?? localItem.payment_amount,
+                  start_date: srv.start_date || localItem.start_date,
+                  expires_at: srv.expires_at || localItem.expires_at,
+                  ...(srv.updated_at ? { updated_at: srv.updated_at } : {}),
+                  ...(srv.subscription_updated_at
+                    ? { subscription_updated_at: srv.subscription_updated_at }
+                    : {}),
+                };
+              });
+              inMemoryCustomAccounts = refreshedCache;
+              const encoded = refreshedCache.map((item) => ({
+                ...item,
+                password: encodeStoredSecret(String(item.password || '')),
+              }));
+              localStorage.setItem(STORAGE_KEY_CUSTOM_ACCOUNTS, JSON.stringify(encoded));
             }
-          }
-          const mergedUsers = this.mergeUsersWithAdminCustom(combinedServerUsers);
+          } catch {}
+
+          const mergedUsers = this.mergeUsersWithAdminCustom(data.users);
           return {
             ...data,
             count: mergedUsers.length,
@@ -1997,6 +2009,11 @@ export const authService = {
       )
     );
 
+    const nowTs = Date.now();
+    const nextSubTs = isAdminExplicitSub || !existingCustom
+      ? nowTs
+      : existingCustom?.subscription_updated_at;
+
     const normalizedAccount = {
       ...account,
       username: cleanU,
@@ -2013,6 +2030,8 @@ export const authService = {
       aliases: enrichedAliases,
       onlyResetPassword: isResetOnly,
       adminExplicitSubscription: isAdminExplicitSub,
+      updated_at: nowTs,
+      ...(nextSubTs ? { subscription_updated_at: nextSubTs } : {}),
     };
 
     const serverPayload = {
@@ -2021,11 +2040,8 @@ export const authService = {
       adminExplicitSubscription: isAdminExplicitSub,
     };
 
-    // Persist Admin's explicit addition/edit locally so it is never lost across stateless instances
+    // Persist Admin's explicit addition/edit locally with authoritative timestamp
     this.upsertCustomAccountLocal(normalizedAccount);
-
-    // Publish immediately to real-time Cloud Sync Stream from the browser
-    this.pushAccountToCloudStream('upsert', normalizedAccount).catch(() => {});
 
     // If Admin updated the currently logged-in user's own account, update session immediately
     if (
@@ -2049,26 +2065,8 @@ export const authService = {
         ...serverPayload,
         adminRole: 'admin',
       };
-      const peers = getCounterpartOrigins();
-      peers.forEach((peer) => {
-        fetch(`${peer}/api/auth/datauser?adminRole=admin`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Admin-Role': 'admin',
-          },
-          body: JSON.stringify(peerPayload),
-        }).catch(() => {});
-        fetch(`${peer}/api/auth/sync-accounts`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Admin-Role': 'admin',
-          },
-          body: JSON.stringify({ accounts: [normalizedAccount] }),
-        }).catch(() => {});
-      });
 
+      // Ghi duy nhất vào máy chủ hiện tại; máy chủ sẽ tự đồng bộ an toàn sang Cloud SQL, ntfy.sh và peer
       const res = await fetch('/api/auth/datauser', {
         method: 'POST',
         headers: this.getAuthHeaders({
@@ -2088,8 +2086,6 @@ export const authService = {
             adminExplicitSubscription: isAdminExplicitSub,
           });
         }
-        // Also broadcast to /api/auth/sync-accounts so all custom accounts on this device are synced
-        this.syncLocalCustomAccountsToServer().catch(() => {});
         notifyLocalDomainChange('datauser_updated', { user: data.data, changedAt: Date.now() });
 
         const mergedUsers = Array.isArray(data.users)
@@ -2106,6 +2102,8 @@ export const authService = {
       };
     } catch (e: any) {
       console.warn('[authService] Server sync error:', e);
+      // Chỉ phát lên Cloud Sync Stream khi máy chủ hiện tại không phản hồi
+      this.pushAccountToCloudStream('upsert', normalizedAccount).catch(() => {});
       const fallbackDir = await this.fetchDataUserAccounts();
       return {
         success: true,
@@ -2346,13 +2344,6 @@ export const authService = {
         fullName: resolvedFullName,
         className: resolvedClassName,
       };
-      getCounterpartOrigins().forEach((peer) => {
-        fetch(`${peer}/api/auth/change-password`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Admin-Role': 'admin' },
-          body: JSON.stringify(pwPayload),
-        }).catch(() => {});
-      });
       const serverRes = await fetch('/api/auth/change-password', {
         method: 'POST',
         headers: this.getAuthHeaders({ 'Content-Type': 'application/json' }),
@@ -2385,9 +2376,12 @@ export const authService = {
           is_active: true,
           onlyResetPassword: true,
           adminExplicitSubscription: false,
+          updated_at: srvU.updated_at || Date.now(),
+          ...(srvU.subscription_updated_at
+            ? { subscription_updated_at: srvU.subscription_updated_at }
+            : {}),
         };
         this.upsertCustomAccountLocal(updatedRecord);
-        this.pushAccountToCloudStream('upsert', updatedRecord).catch(() => {});
       }
     } catch (srvErr) {
       console.warn('Failed to update password on server, checking local fallback:', srvErr);

@@ -520,6 +520,8 @@ interface DataUserAccount {
   start_date?: string;
   expires_at?: string;
   aliases?: string[];
+  updated_at?: number;
+  subscription_updated_at?: number;
 }
 
 function normalizePaymentAmount(rawPayment?: number): number {
@@ -704,10 +706,16 @@ function parseDataUserContent(content: string, filePath: string): DataUserAccoun
         const rawP = item.payment_amount ?? item.paymentAmount;
         const payment_amount = normalizePaymentAmount(rawP !== undefined && rawP !== null ? Number(rawP) : defaultRolePay);
         const start_date = normalizeDateYMD(item.start_date || item.startDate || created_at);
+        const rawExpires = item.expires_at || item.expiresAt;
         const expires_at = isServerUnlimitedAccount(u, role)
           ? 'Vĩnh viễn'
+          : rawExpires && /^\d{4}-\d{2}-\d{2}$/.test(String(rawExpires))
+          ? String(rawExpires)
           : computeExpiresAtYMD(start_date, payment_amount, role);
         const aliases: string[] = Array.isArray(item.aliases) ? item.aliases : [];
+        const updated_at = Number(item.updated_at || item.updatedAt || 0) || undefined;
+        const subscription_updated_at =
+          Number(item.subscription_updated_at || item.subscriptionUpdatedAt || 0) || undefined;
         return {
           id: item.id || idx + 1,
           username: u,
@@ -723,6 +731,8 @@ function parseDataUserContent(content: string, filePath: string): DataUserAccoun
           start_date,
           expires_at,
           aliases,
+          ...(updated_at ? { updated_at } : {}),
+          ...(subscription_updated_at ? { subscription_updated_at } : {}),
         };
       }).filter((acc: DataUserAccount) => acc.username && acc.password);
     } catch (e) {
@@ -843,18 +853,34 @@ function loadDataUsers(force = false): { users: DataUserAccount[]; filePath: str
 
       for (const acc of tmpParsed) {
         const key = cleanAuthString(acc.username).replace(/^@+/, '').toLowerCase();
-        if (key && !deletedSet.has(key) && !mergedMap.has(key)) {
+        if (!key || deletedSet.has(key)) continue;
+        const existing = mergedMap.get(key);
+        if (!existing) {
           mergedMap.set(key, acc);
           if (!primaryKeys.has(key)) {
             needsSyncWrite = true;
           }
+        } else if (
+          Math.max(Number(acc.subscription_updated_at || 0), Number(acc.updated_at || 0)) >
+          Math.max(Number(existing.subscription_updated_at || 0), Number(existing.updated_at || 0))
+        ) {
+          mergedMap.set(key, acc);
+          needsSyncWrite = true;
         }
       }
 
       for (const acc of primaryParsed) {
         const key = cleanAuthString(acc.username).replace(/^@+/, '').toLowerCase();
-        if (key && !deletedSet.has(key) && !mergedMap.has(key)) {
+        if (!key || deletedSet.has(key)) continue;
+        const existing = mergedMap.get(key);
+        if (!existing) {
           mergedMap.set(key, acc);
+        } else if (
+          Math.max(Number(acc.subscription_updated_at || 0), Number(acc.updated_at || 0)) >
+          Math.max(Number(existing.subscription_updated_at || 0), Number(existing.updated_at || 0))
+        ) {
+          mergedMap.set(key, acc);
+          needsSyncWrite = true;
         }
       }
 
@@ -1365,15 +1391,23 @@ async function ensureSharedCloudSqlStore(): Promise<void> {
 async function upsertAccountToSharedStores(account: DataUserAccount): Promise<void> {
   const cleanU = cleanAuthString(account.username).replace(/^@+/, '').toLowerCase();
   if (!cleanU) return;
-  const nowMs = Date.now();
-  const jsonStr = JSON.stringify(account);
-  const passStr = String(account.password || 'gv123');
-  const roleStr = String(account.role || 'teacher');
-  const nameStr = String(account.fullName || cleanU);
-  const classStr = String(account.className || 'Tổ Công Nghệ Nông nghiệp');
-  const isAct = account.is_active !== false;
+  const nowMs = Math.max(Date.now(), Number(account.updated_at || 0));
+  const accountToPersist: DataUserAccount = {
+    ...account,
+    username: cleanU,
+    updated_at: nowMs,
+    ...(account.subscription_updated_at
+      ? { subscription_updated_at: Number(account.subscription_updated_at) }
+      : {}),
+  };
+  const jsonStr = JSON.stringify(accountToPersist);
+  const passStr = String(accountToPersist.password || 'gv123');
+  const roleStr = String(accountToPersist.role || 'teacher');
+  const nameStr = String(accountToPersist.fullName || cleanU);
+  const classStr = String(accountToPersist.className || 'Tổ Công Nghệ Nông nghiệp');
+  const isAct = accountToPersist.is_active !== false;
 
-  // 1. Write synchronously (awaited) to shared Cloud SQL (accessible immediately by both ais-dev and ais-pre)
+  // 1. Write synchronously (awaited) to shared Cloud SQL (only overwrite when timestamp is >= existing)
   await Promise.allSettled([
     pgQueryParams(
       `INSERT INTO agritech_datauser_store (username, account_json, is_deleted, updated_at)
@@ -1381,7 +1415,8 @@ async function upsertAccountToSharedStores(account: DataUserAccount): Promise<vo
        ON CONFLICT (username) DO UPDATE SET
          account_json = EXCLUDED.account_json,
          is_deleted = FALSE,
-         updated_at = EXCLUDED.updated_at`,
+         updated_at = EXCLUDED.updated_at
+       WHERE agritech_datauser_store.updated_at <= EXCLUDED.updated_at`,
       [cleanU, jsonStr, nowMs]
     ),
     pgQueryParams(
@@ -1407,7 +1442,7 @@ async function upsertAccountToSharedStores(account: DataUserAccount): Promise<vo
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'upsert',
-        account,
+        account: accountToPersist,
         ts: nowMs,
       }),
       signal: controller.signal,
@@ -1606,7 +1641,10 @@ async function pullAndMergeAccountsFromPeers(
   let hasChanges = false;
   const prepended: DataUserAccount[] = [];
 
-  const applyIncomingAccount = (rawAcc: any) => {
+  const applyIncomingAccount = (
+    rawAcc: any,
+    meta?: { source: 'cloud_sql' | 'ntfy'; sourceUpdatedAt?: number }
+  ) => {
     if (!rawAcc || !rawAcc.username || !rawAcc.password) return;
     const cleanU = stripAccents(cleanAuthString(rawAcc.username))
       .replace(/^@+/, '')
@@ -1651,6 +1689,22 @@ async function pullAndMergeAccountsFromPeers(
         ? Boolean(rawAcc.isActive)
         : true;
 
+    const inUpdatedAt = Math.max(
+      Number(rawAcc.updated_at || rawAcc.updatedAt || 0),
+      Number(meta?.sourceUpdatedAt || 0)
+    );
+    const inSubUpdatedAt = Number(
+      rawAcc.subscription_updated_at || rawAcc.subscriptionUpdatedAt || 0
+    );
+    const effectiveInSubTs =
+      inSubUpdatedAt > 0
+        ? inSubUpdatedAt
+        : meta?.source === 'cloud_sql'
+        ? inUpdatedAt
+        : rawAcc.adminExplicitSubscription === true
+        ? inUpdatedAt
+        : 0;
+
     const existingLocal = existingMap.get(cleanU);
     if (!existingLocal) {
       const newAcc: DataUserAccount = {
@@ -1670,42 +1724,87 @@ async function pullAndMergeAccountsFromPeers(
         start_date: resolvedStart,
         expires_at: resolvedExpires,
         aliases: mergedAliases,
+        ...(inUpdatedAt > 0 ? { updated_at: inUpdatedAt } : {}),
+        ...(effectiveInSubTs > 0 ? { subscription_updated_at: effectiveInSubTs } : {}),
       };
       existingMap.set(cleanU, newAcc);
       prepended.push(newAcc);
       hasChanges = true;
     } else {
-      const localPass = cleanAuthString(decodeServerSecret(String(existingLocal.password)));
-      const passDiff = localPass !== cleanP;
-      const roleDiff = existingLocal.role !== validRole;
-      const nameDiff = fullNameStr && existingLocal.fullName !== fullNameStr;
-      const activeDiff = (existingLocal.is_active !== false) !== isAct;
-      const payDiff = existingLocal.payment_amount !== resolvedPayment;
-      const startDiff = existingLocal.start_date !== resolvedStart;
+      const localUpdatedAt = Number(existingLocal.updated_at || 0);
+      const localSubUpdatedAt = Number(existingLocal.subscription_updated_at || 0);
+      const localEffectiveSubTs = Math.max(localSubUpdatedAt, localUpdatedAt);
 
-      if (passDiff || roleDiff || nameDiff || activeDiff || payDiff || startDiff) {
+      // Không bao giờ để bản ghi cũ hơn (từ ntfy.sh hoặc Cloud SQL cũ) ghi đè bản ghi mới hơn
+      const canUpdateGeneral =
+        inUpdatedAt > localUpdatedAt ||
+        (localUpdatedAt === 0 && meta?.source === 'cloud_sql');
+
+      // Chỉ cho phép cập nhật gói (payment_amount / start_date / expires_at / role) khi nguồn đến có mốc thời gian MỚI HƠN
+      let canUpdateSubscription = false;
+      if (meta?.source === 'cloud_sql') {
+        canUpdateSubscription =
+          effectiveInSubTs > localEffectiveSubTs ||
+          (localEffectiveSubTs === 0 && effectiveInSubTs > 0);
+      } else if (meta?.source === 'ntfy') {
+        // Luồng ntfy chỉ được ghi đè gói khi có subscription_updated_at hoặc adminExplicitSubscription thực sự MỚI HƠN bản hiện tại
+        canUpdateSubscription =
+          effectiveInSubTs > 0 && effectiveInSubTs > localEffectiveSubTs;
+      }
+
+      if (!canUpdateGeneral && !canUpdateSubscription) {
+        return;
+      }
+
+      const nextPassword = canUpdateGeneral ? cleanP : existingLocal.password;
+      const nextFullName = canUpdateGeneral ? fullNameStr || existingLocal.fullName : existingLocal.fullName;
+      const nextActive = canUpdateGeneral ? isAct : existingLocal.is_active !== false;
+      const nextRole = canUpdateSubscription ? validRole : existingLocal.role;
+      const nextPayment = canUpdateSubscription ? resolvedPayment : existingLocal.payment_amount;
+      const nextStart = canUpdateSubscription ? resolvedStart : existingLocal.start_date;
+      const nextExpires = canUpdateSubscription ? resolvedExpires : existingLocal.expires_at;
+      const nextUpdatedAt = Math.max(localUpdatedAt, inUpdatedAt);
+      const nextSubUpdatedAt = canUpdateSubscription
+        ? Math.max(localSubUpdatedAt, effectiveInSubTs)
+        : localSubUpdatedAt;
+
+      const localPass = cleanAuthString(decodeServerSecret(String(existingLocal.password)));
+      const passDiff = localPass !== cleanAuthString(decodeServerSecret(String(nextPassword)));
+      const roleDiff = existingLocal.role !== nextRole;
+      const nameDiff = existingLocal.fullName !== nextFullName;
+      const activeDiff = (existingLocal.is_active !== false) !== nextActive;
+      const payDiff = existingLocal.payment_amount !== nextPayment;
+      const startDiff = existingLocal.start_date !== nextStart;
+      const expDiff = existingLocal.expires_at !== nextExpires;
+      const tsDiff =
+        Number(existingLocal.updated_at || 0) !== nextUpdatedAt ||
+        Number(existingLocal.subscription_updated_at || 0) !== nextSubUpdatedAt;
+
+      if (passDiff || roleDiff || nameDiff || activeDiff || payDiff || startDiff || expDiff || tsDiff) {
         existingMap.set(cleanU, {
           ...existingLocal,
-          password: cleanP,
-          role: validRole,
-          fullName: fullNameStr || existingLocal.fullName,
-          is_active: isAct,
-          payment_amount: resolvedPayment,
-          start_date: resolvedStart,
-          expires_at: resolvedExpires,
-          aliases: mergedAliases,
+          password: nextPassword,
+          role: nextRole,
+          fullName: nextFullName,
+          is_active: nextActive,
+          payment_amount: nextPayment,
+          start_date: nextStart,
+          expires_at: nextExpires,
+          aliases: canUpdateGeneral ? mergedAliases : existingLocal.aliases,
+          ...(nextUpdatedAt > 0 ? { updated_at: nextUpdatedAt } : {}),
+          ...(nextSubUpdatedAt > 0 ? { subscription_updated_at: nextSubUpdatedAt } : {}),
         });
         hasChanges = true;
       }
     }
   };
 
-  // 1. Pull from shared Cloud SQL database (agritech_datauser_store)
+  // 1. Pull from shared Cloud SQL database (agritech_datauser_store) — authoritative shared store
   try {
     const dbRows = await pgQuery(
       `SELECT username, account_json, is_deleted, updated_at FROM agritech_datauser_store ORDER BY updated_at ASC;`
     );
-    for (const [u, accJson, isDel] of dbRows) {
+    for (const [u, accJson, isDel, rowUpdatedAt] of dbRows) {
       const cleanU = stripAccents(cleanAuthString(u)).replace(/^@+/, '').replace(/\s+/g, '').toLowerCase();
       if (!cleanU) continue;
       if (isDel === 't' || isDel === 'true' || isDel === '1') {
@@ -1722,13 +1821,16 @@ async function pullAndMergeAccountsFromPeers(
         if (deletedSet.has(cleanU)) continue;
         try {
           const parsedAcc = JSON.parse(accJson);
-          applyIncomingAccount(parsedAcc);
+          applyIncomingAccount(parsedAcc, {
+            source: 'cloud_sql',
+            sourceUpdatedAt: Number(rowUpdatedAt) || 0,
+          });
         } catch {}
       }
     }
   } catch {}
 
-  // 2. Pull from real-time Cloud Sync Stream (ntfy.sh)
+  // 2. Pull from real-time Cloud Sync Stream (ntfy.sh) — only apply strictly newer events
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2500);
@@ -1739,19 +1841,26 @@ async function pullAndMergeAccountsFromPeers(
     if (streamRes.ok) {
       const text = await streamRes.text();
       const lines = text.split('\n').filter((l) => l.trim().length > 0);
-      const latestStreamMap = new Map<string, { action: 'upsert' | 'delete'; account?: any }>();
+      const latestStreamMap = new Map<
+        string,
+        { action: 'upsert' | 'delete'; account?: any; ts: number }
+      >();
       for (const line of lines) {
         try {
           const evt = JSON.parse(line);
           if (evt?.event !== 'message' || !evt.message) continue;
           const payload = JSON.parse(evt.message);
+          const evtTs = Number(payload?.ts) || (Number(evt.time || 0) * 1000) || 0;
           if (payload?.action === 'delete' && payload.username) {
             const delU = stripAccents(cleanAuthString(payload.username))
               .replace(/^@+/, '')
               .replace(/\s+/g, '')
               .toLowerCase();
             if (delU && delU !== 'admin') {
-              latestStreamMap.set(delU, { action: 'delete' });
+              const prev = latestStreamMap.get(delU);
+              if (!prev || evtTs >= prev.ts) {
+                latestStreamMap.set(delU, { action: 'delete', ts: evtTs });
+              }
             }
           } else if (payload?.action === 'upsert' && payload.account) {
             const upU = stripAccents(cleanAuthString(payload.account.username))
@@ -1759,7 +1868,10 @@ async function pullAndMergeAccountsFromPeers(
               .replace(/\s+/g, '')
               .toLowerCase();
             if (upU) {
-              latestStreamMap.set(upU, { action: 'upsert', account: payload.account });
+              const prev = latestStreamMap.get(upU);
+              if (!prev || evtTs >= prev.ts) {
+                latestStreamMap.set(upU, { action: 'upsert', account: payload.account, ts: evtTs });
+              }
             }
           }
         } catch {}
@@ -1777,7 +1889,10 @@ async function pullAndMergeAccountsFromPeers(
           }
         } else if (entry.action === 'upsert' && entry.account) {
           if (deletedSet.has(streamU)) continue;
-          applyIncomingAccount(entry.account);
+          applyIncomingAccount(entry.account, {
+            source: 'ntfy',
+            sourceUpdatedAt: entry.ts,
+          });
         }
       }
     }
@@ -7425,7 +7540,7 @@ app.delete('/api/saved-scoreboards/:id', async (req: Request, res: Response) => 
 // 7. POST /api/auth/login - Xác thực đăng nhập trực tiếp từ tệp datauser (Hỗ trợ đăng nhập trên tất cả các thiết bị: Điện thoại, iPad, Máy tính bảng, Laptop, PC)
 app.post('/api/auth/login', async (req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-  const { username, password, customAccounts } = req.body || {};
+  const { username, password } = req.body || {};
   if (!username || !password) {
     return res.status(400).json({
       success: false,
@@ -7438,117 +7553,8 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
   }
   let { users, filePath } = loadDataUsers(true);
 
-  // Tự động đồng bộ các tài khoản mới do Admin tạo từ trình duyệt nếu gửi kèm trong request đăng nhập
-  if (Array.isArray(customAccounts) && customAccounts.length > 0) {
-    const deletedSet = loadDeletedUsernamesServer();
-    const existingMap = new Map<string, DataUserAccount>();
-    users.forEach((u) => {
-      existingMap.set(cleanAuthString(u.username).replace(/^@+/, '').toLowerCase(), u);
-    });
-    let hasChanges = false;
-    const prepended: DataUserAccount[] = [];
-
-    for (const rawAcc of customAccounts) {
-      if (!rawAcc || !rawAcc.username || !rawAcc.password) continue;
-      const cleanU = stripAccents(cleanAuthString(rawAcc.username))
-        .replace(/^@+/, '')
-        .replace(/\s+/g, '')
-        .toLowerCase();
-      if (!cleanU || deletedSet.has(cleanU)) continue;
-      const cleanP = cleanAuthString(decodeServerSecret(String(rawAcc.password)));
-      if (!cleanP) continue;
-
-      const rRaw = String(rawAcc.role || 'teacher').toLowerCase();
-      const validRole: 'admin' | 'teacher' | 'student' =
-        rRaw === 'admin' ? 'admin' : rRaw === 'student' ? 'student' : 'teacher';
-      const defaultPay = validRole === 'student' ? 100000 : 200000;
-      const rawCandidate = rawAcc.payment_amount ?? rawAcc.paymentAmount;
-      const resolvedPayment = normalizePaymentAmount(
-        rawCandidate !== undefined && rawCandidate !== null ? Number(rawCandidate) : defaultPay
-      );
-      const resolvedStart = normalizeDateYMD(
-        rawAcc.start_date || rawAcc.startDate || rawAcc.created_at || rawAcc.createdAt
-      );
-      const resolvedExpires = isServerUnlimitedAccount(cleanU, validRole)
-        ? 'Vĩnh viễn'
-        : computeExpiresAtYMD(resolvedStart, resolvedPayment, validRole);
-      const fullNameStr = String(rawAcc.fullName || cleanU).trim();
-      const rawAliases = Array.isArray(rawAcc.aliases) ? rawAcc.aliases : [];
-      const mergedAliases = Array.from(
-        new Set(
-          [
-            ...rawAliases,
-            cleanU,
-            stripAccents(fullNameStr),
-            stripAccents(fullNameStr).replace(/\s+/g, ''),
-          ].filter(Boolean)
-        )
-      );
-
-      const existingLocal = existingMap.get(cleanU);
-      const isAct =
-        rawAcc.is_active !== undefined
-          ? Boolean(rawAcc.is_active)
-          : rawAcc.isActive !== undefined
-          ? Boolean(rawAcc.isActive)
-          : true;
-
-      if (!existingLocal) {
-        const newAcc: DataUserAccount = {
-          id: rawAcc.id || Date.now() + prepended.length,
-          username: cleanU,
-          password: cleanP,
-          role: validRole,
-          fullName: fullNameStr,
-          email: String(rawAcc.email || `${cleanU}@truong.edu.vn`).trim(),
-          className: String(
-            rawAcc.className || (validRole === 'student' ? '12A1' : 'Tổ Công Nghệ Nông nghiệp')
-          ).trim(),
-          must_change_password: false,
-          is_active: isAct,
-          created_at: rawAcc.created_at || rawAcc.createdAt || new Date().toISOString(),
-          payment_amount: resolvedPayment,
-          start_date: resolvedStart,
-          expires_at: resolvedExpires,
-          aliases: mergedAliases,
-        };
-        existingMap.set(cleanU, newAcc);
-        prepended.push(newAcc);
-        upsertAccountToSharedStores(newAcc).catch(() => {});
-        hasChanges = true;
-      } else {
-        const localPass = cleanAuthString(decodeServerSecret(String(existingLocal.password)));
-        if (localPass !== cleanP || existingLocal.role !== validRole || existingLocal.payment_amount !== resolvedPayment) {
-          const updatedAcc: DataUserAccount = {
-            ...existingLocal,
-            password: cleanP,
-            role: validRole,
-            fullName: fullNameStr || existingLocal.fullName,
-            is_active: isAct,
-            payment_amount: resolvedPayment,
-            start_date: resolvedStart,
-            expires_at: resolvedExpires,
-            aliases: mergedAliases,
-          };
-          existingMap.set(cleanU, updatedAcc);
-          upsertAccountToSharedStores(updatedAcc).catch(() => {});
-          hasChanges = true;
-        }
-      }
-    }
-
-    if (hasChanges) {
-      const updatedUsers = [
-        ...prepended,
-        ...users.map((u) => {
-          const k = cleanAuthString(u.username).replace(/^@+/, '').toLowerCase();
-          return existingMap.get(k) || u;
-        }),
-      ];
-      persistDataUsersToFile(updatedUsers);
-      users = updatedUsers;
-    }
-  }
+  // Bảo mật & toàn vẹn gói: /api/auth/login chỉ đọc dữ liệu tài khoản chính thức từ máy chủ,
+  // tuyệt đối không cho phép payload customAccounts cũ từ trình duyệt ghi đè gói/quyền tài khoản.
 
   const cleanInputUser = cleanAuthString(username).replace(/^@+/, '').toLowerCase();
   const inputEmailPrefix = cleanInputUser.includes('@') ? cleanInputUser.split('@')[0] : cleanInputUser;
@@ -7663,6 +7669,8 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     const startDate = normalizeDateYMD(matched.start_date || matched.created_at);
     const expiresAt = isServerUnlimitedAccount(matched.username, matched.role)
       ? 'Vĩnh viễn'
+      : matched.expires_at && /^\d{4}-\d{2}-\d{2}$/.test(matched.expires_at)
+      ? matched.expires_at
       : computeExpiresAtYMD(startDate, paymentAmount, matched.role);
 
     const token = signAuthToken(matched.username, matched.role);
@@ -7675,6 +7683,8 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       paymentAmount,
       startDate,
       expiresAt,
+      updated_at: matched.updated_at,
+      subscription_updated_at: matched.subscription_updated_at,
       token,
       loggedInAt: new Date().toISOString(),
     };
@@ -7712,11 +7722,14 @@ app.get('/api/auth/users', async (req: Request, res: Response) => {
     file: path.basename(filePath),
     lastModified: new Date(mtime).toISOString(),
     users: users.map((u) => {
+      const defaultRolePay = u.role === 'student' ? 100000 : 200000;
       const rawP = u.payment_amount;
-      const payment_amount = normalizePaymentAmount(rawP !== undefined && rawP !== null ? Number(rawP) : 200000);
+      const payment_amount = normalizePaymentAmount(rawP !== undefined && rawP !== null ? Number(rawP) : defaultRolePay);
       const start_date = normalizeDateYMD(u.start_date || u.created_at);
       const expires_at = isServerUnlimitedAccount(u.username, u.role)
         ? 'Vĩnh viễn'
+        : u.expires_at && /^\d{4}-\d{2}-\d{2}$/.test(u.expires_at)
+        ? u.expires_at
         : computeExpiresAtYMD(start_date, payment_amount, u.role);
       return {
         username: u.username,
@@ -7728,6 +7741,8 @@ app.get('/api/auth/users', async (req: Request, res: Response) => {
         start_date,
         expires_at,
         aliases: u.aliases || [],
+        ...(u.updated_at ? { updated_at: u.updated_at } : {}),
+        ...(u.subscription_updated_at ? { subscription_updated_at: u.subscription_updated_at } : {}),
       };
     }),
   });
@@ -7747,11 +7762,14 @@ app.get('/api/auth/datauser', async (req: Request, res: Response) => {
   }
   const { users, filePath, mtime } = loadDataUsers(true);
   const enrichedUsers = users.map((u) => {
+    const defaultRolePay = u.role === 'student' ? 100000 : 200000;
     const rawP = u.payment_amount;
-    const payment_amount = normalizePaymentAmount(rawP !== undefined && rawP !== null ? Number(rawP) : 200000);
+    const payment_amount = normalizePaymentAmount(rawP !== undefined && rawP !== null ? Number(rawP) : defaultRolePay);
     const start_date = normalizeDateYMD(u.start_date || u.created_at);
     const expires_at = isServerUnlimitedAccount(u.username, u.role)
       ? 'Vĩnh viễn'
+      : u.expires_at && /^\d{4}-\d{2}-\d{2}$/.test(u.expires_at)
+      ? u.expires_at
       : computeExpiresAtYMD(start_date, payment_amount, u.role);
     return {
       ...u,
@@ -7797,6 +7815,8 @@ app.post('/api/auth/datauser', (req: Request, res: Response) => {
     aliases,
     onlyResetPassword,
     adminExplicitSubscription,
+    updated_at,
+    subscription_updated_at,
   } = req.body || {};
 
   if (!username || !password) {
@@ -7825,6 +7845,28 @@ app.post('/api/auth/datauser', (req: Request, res: Response) => {
     return uClean === cleanOrigU || uClean === cleanU;
   });
   const existing = existingIndex >= 0 ? users[existingIndex] : null;
+  const nowTs = Date.now();
+  const isPeerReq = isPeerReplicatedRequest(req);
+  const incomingUpdatedAt = Number(updated_at || 0);
+  const incomingSubUpdatedAt = Number(subscription_updated_at || 0);
+
+  // Chặn bản nhân bản peer cũ ghi đè chỉnh sửa mới hơn trên máy chủ hiện tại
+  if (isPeerReq && existing) {
+    const existingSubTs = Number(existing.subscription_updated_at || 0);
+    const existingUpdTs = Number(existing.updated_at || 0);
+    if (
+      (incomingSubUpdatedAt > 0 && existingSubTs > incomingSubUpdatedAt) ||
+      (incomingUpdatedAt > 0 && existingUpdTs > incomingUpdatedAt)
+    ) {
+      return res.status(200).json({
+        success: true,
+        skippedStalePeer: true,
+        data: existing,
+        users,
+        totalAccounts: users.length,
+      });
+    }
+  }
 
   // Khi Admin cập nhật/khôi phục mật khẩu: giữ nguyên 100% start_date, payment_amount, expires_at, created_at (số ngày còn lại không đổi)
   if (onlyResetPassword && existing) {
@@ -7848,6 +7890,10 @@ app.post('/api/auth/datauser', (req: Request, res: Response) => {
       payment_amount: preservedPayment,
       start_date: preservedStart,
       expires_at: preservedExpires,
+      updated_at: Math.max(nowTs, incomingUpdatedAt),
+      ...(existing.subscription_updated_at
+        ? { subscription_updated_at: existing.subscription_updated_at }
+        : {}),
     };
 
     const updatedList = users.map((u, idx) => (idx === existingIndex ? resetAccount : u));
@@ -7880,15 +7926,16 @@ app.post('/api/auth/datauser', (req: Request, res: Response) => {
   }
 
   // Chỉ khi Admin tạo mới hoặc chủ động chỉnh sửa hạn dùng (adminExplicitSubscription) mới cập nhật start_date / payment_amount
+  const isSubscriptionMutation = !existing || Boolean(adminExplicitSubscription);
   const defaultRolePay = validRole === 'student' ? 100000 : 200000;
-  const rawCandidate = existing && !adminExplicitSubscription
+  const rawCandidate = existing && !isSubscriptionMutation
     ? existing.payment_amount
     : payment_amount ?? paymentAmount ?? existing?.payment_amount;
   const rawPaymentAmount =
     rawCandidate !== undefined && rawCandidate !== null ? Number(rawCandidate) : defaultRolePay;
   const resolvedPaymentAmount = normalizePaymentAmount(rawPaymentAmount);
 
-  const resolvedStartDate = existing && !adminExplicitSubscription
+  const resolvedStartDate = existing && !isSubscriptionMutation
     ? normalizeDateYMD(existing.start_date || existing.created_at)
     : normalizeDateYMD(
         start_date || startDate || existing?.start_date || created_at || createdAt || existing?.created_at
@@ -7896,7 +7943,7 @@ app.post('/api/auth/datauser', (req: Request, res: Response) => {
 
   const resolvedExpiresAt = isServerUnlimitedAccount(cleanU, validRole)
     ? 'Vĩnh viễn'
-    : existing && !adminExplicitSubscription && existing.expires_at && /^\d{4}-\d{2}-\d{2}$/.test(existing.expires_at)
+    : existing && !isSubscriptionMutation && existing.expires_at && /^\d{4}-\d{2}-\d{2}$/.test(existing.expires_at)
     ? existing.expires_at
     : computeExpiresAtYMD(resolvedStartDate, resolvedPaymentAmount, validRole);
 
@@ -7916,11 +7963,18 @@ app.post('/api/auth/datauser', (req: Request, res: Response) => {
     )
   );
 
+  const nextUpdatedAt = isPeerReq && incomingUpdatedAt > 0 ? incomingUpdatedAt : nowTs;
+  const nextSubUpdatedAt = isSubscriptionMutation
+    ? isPeerReq && incomingSubUpdatedAt > 0
+      ? incomingSubUpdatedAt
+      : nowTs
+    : existing?.subscription_updated_at;
+
   const newAccount: DataUserAccount = {
     id: id || existing?.id || Date.now(),
     username: cleanU,
     password: cleanP,
-    role: validRole,
+    role: existing && !isSubscriptionMutation ? existing.role : validRole,
     fullName: resolvedFullName,
     email: resolvedEmail,
     className: className ? String(className).trim() : (existing?.className || (validRole === 'student' ? '12A1' : 'Tổ Công Nghệ Nông nghiệp')),
@@ -7936,6 +7990,8 @@ app.post('/api/auth/datauser', (req: Request, res: Response) => {
     start_date: resolvedStartDate,
     expires_at: resolvedExpiresAt,
     aliases: enrichedAliases,
+    updated_at: nextUpdatedAt,
+    ...(nextSubUpdatedAt ? { subscription_updated_at: nextSubUpdatedAt } : {}),
   };
 
   let updatedList: DataUserAccount[];
@@ -7960,7 +8016,7 @@ app.post('/api/auth/datauser', (req: Request, res: Response) => {
       ...newAccount,
       originalUsername: cleanOrigU,
       onlyResetPassword: false,
-      adminExplicitSubscription: Boolean(adminExplicitSubscription),
+      adminExplicitSubscription: isSubscriptionMutation,
     },
     updatedList,
     req
@@ -7983,8 +8039,14 @@ app.post('/api/auth/datauser', (req: Request, res: Response) => {
   });
 });
 
-// 10b. POST /api/auth/sync-accounts - Đồng bộ danh sách tài khoản giữa các thiết bị để người dùng đăng nhập được trên tất cả các thiết bị
+// 10b. POST /api/auth/sync-accounts - Đồng bộ danh sách tài khoản (chỉ Admin hoặc peer hợp lệ, không bao giờ ghi đè gói mới hơn bằng dữ liệu cũ)
 app.post('/api/auth/sync-accounts', (req: Request, res: Response) => {
+  if (!isRequestAdmin(req) && !isPeerReplicatedRequest(req)) {
+    return res.status(403).json({
+      success: false,
+      message: 'Chỉ Quản trị viên (Admin) mới có quyền đồng bộ danh sách tài khoản!',
+    });
+  }
   const { accounts } = req.body || {};
   if (!Array.isArray(accounts) || accounts.length === 0) {
     return res.json({ success: true, synced: 0 });
@@ -7996,9 +8058,6 @@ app.post('/api/auth/sync-accounts', (req: Request, res: Response) => {
   users.forEach((u) => {
     existingMap.set(cleanAuthString(u.username).replace(/^@+/, '').toLowerCase(), u);
   });
-  const defaultUserSet = new Set(
-    DEFAULT_DATAUSER_ACCOUNTS.map((d) => cleanAuthString(d.username).replace(/^@+/, '').toLowerCase())
-  );
 
   let changedCount = 0;
   const newAccountsToPrepend: DataUserAccount[] = [];
@@ -8024,8 +8083,11 @@ app.post('/api/auth/sync-accounts', (req: Request, res: Response) => {
     const resolvedStart = normalizeDateYMD(
       rawAcc.start_date || rawAcc.startDate || rawAcc.created_at || rawAcc.createdAt
     );
+    const rawExp = rawAcc.expires_at || rawAcc.expiresAt;
     const resolvedExpires = isServerUnlimitedAccount(cleanU, validRole)
       ? 'Vĩnh viễn'
+      : rawExp && /^\d{4}-\d{2}-\d{2}$/.test(String(rawExp))
+      ? String(rawExp)
       : computeExpiresAtYMD(resolvedStart, resolvedPayment, validRole);
     const resolvedFullName = String(rawAcc.fullName || cleanU).trim();
     const resolvedEmail = String(rawAcc.email || `${cleanU}@truong.edu.vn`).trim();
@@ -8049,10 +8111,15 @@ app.post('/api/auth/sync-accounts', (req: Request, res: Response) => {
         : rawAcc.isActive !== undefined
         ? Boolean(rawAcc.isActive)
         : true;
+    const inUpdatedAt = Number(rawAcc.updated_at || rawAcc.updatedAt || 0);
+    const inSubUpdatedAt = Number(
+      rawAcc.subscription_updated_at || rawAcc.subscriptionUpdatedAt || 0
+    );
 
     if (!existingLocal) {
+      const nowTs = Date.now();
       const newAcc: DataUserAccount = {
-        id: rawAcc.id || Date.now() + changedCount,
+        id: rawAcc.id || nowTs + changedCount,
         username: cleanU,
         password: cleanP,
         role: validRole,
@@ -8068,29 +8135,47 @@ app.post('/api/auth/sync-accounts', (req: Request, res: Response) => {
         start_date: resolvedStart,
         expires_at: resolvedExpires,
         aliases: enrichedAliases,
+        updated_at: inUpdatedAt || nowTs,
+        subscription_updated_at: inSubUpdatedAt || nowTs,
       };
       existingMap.set(cleanU, newAcc);
       newAccountsToPrepend.push(newAcc);
       upsertAccountToSharedStores(newAcc).catch(() => {});
       changedCount++;
     } else {
-      const localPass = cleanAuthString(decodeServerSecret(String(existingLocal.password)));
-      if (localPass !== cleanP || existingLocal.role !== validRole || existingLocal.payment_amount !== resolvedPayment) {
-        const updatedAcc: DataUserAccount = {
-          ...existingLocal,
-          password: cleanP,
-          role: validRole,
-          fullName: resolvedFullName || existingLocal.fullName,
-          is_active: isAct,
-          payment_amount: resolvedPayment,
-          start_date: resolvedStart,
-          expires_at: resolvedExpires,
-          aliases: enrichedAliases,
-        };
-        existingMap.set(cleanU, updatedAcc);
-        upsertAccountToSharedStores(updatedAcc).catch(() => {});
-        changedCount++;
+      // Tuyệt đối không ghi đè gói/thông tin tài khoản hiện có nếu dữ liệu đến không có timestamp mới hơn
+      const localUpdatedAt = Number(existingLocal.updated_at || 0);
+      const localSubUpdatedAt = Math.max(
+        Number(existingLocal.subscription_updated_at || 0),
+        localUpdatedAt
+      );
+      const canUpdateSub = inSubUpdatedAt > 0 && inSubUpdatedAt > localSubUpdatedAt;
+      const canUpdateGeneral = inUpdatedAt > 0 && inUpdatedAt > localUpdatedAt;
+
+      if (!canUpdateSub && !canUpdateGeneral) {
+        continue;
       }
+
+      const updatedAcc: DataUserAccount = {
+        ...existingLocal,
+        password: canUpdateGeneral ? cleanP : existingLocal.password,
+        role: canUpdateSub ? validRole : existingLocal.role,
+        fullName: canUpdateGeneral ? resolvedFullName || existingLocal.fullName : existingLocal.fullName,
+        is_active: canUpdateGeneral ? isAct : existingLocal.is_active !== false,
+        payment_amount: canUpdateSub ? resolvedPayment : existingLocal.payment_amount,
+        start_date: canUpdateSub ? resolvedStart : existingLocal.start_date,
+        expires_at: canUpdateSub ? resolvedExpires : existingLocal.expires_at,
+        aliases: canUpdateGeneral ? enrichedAliases : existingLocal.aliases,
+        updated_at: Math.max(localUpdatedAt, inUpdatedAt),
+        ...(canUpdateSub
+          ? { subscription_updated_at: Math.max(Number(existingLocal.subscription_updated_at || 0), inSubUpdatedAt) }
+          : existingLocal.subscription_updated_at
+          ? { subscription_updated_at: existingLocal.subscription_updated_at }
+          : {}),
+      };
+      existingMap.set(cleanU, updatedAcc);
+      upsertAccountToSharedStores(updatedAcc).catch(() => {});
+      changedCount++;
     }
   }
 
@@ -8312,48 +8397,9 @@ app.post('/api/auth/change-password', (req: Request, res: Response) => {
   }
 
   if (!matchedUser) {
-    const validRole: 'admin' | 'teacher' | 'student' =
-      role === 'admin' && isRequestAdmin(req)
-        ? 'admin'
-        : role === 'student'
-        ? 'student'
-        : 'teacher';
-    const startDate = normalizeDateYMD();
-    const paymentAmount = 200000;
-    const expiresAt = isServerUnlimitedAccount(cleanULower, validRole)
-      ? 'Vĩnh viễn'
-      : computeExpiresAtYMD(startDate, paymentAmount, validRole);
-    const createdAcc: DataUserAccount = {
-      id: Date.now(),
-      username: cleanULower,
-      password: cleanNewP,
-      role: validRole,
-      fullName: fullName ? String(fullName).trim() : cleanULower,
-      email: `${cleanULower}@truong.edu.vn`,
-      className: className ? String(className).trim() : 'Tổ Công Nghệ Nông nghiệp',
-      must_change_password: false,
-      is_active: true,
-      created_at: new Date().toISOString(),
-      payment_amount: paymentAmount,
-      start_date: startDate,
-      expires_at: expiresAt,
-      aliases: [],
-    };
-    const nextList = [createdAcc, ...users];
-    persistDataUsersToFile(nextList);
-    const { password: _omitted, ...safeCreatedAcc } = createdAcc;
-    broadcastSSE('datauser_updated', {
-      action: 'change_password',
-      username: cleanULower,
-      user: safeCreatedAcc,
-      must_change_password: false,
-      timestamp: new Date().toISOString(),
-    });
-    return res.json({
-      success: true,
-      username: createdAcc.username,
-      fullName: createdAcc.fullName,
-      message: `Đã thay đổi mật khẩu cho tài khoản "${createdAcc.fullName}" (@${createdAcc.username}) thành công!`,
+    return res.status(404).json({
+      success: false,
+      message: 'Không tìm thấy tài khoản trong hệ thống!',
     });
   }
 
@@ -8399,6 +8445,8 @@ app.post('/api/auth/change-password', (req: Request, res: Response) => {
         payment_amount: preservedPayment,
         start_date: preservedStart,
         expires_at: preservedExpires,
+        updated_at: Date.now(),
+        ...(u.subscription_updated_at ? { subscription_updated_at: u.subscription_updated_at } : {}),
       };
       return updatedAccountRecord;
     }
@@ -8490,25 +8538,36 @@ app.post('/api/auth/update-profile', (req: Request, res: Response) => {
   const newPhone =
     phone !== undefined ? String(phone).trim() : (matchedUser as any).phone || '';
 
-  let updatedRecord: any = null;
+  let updatedRecord: DataUserAccount | undefined;
   const updatedList = users.map((u) => {
     if (cleanAuthString(u.username).toLowerCase() === targetUsernameLower) {
-      updatedRecord = {
+      const nextRec: DataUserAccount & { phone?: string } = {
         ...u,
         fullName: newFullName,
         className: newClassName || u.className,
         email: newEmail || u.email,
         phone: newPhone,
+        updated_at: Date.now(),
+        ...(u.subscription_updated_at ? { subscription_updated_at: u.subscription_updated_at } : {}),
       };
-      return updatedRecord;
+      updatedRecord = nextRec;
+      return nextRec;
     }
     return u;
   });
 
   persistDataUsersToFile(updatedList);
+  const savedProfileRecord = updatedRecord as (DataUserAccount & { phone?: string }) | undefined;
+  if (savedProfileRecord) {
+    upsertAccountToSharedStores(savedProfileRecord).catch(() => {});
+  }
+  const safeUpdatedProfile = savedProfileRecord
+    ? (({ password: _p, ...rest }) => rest)(savedProfileRecord)
+    : undefined;
   broadcastSSE('datauser_updated', {
     action: 'update_profile',
     username: targetUsernameLower,
+    user: safeUpdatedProfile,
     fullName: newFullName,
     className: newClassName,
     email: newEmail,
