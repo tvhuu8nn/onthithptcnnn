@@ -2472,14 +2472,6 @@ export default function App() {
                       </button>
                       <button
                         type="button"
-                        onClick={handleGenerateRandomExam}
-                        className="px-3.5 py-2 text-xs font-bold text-emerald-950 bg-white hover:bg-emerald-50 rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <PlusCircle className="w-3.5 h-3.5 text-emerald-800 shrink-0" />
-                        <span>Tạo 1 Đề Ngẫu Nhiên</span>
-                      </button>
-                      <button
-                        type="button"
                         onClick={() => setReferenceUploadTrigger((c) => c + 1)}
                         className="px-3.5 py-2 text-xs font-bold text-slate-950 bg-teal-300 hover:bg-teal-200 rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer"
                       >
