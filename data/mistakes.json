@@ -1,1 +1,261 @@
-{}
+{
+  "up_TK867_q17": {
+    "totalAttempts": 1,
+    "wrongAttempts": 1,
+    "lastChosen": "A",
+    "students": [
+      {
+        "studentName": "đhhhh",
+        "studentClass": "Ôn THPT",
+        "chosenOption": "A",
+        "examCode": "TK867",
+        "submittedAt": "2026-12-03T11:57:51.376Z"
+      }
+    ]
+  },
+  "up_TK867_q4": {
+    "totalAttempts": 1,
+    "wrongAttempts": 1,
+    "lastChosen": "B",
+    "students": [
+      {
+        "studentName": "đhhhh",
+        "studentClass": "Ôn THPT",
+        "chosenOption": "B",
+        "examCode": "TK867",
+        "submittedAt": "2026-12-03T11:57:51.377Z"
+      }
+    ]
+  },
+  "up_TK867_q23": {
+    "totalAttempts": 1,
+    "wrongAttempts": 1,
+    "lastChosen": "C",
+    "students": [
+      {
+        "studentName": "Văn Hữu",
+        "studentClass": "Ôn THPT",
+        "chosenOption": "C",
+        "examCode": "TK867",
+        "submittedAt": "2026-12-03T11:59:09.633Z"
+      }
+    ]
+  },
+  "up_TK867_q13": {
+    "totalAttempts": 1,
+    "wrongAttempts": 1,
+    "lastChosen": "B",
+    "students": [
+      {
+        "studentName": "Văn Hữu",
+        "studentClass": "Ôn THPT",
+        "chosenOption": "B",
+        "examCode": "TK867",
+        "submittedAt": "2026-12-03T11:59:09.633Z"
+      },
+      {
+        "studentName": "đhhhh",
+        "studentClass": "Ôn THPT",
+        "chosenOption": "A",
+        "examCode": "TK867",
+        "submittedAt": "2026-12-03T11:57:51.377Z"
+      }
+    ]
+  },
+  "e101_q1": {
+    "totalAttempts": 1,
+    "wrongAttempts": 1,
+    "lastChosen": "A",
+    "students": [
+      {
+        "studentName": "Văn Hữu",
+        "studentClass": "Ôn THPT",
+        "chosenOption": "A",
+        "examCode": "101",
+        "submittedAt": "2026-12-03T12:05:36.581Z"
+      }
+    ]
+  },
+  "e101_q4": {
+    "totalAttempts": 1,
+    "wrongAttempts": 1,
+    "lastChosen": "B",
+    "students": [
+      {
+        "studentName": "Văn Hữu",
+        "studentClass": "Ôn THPT",
+        "chosenOption": "B",
+        "examCode": "101",
+        "submittedAt": "2026-12-03T12:05:36.581Z"
+      }
+    ]
+  },
+  "e101_q7": {
+    "totalAttempts": 1,
+    "wrongAttempts": 1,
+    "lastChosen": "B",
+    "students": [
+      {
+        "studentName": "Văn Hữu",
+        "studentClass": "Ôn THPT",
+        "chosenOption": "B",
+        "examCode": "101",
+        "submittedAt": "2026-12-03T12:05:36.581Z"
+      }
+    ]
+  },
+  "up_TT089_q23": {
+    "totalAttempts": 1,
+    "wrongAttempts": 1,
+    "lastChosen": "A",
+    "students": [
+      {
+        "studentName": "Văn Hữu",
+        "studentClass": "Ôn THPT",
+        "chosenOption": "A",
+        "examCode": "TT089",
+        "submittedAt": "2026-12-04T00:33:59.628Z"
+      }
+    ]
+  },
+  "up_TT089_q9": {
+    "totalAttempts": 1,
+    "wrongAttempts": 1,
+    "lastChosen": "A",
+    "students": [
+      {
+        "studentName": "Văn Hữu",
+        "studentClass": "Ôn THPT",
+        "chosenOption": "A",
+        "examCode": "TT089",
+        "submittedAt": "2026-12-04T00:33:59.626Z"
+      }
+    ]
+  },
+  "up_TT089_q4": {
+    "totalAttempts": 1,
+    "wrongAttempts": 1,
+    "lastChosen": "B",
+    "students": [
+      {
+        "studentName": "Văn Hữu",
+        "studentClass": "Ôn THPT",
+        "chosenOption": "B",
+        "examCode": "TT089",
+        "submittedAt": "2026-12-04T00:33:59.628Z"
+      }
+    ]
+  },
+  "up_TT089_q2": {
+    "totalAttempts": 1,
+    "wrongAttempts": 1,
+    "lastChosen": "B",
+    "students": [
+      {
+        "studentName": "Văn Hữu",
+        "studentClass": "Ôn THPT",
+        "chosenOption": "B",
+        "examCode": "TT089",
+        "submittedAt": "2026-12-04T00:33:59.628Z"
+      }
+    ]
+  },
+  "up_TT420_q23": {
+    "totalAttempts": 1,
+    "wrongAttempts": 1,
+    "lastChosen": "C",
+    "students": [
+      {
+        "studentName": "Văn Hữu",
+        "studentClass": "Ôn THPT",
+        "chosenOption": "C",
+        "examCode": "TT420",
+        "submittedAt": "2026-12-04T00:46:24.382Z"
+      }
+    ]
+  },
+  "up_TT420_q1": {
+    "totalAttempts": 1,
+    "wrongAttempts": 1,
+    "lastChosen": "B",
+    "students": [
+      {
+        "studentName": "Văn Hữu",
+        "studentClass": "Ôn THPT",
+        "chosenOption": "B",
+        "examCode": "TT420",
+        "submittedAt": "2026-12-04T00:46:24.382Z"
+      }
+    ]
+  },
+  "up_TT420_q18": {
+    "totalAttempts": 1,
+    "wrongAttempts": 1,
+    "lastChosen": "D",
+    "students": [
+      {
+        "studentName": "Văn Hữu",
+        "studentClass": "Ôn THPT",
+        "chosenOption": "D",
+        "examCode": "TT420",
+        "submittedAt": "2026-12-04T00:46:24.382Z"
+      }
+    ]
+  },
+  "up_TT420_q6": {
+    "totalAttempts": 1,
+    "wrongAttempts": 1,
+    "lastChosen": "B",
+    "students": [
+      {
+        "studentName": "Văn Hữu",
+        "studentClass": "Ôn THPT",
+        "chosenOption": "B",
+        "examCode": "TT420",
+        "submittedAt": "2026-12-04T00:46:24.382Z"
+      }
+    ]
+  },
+  "up_TT420_q20": {
+    "totalAttempts": 1,
+    "wrongAttempts": 1,
+    "lastChosen": "C",
+    "students": [
+      {
+        "studentName": "Văn Hữu",
+        "studentClass": "Ôn THPT",
+        "chosenOption": "C",
+        "examCode": "TT420",
+        "submittedAt": "2026-12-04T00:46:24.382Z"
+      }
+    ]
+  },
+  "up_TT420_q16": {
+    "totalAttempts": 1,
+    "wrongAttempts": 1,
+    "lastChosen": "C",
+    "students": [
+      {
+        "studentName": "Văn Hữu",
+        "studentClass": "Ôn THPT",
+        "chosenOption": "C",
+        "examCode": "TT420",
+        "submittedAt": "2026-12-04T00:46:24.382Z"
+      }
+    ]
+  },
+  "up_TT420_q14": {
+    "totalAttempts": 1,
+    "wrongAttempts": 1,
+    "lastChosen": "B",
+    "students": [
+      {
+        "studentName": "Văn Hữu",
+        "studentClass": "Ôn THPT",
+        "chosenOption": "B",
+        "examCode": "TT420",
+        "submittedAt": "2026-12-04T00:46:24.382Z"
+      }
+    ]
+  }
+}

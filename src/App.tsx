@@ -272,14 +272,41 @@ export default function App() {
                 rawPayCandidate !== undefined && rawPayCandidate !== null
                   ? Number(rawPayCandidate)
                   : defaultRolePay;
+              const candidatePay = normalizePaymentAmount(rawPay);
+              const currentPay = Number(latestActive.paymentAmount ?? 0);
+              const currentSubTs = Math.max(
+                Number(latestActive.subscription_updated_at || 0),
+                Number(latestActive.updated_at || 0)
+              );
+              const incomingSubTs = Number(matched.subscription_updated_at || 0);
+              const incomingUpdTs = Number(matched.updated_at || 0);
+              const isSilentVipDowngrade =
+                currentPay > 0 &&
+                candidatePay === 0 &&
+                !(incomingSubTs > 0 && incomingSubTs >= currentSubTs);
+
+              const finalPay = isSilentVipDowngrade ? currentPay : candidatePay;
+              const finalStart = isSilentVipDowngrade
+                ? latestActive.startDate
+                : matched.start_date || latestActive.startDate;
+              const finalExpires = isSilentVipDowngrade
+                ? latestActive.expiresAt
+                : matched.expires_at || latestActive.expiresAt;
+              const finalSubTs = isSilentVipDowngrade
+                ? latestActive.subscription_updated_at
+                : Math.max(Number(latestActive.subscription_updated_at || 0), incomingSubTs) || undefined;
+              const finalUpdTs = Math.max(Number(latestActive.updated_at || 0), incomingUpdTs) || undefined;
+
               const updatedUser: AuthUser = {
                 ...latestActive,
-                role: nextRole,
+                role: isSilentVipDowngrade ? latestActive.role : nextRole,
                 fullName: matched.fullName || latestActive.fullName,
                 className: matched.className || latestActive.className,
-                paymentAmount: normalizePaymentAmount(rawPay),
-                startDate: matched.start_date || latestActive.startDate,
-                expiresAt: matched.expires_at || latestActive.expiresAt,
+                paymentAmount: finalPay,
+                startDate: finalStart,
+                expiresAt: finalExpires,
+                ...(finalUpdTs ? { updated_at: finalUpdTs } : {}),
+                ...(finalSubTs ? { subscription_updated_at: finalSubTs } : {}),
               };
               authService.saveSession(updatedUser, latestActive.token);
               setCurrentUser(updatedUser);
@@ -353,14 +380,41 @@ export default function App() {
             rawPayCandidate !== undefined && rawPayCandidate !== null
               ? Number(rawPayCandidate)
               : defaultRolePay;
+          const candidatePay = normalizePaymentAmount(rawPay);
+          const currentPay = Number(active.paymentAmount ?? 0);
+          const currentSubTs = Math.max(
+            Number(active.subscription_updated_at || 0),
+            Number(active.updated_at || 0)
+          );
+          const incomingSubTs = Number(payload.user.subscription_updated_at || 0);
+          const incomingUpdTs = Number(payload.user.updated_at || 0);
+          const isSilentVipDowngrade =
+            currentPay > 0 &&
+            candidatePay === 0 &&
+            !(incomingSubTs > 0 && incomingSubTs >= currentSubTs);
+
           const updatedUser: AuthUser = {
             ...active,
-            role: nextRole,
+            role: isSilentVipDowngrade ? active.role : nextRole,
             fullName: payload.user.fullName || active.fullName,
             className: payload.user.className || active.className,
-            paymentAmount: normalizePaymentAmount(rawPay),
-            startDate: payload.user.start_date || payload.user.startDate || active.startDate,
-            expiresAt: payload.user.expires_at || payload.user.expiresAt || active.expiresAt,
+            paymentAmount: isSilentVipDowngrade ? currentPay : candidatePay,
+            startDate: isSilentVipDowngrade
+              ? active.startDate
+              : payload.user.start_date || payload.user.startDate || active.startDate,
+            expiresAt: isSilentVipDowngrade
+              ? active.expiresAt
+              : payload.user.expires_at || payload.user.expiresAt || active.expiresAt,
+            ...(Math.max(Number(active.updated_at || 0), incomingUpdTs) > 0
+              ? { updated_at: Math.max(Number(active.updated_at || 0), incomingUpdTs) }
+              : {}),
+            ...(isSilentVipDowngrade
+              ? active.subscription_updated_at
+                ? { subscription_updated_at: active.subscription_updated_at }
+                : {}
+              : Math.max(Number(active.subscription_updated_at || 0), incomingSubTs) > 0
+              ? { subscription_updated_at: Math.max(Number(active.subscription_updated_at || 0), incomingSubTs) }
+              : {}),
           };
           authService.saveSession(updatedUser, active.token);
           setCurrentUser(updatedUser);

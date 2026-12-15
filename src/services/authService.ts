@@ -99,9 +99,9 @@ export const TEACHER_ACCOUNTS: Array<{
     role: 'teacher',
     fullName: 'Lâm Thanh Phúc Tín',
     className: 'Tổ Công Nghệ Nông nghiệp',
-    payment_amount: 0,
-    start_date: '2026-11-17',
-    expires_at: '2026-11-24',
+    payment_amount: 200000,
+    start_date: '2026-11-23',
+    expires_at: '2027-11-23',
   },
   {
     username: 'thanhthanh',
@@ -154,9 +154,9 @@ export const TEACHER_ACCOUNTS: Array<{
     role: 'teacher',
     fullName: 'Nèang Rên',
     className: 'Tổ Công Nghệ Nông nghiệp',
-    payment_amount: 0,
-    start_date: '2026-11-15',
-    expires_at: '2026-11-22',
+    payment_amount: 200000,
+    start_date: '2026-11-23',
+    expires_at: '2027-11-23',
   },
   {
     username: 'phanthiphuongthang',
@@ -242,9 +242,9 @@ export const TEACHER_ACCOUNTS: Array<{
     role: 'teacher',
     fullName: 'Lê Thị Lý',
     className: 'Tổ Công Nghệ Nông nghiệp',
-    payment_amount: 0,
-    start_date: '2026-11-15',
-    expires_at: '2026-11-22',
+    payment_amount: 200000,
+    start_date: '2026-12-07',
+    expires_at: '2027-12-07',
   },
   {
     username: 'vtthao',
@@ -253,20 +253,20 @@ export const TEACHER_ACCOUNTS: Array<{
     role: 'teacher',
     fullName: 'Vũ Thị Thảo',
     className: 'Tổ Công Nghệ Nông nghiệp',
-    payment_amount: 0,
+    payment_amount: 200000,
     start_date: '2026-11-16',
-    expires_at: '2026-11-23',
+    expires_at: '2027-11-16',
   },
   {
     username: 'mailoan',
-    aliases: ['mailoan', 'mai loan', 'mailoan@truong.edu.vn'],
+    aliases: ['mailoan', 'mai loan', 'phan thi mai loan', 'phanthimailoan', 'mailoan@truong.edu.vn'],
     passwords: ['gv123', '123456'],
     role: 'teacher',
-    fullName: 'Mai Loan',
+    fullName: 'Phan Thị Mai Loan',
     className: 'Tổ Công Nghệ Nông nghiệp',
-    payment_amount: 0,
+    payment_amount: 200000,
     start_date: '2026-11-16',
-    expires_at: '2026-11-23',
+    expires_at: '2027-11-16',
   },
   {
     username: 'dothoa',
@@ -297,9 +297,9 @@ export const TEACHER_ACCOUNTS: Array<{
     role: 'teacher',
     fullName: 'Phạm Thị Tố Nga',
     className: 'Tổ Công Nghệ Nông nghiệp',
-    payment_amount: 0,
+    payment_amount: 200000,
     start_date: '2026-11-16',
-    expires_at: '2026-11-23',
+    expires_at: '2027-11-16',
   },
   {
     username: 'dangnhung',
@@ -308,9 +308,9 @@ export const TEACHER_ACCOUNTS: Array<{
     role: 'teacher',
     fullName: 'Đặng Nhung',
     className: 'Tổ Công Nghệ Nông nghiệp',
-    payment_amount: 0,
-    start_date: '2026-11-17',
-    expires_at: '2026-11-24',
+    payment_amount: 200000,
+    start_date: '2026-12-03',
+    expires_at: '2027-12-03',
   },
   {
     username: 'cthnhung',
@@ -319,9 +319,20 @@ export const TEACHER_ACCOUNTS: Array<{
     role: 'teacher',
     fullName: 'Cao Thị Hồng Nhung',
     className: 'Tổ Công Nghệ Nông nghiệp',
-    payment_amount: 0,
+    payment_amount: 200000,
     start_date: '2026-11-17',
-    expires_at: '2026-11-24',
+    expires_at: '2027-11-17',
+  },
+  {
+    username: 'thuylinh',
+    aliases: ['thuylinh', 'thuy linh', 'thuylinh@truong.edu.vn'],
+    passwords: ['gv123', '123456'],
+    role: 'teacher',
+    fullName: 'Thuỳ Linh',
+    className: 'Tổ Công Nghệ Nông nghiệp',
+    payment_amount: 200000,
+    start_date: '2026-11-20',
+    expires_at: '2027-11-20',
   },
   {
     username: 'vanhuu',
@@ -1152,10 +1163,23 @@ export const authService = {
     const existingUpdTs = Number(existing?.updated_at || 0);
     const incomingUpdTs = Number(account.updated_at || 0);
 
+    const existingPay = Number(existing?.payment_amount ?? 0);
+    const incomingRawPay = account.payment_amount ?? account.paymentAmount;
+    const isAttemptedDowngradeToFree =
+      Boolean(existing) &&
+      existingPay > 0 &&
+      incomingRawPay !== undefined &&
+      incomingRawPay !== null &&
+      Number(incomingRawPay) === 0;
+
     // Chỉ cập nhật gói khi là tài khoản mới, hoặc Admin chủ động sửa gói, hoặc dữ liệu mới hơn bản cục bộ
+    // Tuyệt đối chặn hạ gói VIP (>0đ) xuống 0đ nếu không có lệnh rõ ràng từ Admin hoặc timestamp mới hơn
     const shouldKeepExistingSubscription =
       Boolean(existing) &&
       (Boolean(account.onlyResetPassword) ||
+        (isAttemptedDowngradeToFree &&
+          !account.adminExplicitSubscription &&
+          !(incomingSubTs > 0 && incomingSubTs > existingSubTs)) ||
         (!account.adminExplicitSubscription &&
           existingSubTs > 0 &&
           (incomingSubTs === 0 || incomingSubTs < existingSubTs)));
@@ -1309,7 +1333,7 @@ export const authService = {
     for (const baseUrl of loginBaseUrls) {
       try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), baseUrl === '' ? 5000 : 2800);
+        const timeoutId = setTimeout(() => controller.abort(), baseUrl === '' ? 8500 : 3500);
 
         const res = await fetch(`${baseUrl}/api/auth/login`, {
           method: 'POST',
@@ -1349,6 +1373,8 @@ export const authService = {
             : serverExpires && /^\d{4}-\d{2}-\d{2}$/.test(String(serverExpires))
             ? String(serverExpires)
             : computeExpiresAtYMD(startDate, paymentAmount, data.user.role);
+          const serverUpdTs = Number(data.user.updated_at || 0);
+          const serverSubTs = Number(data.user.subscription_updated_at || 0);
           const authUser: AuthUser = {
             username: data.user.username,
             role: data.user.role || 'teacher',
@@ -1357,12 +1383,16 @@ export const authService = {
             paymentAmount,
             startDate,
             expiresAt,
+            ...(serverUpdTs > 0 ? { updated_at: serverUpdTs } : {}),
+            ...(serverSubTs > 0 ? { subscription_updated_at: serverSubTs } : {}),
             token: data.token || `token_${Date.now()}`,
             loggedInAt: new Date().toISOString(),
           };
 
-          const serverUpdTs = Number(data.user.updated_at || 0) || Date.now();
-          const serverSubTs = Number(data.user.subscription_updated_at || 0) || serverUpdTs;
+          // Chỉ cho phép ghi đè gói trong bộ nhớ đệm cục bộ nếu nguồn phản hồi là máy chủ chính và có mốc thời gian hợp lệ
+          const isPrimaryOrigin = baseUrl === '';
+          const allowExplicitSubOverwrite =
+            isPrimaryOrigin && (paymentAmount > 0 || serverSubTs > 0);
           this.upsertCustomAccountLocal({
             username: authUser.username,
             password: cleanPass,
@@ -1373,9 +1403,9 @@ export const authService = {
             start_date: startDate,
             expires_at: expiresAt,
             is_active: true,
-            updated_at: serverUpdTs,
-            subscription_updated_at: serverSubTs,
-            adminExplicitSubscription: true,
+            ...(serverUpdTs > 0 ? { updated_at: serverUpdTs } : {}),
+            ...(serverSubTs > 0 ? { subscription_updated_at: serverSubTs } : {}),
+            adminExplicitSubscription: allowExplicitSubOverwrite,
           });
           this.saveSession(authUser, authUser.token);
 

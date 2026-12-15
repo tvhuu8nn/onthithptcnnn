@@ -597,12 +597,12 @@ function isServerUnlimitedAccount(username?: string, role?: string): boolean {
 
 const DEFAULT_DATAUSER_ACCOUNTS: DataUserAccount[] = [
   { id: 1794912105161, username: 'nguyenbaolam', password: 'hs123', role: 'student', fullName: 'Nguyễn Bảo Lâm', email: 'nguyenbaolam@truong.edu.vn', className: '12A1', must_change_password: false, is_active: true, created_at: '2026-11-17T10:41:45.161Z', payment_amount: 0, start_date: '2026-11-17', expires_at: '2026-11-24', aliases: ['nguyenbaolam', 'nguyen bao lam'] },
-  { id: 1794911445195, username: 'ltptin', password: 'gv123', role: 'teacher', fullName: 'Lâm Thanh Phúc Tín', email: 'lamthanhphuctin@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-17T10:30:45.195Z', payment_amount: 0, start_date: '2026-11-17', expires_at: '2026-11-24', aliases: ['ltptin', 'lam thanh phuc tin', 'lamthanhphuctin'] },
+  { id: 1794911445195, username: 'ltptin', password: 'gv123', role: 'teacher', fullName: 'Lâm Thanh Phúc Tín', email: 'lamthanhphuctin@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-17T10:30:45.195Z', payment_amount: 200000, start_date: '2026-11-23', expires_at: '2027-11-23', aliases: ['ltptin', 'lam thanh phuc tin', 'lamthanhphuctin'] },
   { id: 1794284663651, username: 'thanhthanh', password: 'gv123', role: 'teacher', fullName: 'Thanh Thanh', email: 'thanhthanh@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-10T04:24:23.651Z', payment_amount: 200000, start_date: '2026-11-10', expires_at: '2027-11-10', aliases: ['thanhthanh', 'thanh thanh'] },
   { id: 1794574690388, username: 'ptan', password: 'gv123', role: 'teacher', fullName: 'Phan Thúy An', email: 'ptan@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-13T12:58:10.388Z', payment_amount: 200000, start_date: '2026-11-13', expires_at: '2027-11-13', aliases: ['ptan', 'phan thuy an', 'phanthuyan'] },
   { id: 1794660667627, username: 'thqua', password: 'gv123', role: 'teacher', fullName: 'Trương Thanh Quá', email: 'truongthanhqua@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-14T12:51:07.627Z', payment_amount: 200000, start_date: '2026-11-14', expires_at: '2027-11-14', aliases: ['thqua', 'truong thanh qua', 'truongthanhqua'] },
   { id: 1794645997706, username: 'nttdung', password: 'gv123', role: 'teacher', fullName: 'Nguyễn Thị Thùy Dung', email: 'nguyenthithuydung@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-14T08:46:37.707Z', payment_amount: 200000, start_date: '2026-11-14', expires_at: '2027-11-14', aliases: ['nttdung', 'nguyen thi thuy dung', 'nguyenthithuydung'] },
-  { id: 1794579497302, username: 'renren', password: 'gv123', role: 'teacher', fullName: 'Nèang Rên', email: 'neangren@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-13T14:18:17.302Z', payment_amount: 0, start_date: '2026-11-15', expires_at: '2026-11-22', aliases: ['renren', 'neang ren', 'neangren'] },
+  { id: 1794579497302, username: 'renren', password: 'gv123', role: 'teacher', fullName: 'Nèang Rên', email: 'neangren@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-13T14:18:17.302Z', payment_amount: 200000, start_date: '2026-11-23', expires_at: '2027-11-23', aliases: ['renren', 'neang ren', 'neangren'] },
   { id: 1794132712393, username: 'phanthiphuongthang', password: 'gv123', role: 'teacher', fullName: 'Phan Thị Phương Thắng', email: 'phanthiphuongthang@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-08T10:11:52.393Z', payment_amount: 200000, start_date: '2026-02-06', expires_at: '2027-02-06', aliases: ['phanthiphuongthang', 'phan thi phuong thang'] },
   { id: 1794063297820, username: 'lahuy', password: 'gv123', role: 'teacher', fullName: 'La Huy', email: 'lahuy@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-07T14:57:29.636Z', payment_amount: 200000, start_date: '2026-11-07', expires_at: '2027-11-07', aliases: ['lahuy', 'la huy'] },
   { id: 1794579539288, username: 'tnloan', password: 'gv123', role: 'teacher', fullName: 'Tống Ngọc Loan', email: 'tongngocloan@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-13T14:18:59.288Z', payment_amount: 0, start_date: '2026-11-15', expires_at: '2026-11-22', aliases: ['tnloan', 'tong ngoc loan', 'tongngocloan'] },
@@ -610,14 +610,15 @@ const DEFAULT_DATAUSER_ACCOUNTS: DataUserAccount[] = [
   { id: 1794038035192, username: 'ltktuyen', password: 'gv123', role: 'teacher', fullName: 'Lê Thị Kim Tuyến', email: 'ltktuyen@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-07T07:53:55.192Z', payment_amount: 200000, start_date: '2026-02-01', expires_at: '2027-02-01', aliases: ['ltktuyen', 'le thi kim tuyen', 'lethikimtuyen'] },
   { id: 1794109911748, username: 'nttu', password: 'gv123', role: 'teacher', fullName: 'Nguyễn Thanh Tú', email: 'nguyenthanhtu@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-08T03:51:51.748Z', payment_amount: 0, start_date: '2026-11-15', expires_at: '2026-11-22', aliases: ['nttu', 'nguyen thanh tu', 'nguyenthanhtu'] },
   { id: 1794737106519, username: 'dangtoan', password: 'gv123', role: 'teacher', fullName: 'Đặng Toàn', email: 'dangtoan@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-15T10:05:06.519Z', payment_amount: 0, start_date: '2026-11-15', expires_at: '2026-11-22', aliases: ['dangtoan', 'dang toan'] },
-  { id: 1794748503157, username: 'ltly', password: 'gv123', role: 'teacher', fullName: 'Lê Thị Lý', email: 'lethily@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-15T13:15:03.157Z', payment_amount: 0, start_date: '2026-11-15', expires_at: '2026-11-22', aliases: ['ltly', 'le thi ly', 'lethily'] },
-  { id: 1794813647686, username: 'vtthao', password: 'gv123', role: 'teacher', fullName: 'Vũ Thị Thảo', email: 'vuthithao@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-16T07:20:47.686Z', payment_amount: 0, start_date: '2026-11-16', expires_at: '2026-11-23', aliases: ['vtthao', 'vu thi thao', 'vuthithao'] },
-  { id: 1794813676259, username: 'mailoan', password: 'gv123', role: 'teacher', fullName: 'Mai Loan', email: 'mailoan@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-16T07:21:16.259Z', payment_amount: 0, start_date: '2026-11-16', expires_at: '2026-11-23', aliases: ['mailoan', 'mai loan'] },
+  { id: 1796650323977, username: 'ltly', password: 'gv123', role: 'teacher', fullName: 'Lê Thị Lý', email: 'lethily@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-12-07T13:32:03.977Z', payment_amount: 200000, start_date: '2026-12-07', expires_at: '2027-12-07', aliases: ['ltly', 'le thi ly', 'lethily'] },
+  { id: 1794813647686, username: 'vtthao', password: 'gv123', role: 'teacher', fullName: 'Vũ Thị Thảo', email: 'vuthithao@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-16T07:20:47.686Z', payment_amount: 200000, start_date: '2026-11-16', expires_at: '2027-11-16', aliases: ['vtthao', 'vu thi thao', 'vuthithao'] },
+  { id: 1794813676259, username: 'mailoan', password: 'gv123', role: 'teacher', fullName: 'Phan Thị Mai Loan', email: 'mailoan@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-16T07:21:16.259Z', payment_amount: 200000, start_date: '2026-11-16', expires_at: '2027-11-16', aliases: ['mailoan', 'phan thi mai loan', 'phanthimailoan'] },
   { id: 1794813742606, username: 'dothoa', password: 'gv123', role: 'teacher', fullName: 'Đỗ Thoa', email: 'dothoa@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-16T07:22:22.606Z', payment_amount: 0, start_date: '2026-11-16', expires_at: '2026-11-23', aliases: ['dothoa', 'do thoa'] },
   { id: 1794103280271, username: 'tdtoan', password: 'gv123', role: 'teacher', fullName: 'Trần Đức Toàn', email: 'tranductoan@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-08T02:01:20.271Z', payment_amount: 0, start_date: '2026-11-16', expires_at: '2026-11-23', aliases: ['tdtoan', 'tran duc toan', 'tranductoan'] },
-  { id: 1794734335159, username: 'pttnga', password: 'gv123', role: 'teacher', fullName: 'Phạm Thị Tố Nga', email: 'phamthitonga@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-15T09:18:55.159Z', payment_amount: 0, start_date: '2026-11-16', expires_at: '2026-11-23', aliases: ['pttnga', 'pham thi to nga', 'phamthitonga'] },
-  { id: 1794886924685, username: 'dangnhung', password: 'gv123', role: 'teacher', fullName: 'Đặng Nhung', email: 'dangnhung@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-17T03:42:04.685Z', payment_amount: 0, start_date: '2026-11-17', expires_at: '2026-11-24', aliases: ['dangnhung', 'dang nhung'] },
-  { id: 1794886972013, username: 'cthnhung', password: 'gv123', role: 'teacher', fullName: 'Cao Thị Hồng Nhung', email: 'caothihongnhung@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-17T03:42:52.013Z', payment_amount: 0, start_date: '2026-11-17', expires_at: '2026-11-24', aliases: ['cthnhung', 'cao thi hong nhung', 'caothihongnhung'] },
+  { id: 1794734335159, username: 'pttnga', password: 'gv123', role: 'teacher', fullName: 'Phạm Thị Tố Nga', email: 'phamthitonga@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-15T09:18:55.159Z', payment_amount: 200000, start_date: '2026-11-16', expires_at: '2027-11-16', aliases: ['pttnga', 'pham thi to nga', 'phamthitonga'] },
+  { id: 1796257650418, username: 'dangnhung', password: 'gv123', role: 'teacher', fullName: 'Đặng Nhung', email: 'dangnhung@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-12-03T00:27:30.418Z', payment_amount: 200000, start_date: '2026-12-03', expires_at: '2027-12-03', aliases: ['dangnhung', 'dang nhung'] },
+  { id: 1794886972013, username: 'cthnhung', password: 'gv123', role: 'teacher', fullName: 'Cao Thị Hồng Nhung', email: 'caothihongnhung@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-17T03:42:52.013Z', payment_amount: 200000, start_date: '2026-11-17', expires_at: '2027-11-17', aliases: ['cthnhung', 'cao thi hong nhung', 'caothihongnhung'] },
+  { id: 1795140046072, username: 'thuylinh', password: 'gv123', role: 'teacher', fullName: 'Thuỳ Linh', email: 'thuylinh@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-20T02:00:46.072Z', payment_amount: 200000, start_date: '2026-11-20', expires_at: '2027-11-20', aliases: ['thuylinh', 'thuy linh'] },
   { id: 1794016480002, username: 'vanhuu', password: 'gv123', role: 'teacher', fullName: 'Văn Hữu', email: 'vanhuu@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-07T01:55:00.000Z', payment_amount: 200000, start_date: '2026-11-07', expires_at: 'Vĩnh viễn', aliases: ['vanhuu', 'vanhuu@truong.edu.vn'] },
   { id: 1794016480001, username: 'truongthanhqua', password: 'gv123', role: 'teacher', fullName: 'Trương Thanh Quà', email: 'truongthanhqua@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-07T01:55:00.000Z', payment_amount: 200000, start_date: '2026-11-07', expires_at: '2027-11-07', aliases: ['ttqua', 'truongthanhqua', 'truongthanhqua@truong.edu.vn'] },
   { id: 1794016464026, username: 'mimosa', password: 'gv123', role: 'teacher', fullName: 'Mimosa', email: 'mimosa@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-07T01:54:25.245Z', payment_amount: 200000, start_date: '2026-11-07', expires_at: '2027-11-07', aliases: [] },
@@ -1102,6 +1103,7 @@ function pgQuery(sql: string, useAdmin = false): Promise<string[][]> {
           }
           rows.push(row);
         } else if (type === 'E') {
+          console.error('[CloudSQL pgQuery] Error:', payload.toString('utf8').replace(/\0/g, ' | '));
           clearTimeout(timer);
           finish(rows);
         }
@@ -1311,6 +1313,7 @@ function pgQueryParams(
           }
           rows.push(row);
         } else if (type === 'E') {
+          console.error('[CloudSQL pgQueryParams] Error:', payload.toString('utf8').replace(/\0/g, ' | '));
           clearTimeout(timer);
           finish(rows);
         }
@@ -1381,8 +1384,7 @@ async function ensureSharedCloudSqlStore(): Promise<void> {
       GRANT ALL PRIVILEGES ON TABLE agritech_saved_scoreboards_store TO PUBLIC;
       GRANT ALL PRIVILEGES ON TABLE agritech_custom_exams_store TO PUBLIC;
       GRANT ALL PRIVILEGES ON TABLE agritech_mistakes_store TO PUBLIC;
-      GRANT ALL PRIVILEGES ON TABLE agritech_visitor_stats_store TO PUBLIC;
-      GRANT ALL PRIVILEGES ON TABLE users TO PUBLIC;`,
+      GRANT ALL PRIVILEGES ON TABLE agritech_visitor_stats_store TO PUBLIC;`,
       true
     );
   } catch {}
@@ -1401,13 +1403,8 @@ async function upsertAccountToSharedStores(account: DataUserAccount): Promise<vo
       : {}),
   };
   const jsonStr = JSON.stringify(accountToPersist);
-  const passStr = String(accountToPersist.password || 'gv123');
-  const roleStr = String(accountToPersist.role || 'teacher');
-  const nameStr = String(accountToPersist.fullName || cleanU);
-  const classStr = String(accountToPersist.className || 'Tổ Công Nghệ Nông nghiệp');
-  const isAct = accountToPersist.is_active !== false;
 
-  // 1. Write synchronously (awaited) to shared Cloud SQL (only overwrite when timestamp is >= existing)
+  // 1. Write synchronously (awaited) to shared Cloud SQL (allow newer timestamps OR healing legacy 0đ rows with VIP)
   await Promise.allSettled([
     pgQueryParams(
       `INSERT INTO agritech_datauser_store (username, account_json, is_deleted, updated_at)
@@ -1416,20 +1413,13 @@ async function upsertAccountToSharedStores(account: DataUserAccount): Promise<vo
          account_json = EXCLUDED.account_json,
          is_deleted = FALSE,
          updated_at = EXCLUDED.updated_at
-       WHERE agritech_datauser_store.updated_at <= EXCLUDED.updated_at`,
+       WHERE agritech_datauser_store.updated_at <= EXCLUDED.updated_at
+         OR (
+           COALESCE((agritech_datauser_store.account_json::jsonb->>'payment_amount')::int, 0) = 0
+           AND COALESCE((EXCLUDED.account_json::jsonb->>'payment_amount')::int, 0) > 0
+           AND COALESCE((agritech_datauser_store.account_json::jsonb->>'subscription_updated_at')::bigint, 0) = 0
+         )`,
       [cleanU, jsonStr, nowMs]
-    ),
-    pgQueryParams(
-      `INSERT INTO users (username, password, role, full_name, class_name, must_change_password, is_active)
-       VALUES ($1, $2, $3, $4, $5, FALSE, $6)
-       ON CONFLICT (username) DO UPDATE SET
-         password = EXCLUDED.password,
-         role = EXCLUDED.role,
-         full_name = EXCLUDED.full_name,
-         class_name = EXCLUDED.class_name,
-         must_change_password = FALSE,
-         is_active = EXCLUDED.is_active`,
-      [cleanU, passStr, roleStr, nameStr, classStr, isAct]
     ),
   ]);
 
@@ -1471,7 +1461,6 @@ async function deleteAccountFromSharedStores(username: string): Promise<void> {
            updated_at = EXCLUDED.updated_at`,
         [uKey, nowMs]
       ),
-      pgQueryParams(`DELETE FROM users WHERE LOWER(TRIM(username)) = $1`, [uKey]),
     ])
   );
 
@@ -1539,10 +1528,11 @@ function getPeerOrigins(req?: Request): string[] {
 async function replicateAccountUpsertToPeers(
   accountPayload: Record<string, any>,
   allUsers: DataUserAccount[],
-  req?: Request
+  req?: Request,
+  skipSharedStores = false
 ): Promise<void> {
-  // Always persist to shared Cloud SQL + Cloud Sync Stream first
-  if (accountPayload && accountPayload.username && accountPayload.password) {
+  // Always persist to shared Cloud SQL + Cloud Sync Stream first unless caller already awaited it
+  if (!skipSharedStores && accountPayload && accountPayload.username && accountPayload.password) {
     await upsertAccountToSharedStores(accountPayload as DataUserAccount);
   }
   if (isPeerReplicatedRequest(req)) return;
@@ -1734,15 +1724,21 @@ async function pullAndMergeAccountsFromPeers(
       const localUpdatedAt = Number(existingLocal.updated_at || 0);
       const localSubUpdatedAt = Number(existingLocal.subscription_updated_at || 0);
       const localEffectiveSubTs = Math.max(localSubUpdatedAt, localUpdatedAt);
+      const localPay = Number(existingLocal.payment_amount ?? 0);
+      const isDowngradeFromVipToFree = localPay > 0 && resolvedPayment === 0;
 
       // Không bao giờ để bản ghi cũ hơn (từ ntfy.sh hoặc Cloud SQL cũ) ghi đè bản ghi mới hơn
       const canUpdateGeneral =
         inUpdatedAt > localUpdatedAt ||
         (localUpdatedAt === 0 && meta?.source === 'cloud_sql');
 
-      // Chỉ cho phép cập nhật gói (payment_amount / start_date / expires_at / role) khi nguồn đến có mốc thời gian MỚI HƠN
+      // Chỉ cho phép cập nhật gói (payment_amount / start_date / expires_at / role) khi nguồn đến có mốc thời gian MỚI HƠN.
+      // CHẶN HẠ GÓI TỰ ĐỘNG: Tuyệt đối không cho phép bản ghi cũ/không có subscription_updated_at (từ Cloud SQL cũ hoặc ntfy) hạ tài khoản VIP (>0đ) xuống Trải nghiệm (0đ)!
       let canUpdateSubscription = false;
-      if (meta?.source === 'cloud_sql') {
+      if (isDowngradeFromVipToFree) {
+        canUpdateSubscription =
+          inSubUpdatedAt > 0 && inSubUpdatedAt > localEffectiveSubTs;
+      } else if (meta?.source === 'cloud_sql') {
         canUpdateSubscription =
           effectiveInSubTs > localEffectiveSubTs ||
           (localEffectiveSubTs === 0 && effectiveInSubTs > 0);
@@ -1799,6 +1795,8 @@ async function pullAndMergeAccountsFromPeers(
     }
   };
 
+  const sqlRowMetaMap = new Map<string, { updatedAt: number; pay: number; subUpdatedAt: number }>();
+
   // 1. Pull from shared Cloud SQL database (agritech_datauser_store) — authoritative shared store
   try {
     const dbRows = await pgQuery(
@@ -1821,9 +1819,15 @@ async function pullAndMergeAccountsFromPeers(
         if (deletedSet.has(cleanU)) continue;
         try {
           const parsedAcc = JSON.parse(accJson);
+          const rTs = Number(rowUpdatedAt) || 0;
+          sqlRowMetaMap.set(cleanU, {
+            updatedAt: rTs,
+            pay: Number(parsedAcc?.payment_amount ?? 0),
+            subUpdatedAt: Number(parsedAcc?.subscription_updated_at || 0),
+          });
           applyIncomingAccount(parsedAcc, {
             source: 'cloud_sql',
-            sourceUpdatedAt: Number(rowUpdatedAt) || 0,
+            sourceUpdatedAt: rTs,
           });
         } catch {}
       }
@@ -1831,6 +1835,7 @@ async function pullAndMergeAccountsFromPeers(
   } catch {}
 
   // 2. Pull from real-time Cloud Sync Stream (ntfy.sh) — only apply strictly newer events
+  const ntfyNewerUsernames = new Set<string>();
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2500);
@@ -1889,10 +1894,21 @@ async function pullAndMergeAccountsFromPeers(
           }
         } else if (entry.action === 'upsert' && entry.account) {
           if (deletedSet.has(streamU)) continue;
+          const prevBeforeNtfy = existingMap.get(streamU);
           applyIncomingAccount(entry.account, {
             source: 'ntfy',
             sourceUpdatedAt: entry.ts,
           });
+          const afterNtfy = existingMap.get(streamU);
+          const sqlMeta = sqlRowMetaMap.get(streamU);
+          if (
+            afterNtfy &&
+            (afterNtfy !== prevBeforeNtfy ||
+              !sqlMeta ||
+              Number(afterNtfy.updated_at || 0) > sqlMeta.updatedAt)
+          ) {
+            ntfyNewerUsernames.add(streamU);
+          }
         }
       }
     }
@@ -1914,6 +1930,64 @@ async function pullAndMergeAccountsFromPeers(
     ];
     persistDataUsersToFile(updatedUsers);
     users = updatedUsers;
+  }
+
+  // 3. Tự động chữa lành Cloud SQL nếu local hoặc ntfy có bản ghi MỚI HƠN (hoặc VIP mới hơn bản 0đ cũ trên Cloud SQL)
+  if (sqlRowMetaMap.size > 0) {
+    const toHealInSql: DataUserAccount[] = [];
+    for (const acc of users) {
+      const k = cleanAuthString(acc.username).replace(/^@+/, '').toLowerCase();
+      if (!k || deletedSet.has(k)) continue;
+      const sqlMeta = sqlRowMetaMap.get(k);
+      const localTs = Math.max(Number(acc.updated_at || 0), Number(acc.subscription_updated_at || 0));
+      const localPay = Number(acc.payment_amount ?? 0);
+      if (
+        ntfyNewerUsernames.has(k) ||
+        !sqlMeta ||
+        (localTs > sqlMeta.updatedAt && localTs > 0) ||
+        (sqlMeta.pay === 0 && localPay > 0 && sqlMeta.subUpdatedAt === 0)
+      ) {
+        toHealInSql.push(acc);
+      }
+    }
+    if (toHealInSql.length > 0) {
+      await Promise.allSettled(
+        toHealInSql.map((acc) => {
+          const cleanU = cleanAuthString(acc.username).replace(/^@+/, '').toLowerCase();
+          const accTs = Math.max(Number(acc.updated_at || 0), Number(acc.subscription_updated_at || 0), 1);
+          const accToSave: DataUserAccount = {
+            ...acc,
+            username: cleanU,
+            updated_at: accTs,
+            ...(acc.subscription_updated_at
+              ? { subscription_updated_at: Number(acc.subscription_updated_at) }
+              : { subscription_updated_at: accTs }),
+          };
+          return pgQueryParams(
+            `INSERT INTO agritech_datauser_store (username, account_json, is_deleted, updated_at)
+             VALUES ($1, $2, FALSE, $3)
+             ON CONFLICT (username) DO UPDATE SET
+               account_json = EXCLUDED.account_json,
+               is_deleted = FALSE,
+               updated_at = EXCLUDED.updated_at
+             WHERE agritech_datauser_store.is_deleted = FALSE
+               AND (
+                 agritech_datauser_store.updated_at < EXCLUDED.updated_at
+                 OR (
+                   agritech_datauser_store.updated_at = EXCLUDED.updated_at
+                   AND COALESCE((agritech_datauser_store.account_json::jsonb->>'updated_at')::bigint, 0) = 0
+                 )
+                 OR (
+                   COALESCE((agritech_datauser_store.account_json::jsonb->>'payment_amount')::int, 0) = 0
+                   AND COALESCE((EXCLUDED.account_json::jsonb->>'payment_amount')::int, 0) > 0
+                   AND COALESCE((agritech_datauser_store.account_json::jsonb->>'subscription_updated_at')::bigint, 0) = 0
+                 )
+               )`,
+            [cleanU, JSON.stringify(accToSave), accTs]
+          );
+        })
+      );
+    }
   }
 
   return users;
@@ -2053,25 +2127,37 @@ async function runFullTwoWayCloudSync(): Promise<{
   for (const acc of users) {
     const cleanU = cleanAuthString(acc.username).replace(/^@+/, '').toLowerCase();
     if (!cleanU || deletedUsers.has(cleanU)) continue;
+    const accTs = Math.max(Number(acc.updated_at || 0), Number(acc.subscription_updated_at || 0), 1);
+    const accToSync: DataUserAccount = {
+      ...acc,
+      username: cleanU,
+      updated_at: accTs,
+      ...(acc.subscription_updated_at
+        ? { subscription_updated_at: Number(acc.subscription_updated_at) }
+        : { subscription_updated_at: accTs }),
+    };
     await Promise.allSettled([
       pgQueryParams(
         `INSERT INTO agritech_datauser_store (username, account_json, is_deleted, updated_at)
          VALUES ($1, $2, FALSE, $3)
-         ON CONFLICT (username) DO NOTHING`,
-        [cleanU, JSON.stringify(acc), Date.now()]
-      ),
-      pgQueryParams(
-        `INSERT INTO users (username, password, role, full_name, class_name, must_change_password, is_active)
-         VALUES ($1, $2, $3, $4, $5, FALSE, $6)
-         ON CONFLICT (username) DO NOTHING`,
-        [
-          cleanU,
-          String(acc.password || 'gv123'),
-          String(acc.role || 'teacher'),
-          String(acc.fullName || cleanU),
-          String(acc.className || 'Tổ Công Nghệ Nông nghiệp'),
-          acc.is_active !== false,
-        ]
+         ON CONFLICT (username) DO UPDATE SET
+           account_json = EXCLUDED.account_json,
+           is_deleted = FALSE,
+           updated_at = EXCLUDED.updated_at
+         WHERE agritech_datauser_store.is_deleted = FALSE
+           AND (
+             agritech_datauser_store.updated_at < EXCLUDED.updated_at
+             OR (
+               agritech_datauser_store.updated_at = EXCLUDED.updated_at
+               AND COALESCE((agritech_datauser_store.account_json::jsonb->>'updated_at')::bigint, 0) = 0
+             )
+             OR (
+               COALESCE((agritech_datauser_store.account_json::jsonb->>'payment_amount')::int, 0) = 0
+               AND COALESCE((EXCLUDED.account_json::jsonb->>'payment_amount')::int, 0) > 0
+               AND COALESCE((agritech_datauser_store.account_json::jsonb->>'subscription_updated_at')::bigint, 0) = 0
+             )
+           )`,
+        [cleanU, JSON.stringify(accToSync), accTs]
       ),
     ]);
   }
@@ -7788,7 +7874,7 @@ app.get('/api/auth/datauser', async (req: Request, res: Response) => {
 });
 
 // 10. POST /api/auth/datauser - Thêm mới hoặc cập nhật tài khoản vào tệp datauser (chỉ Admin thực hiện)
-app.post('/api/auth/datauser', (req: Request, res: Response) => {
+app.post('/api/auth/datauser', async (req: Request, res: Response) => {
   if (!isRequestAdmin(req)) {
     return res.status(403).json({
       success: false,
@@ -7898,6 +7984,9 @@ app.post('/api/auth/datauser', (req: Request, res: Response) => {
 
     const updatedList = users.map((u, idx) => (idx === existingIndex ? resetAccount : u));
     persistDataUsersToFile(updatedList);
+    try {
+      await upsertAccountToSharedStores(resetAccount);
+    } catch {}
     replicateAccountUpsertToPeers(
       {
         ...resetAccount,
@@ -7905,7 +7994,8 @@ app.post('/api/auth/datauser', (req: Request, res: Response) => {
         adminExplicitSubscription: false,
       },
       updatedList,
-      req
+      req,
+      true
     ).catch(() => {});
 
     const { password: _omittedPass, ...safeResetAccount } = resetAccount;
@@ -8011,6 +8101,9 @@ app.post('/api/auth/datauser', (req: Request, res: Response) => {
   saveDeletedUsernamesServer(deletedSet);
 
   persistDataUsersToFile(updatedList);
+  try {
+    await upsertAccountToSharedStores(newAccount);
+  } catch {}
   replicateAccountUpsertToPeers(
     {
       ...newAccount,
@@ -8019,7 +8112,8 @@ app.post('/api/auth/datauser', (req: Request, res: Response) => {
       adminExplicitSubscription: isSubscriptionMutation,
     },
     updatedList,
-    req
+    req,
+    true
   ).catch(() => {});
 
   const { password: _omittedPass, ...safeNewAccount } = newAccount;
@@ -8040,7 +8134,7 @@ app.post('/api/auth/datauser', (req: Request, res: Response) => {
 });
 
 // 10b. POST /api/auth/sync-accounts - Đồng bộ danh sách tài khoản (chỉ Admin hoặc peer hợp lệ, không bao giờ ghi đè gói mới hơn bằng dữ liệu cũ)
-app.post('/api/auth/sync-accounts', (req: Request, res: Response) => {
+app.post('/api/auth/sync-accounts', async (req: Request, res: Response) => {
   if (!isRequestAdmin(req) && !isPeerReplicatedRequest(req)) {
     return res.status(403).json({
       success: false,
@@ -8140,7 +8234,9 @@ app.post('/api/auth/sync-accounts', (req: Request, res: Response) => {
       };
       existingMap.set(cleanU, newAcc);
       newAccountsToPrepend.push(newAcc);
-      upsertAccountToSharedStores(newAcc).catch(() => {});
+      try {
+        await upsertAccountToSharedStores(newAcc);
+      } catch {}
       changedCount++;
     } else {
       // Tuyệt đối không ghi đè gói/thông tin tài khoản hiện có nếu dữ liệu đến không có timestamp mới hơn
@@ -8149,7 +8245,12 @@ app.post('/api/auth/sync-accounts', (req: Request, res: Response) => {
         Number(existingLocal.subscription_updated_at || 0),
         localUpdatedAt
       );
-      const canUpdateSub = inSubUpdatedAt > 0 && inSubUpdatedAt > localSubUpdatedAt;
+      const localPay = Number(existingLocal.payment_amount ?? 0);
+      const isDowngradeFromVipToFree = localPay > 0 && resolvedPayment === 0;
+      const canUpdateSub =
+        inSubUpdatedAt > 0 &&
+        inSubUpdatedAt > localSubUpdatedAt &&
+        (!isDowngradeFromVipToFree || inSubUpdatedAt > localSubUpdatedAt);
       const canUpdateGeneral = inUpdatedAt > 0 && inUpdatedAt > localUpdatedAt;
 
       if (!canUpdateSub && !canUpdateGeneral) {
@@ -8174,7 +8275,9 @@ app.post('/api/auth/sync-accounts', (req: Request, res: Response) => {
           : {}),
       };
       existingMap.set(cleanU, updatedAcc);
-      upsertAccountToSharedStores(updatedAcc).catch(() => {});
+      try {
+        await upsertAccountToSharedStores(updatedAcc);
+      } catch {}
       changedCount++;
     }
   }
@@ -8345,7 +8448,7 @@ app.post('/api/auth/delete-accounts', async (req: Request, res: Response) => {
 });
 
 // 12. POST /api/auth/change-password - Đổi mật khẩu tài khoản hiện có trong datauser.json
-app.post('/api/auth/change-password', (req: Request, res: Response) => {
+app.post('/api/auth/change-password', async (req: Request, res: Response) => {
   const { username, oldPassword, newPassword, skipOldPasswordCheck, role, fullName, className } =
     req.body || {};
   if (!username || !newPassword) {
@@ -8455,6 +8558,9 @@ app.post('/api/auth/change-password', (req: Request, res: Response) => {
 
   persistDataUsersToFile(updatedList);
   if (updatedAccountRecord) {
+    try {
+      await upsertAccountToSharedStores(updatedAccountRecord);
+    } catch {}
     replicateAccountUpsertToPeers(
       {
         ...updatedAccountRecord,
@@ -8462,7 +8568,8 @@ app.post('/api/auth/change-password', (req: Request, res: Response) => {
         adminExplicitSubscription: false,
       },
       updatedList,
-      req
+      req,
+      true
     ).catch(() => {});
   }
   const safeUpdatedRecord = updatedAccountRecord
@@ -8486,7 +8593,7 @@ app.post('/api/auth/change-password', (req: Request, res: Response) => {
 });
 
 // 13. POST /api/auth/update-profile - Người dùng tự cập nhật thông tin tài khoản cá nhân
-app.post('/api/auth/update-profile', (req: Request, res: Response) => {
+app.post('/api/auth/update-profile', async (req: Request, res: Response) => {
   const { username, fullName, className, email, phone } = req.body || {};
   if (!username || !fullName || !String(fullName).trim()) {
     return res.status(400).json({
@@ -8559,7 +8666,9 @@ app.post('/api/auth/update-profile', (req: Request, res: Response) => {
   persistDataUsersToFile(updatedList);
   const savedProfileRecord = updatedRecord as (DataUserAccount & { phone?: string }) | undefined;
   if (savedProfileRecord) {
-    upsertAccountToSharedStores(savedProfileRecord).catch(() => {});
+    try {
+      await upsertAccountToSharedStores(savedProfileRecord);
+    } catch {}
   }
   const safeUpdatedProfile = savedProfileRecord
     ? (({ password: _p, ...rest }) => rest)(savedProfileRecord)

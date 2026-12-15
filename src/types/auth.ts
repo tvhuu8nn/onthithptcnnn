@@ -16,6 +16,8 @@ export interface AuthUser {
   paymentAmount?: number;
   startDate?: string;
   expiresAt?: string;
+  updated_at?: number;
+  subscription_updated_at?: number;
 }
 
 export interface LoginCredentials {
