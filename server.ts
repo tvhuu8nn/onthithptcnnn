@@ -1327,8 +1327,38 @@ function pgQueryParams(
   });
 }
 
+const REQUIRED_CLOUD_SQL_TABLES = [
+  'agritech_datauser_store',
+  'agritech_qr_assignments_store',
+  'agritech_uploaded_exams_store',
+  'agritech_submissions_store',
+  'agritech_saved_scoreboards_store',
+  'agritech_custom_exams_store',
+  'agritech_mistakes_store',
+  'agritech_visitor_stats_store',
+] as const;
+
+let sharedCloudSqlTablesVerified = false;
+
 async function ensureSharedCloudSqlStore(): Promise<void> {
+  if (sharedCloudSqlTablesVerified) return;
   try {
+    const tableListSql = REQUIRED_CLOUD_SQL_TABLES.map((t) => `'${t}'`).join(', ');
+    const existingRows = await pgQuery(
+      `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN (${tableListSql});`
+    );
+    const existingSet = new Set(existingRows.map((r) => String(r[0] || '').trim()).filter(Boolean));
+    const missingTables = REQUIRED_CLOUD_SQL_TABLES.filter((t) => !existingSet.has(t));
+    if (missingTables.length === 0) {
+      sharedCloudSqlTablesVerified = true;
+      return;
+    }
+
+    // Only run DDL when admin credentials exist; runtime SQL_USER has data-only privileges on schema public
+    if (!process.env.SQL_ADMIN_USER || !process.env.SQL_ADMIN_PASSWORD) {
+      return;
+    }
+
     await pgQuery(
       `CREATE TABLE IF NOT EXISTS agritech_datauser_store (
         username VARCHAR(100) PRIMARY KEY,
@@ -1387,6 +1417,7 @@ async function ensureSharedCloudSqlStore(): Promise<void> {
       GRANT ALL PRIVILEGES ON TABLE agritech_visitor_stats_store TO PUBLIC;`,
       true
     );
+    sharedCloudSqlTablesVerified = true;
   } catch {}
 }
 
@@ -2187,7 +2218,7 @@ async function runFullTwoWayCloudSync(): Promise<{
   // 4. Bảng điểm & Bài làm học sinh
   await pullAndMergeSubmissionsFromCloudSqlAndPeers(undefined, true);
   for (const sub of inMemorySubmissions) {
-    if (!sub?.id || String(sub.id).startsWith('sub_0') || String(sub.id) === 'sub_10') continue;
+    if (!sub?.id) continue;
     if (deletedSubmissionIdsSet.has(String(sub.id))) continue;
     await upsertSubmissionToCloudSql(sub);
   }
