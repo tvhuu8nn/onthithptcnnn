@@ -1985,8 +1985,285 @@ const RAW_CHAPTER_REVIEW_DATA: Omit<
     lessons: [
       'Bài 10: Yêu cầu của môi trường nuôi thủy sản (trang 51)',
       'Bài 11: Quản lí và xử lí môi trường nuôi thủy sản (trang 56)',
-      'Bài 12: Thực hành: Xác định một số chỉ tiêu của nước nuôi thủy sản (trang 62)',
+      'Bài 12: Biện pháp xử lí môi trường nuôi thủy sản (trang 62)',
     ],
+    theoryDocument: {
+      title: 'CHƯƠNG V: MÔI TRƯỜNG NUÔI THỦY SẢN – BÀI 12: BIỆN PHÁP XỬ LÍ MÔI TRƯỜNG NUÔI THỦY SẢN',
+      subtitle: 'Bám sát SGK Công nghệ 12 (Lâm nghiệp – Thủy sản · Kết nối tri thức với cuộc sống · Trang 62–64)',
+      objectiveTitle: 'Yêu cầu cần đạt Bài 12 (SGK trang 62)',
+      objectiveText:
+        'Mô tả được một số biện pháp cơ bản xử lí môi trường trước và sau nuôi thủy sản; trình bày được ứng dụng công nghệ sinh học trong xử lí môi trường nuôi thủy sản (xử lí chất thải hữu cơ, xử lí khí độc và xử lí vi sinh vật gây hại).',
+      pdfUrl: '/assets/aistudio/Bai_12_Bien_phap_xu_li_moi_truong_nuoi_thuy_san_f93079bd.pdf',
+      lessons: [
+        {
+          lessonTitle: 'Bài 12: Biện pháp xử lí môi trường nuôi thủy sản',
+          sections: [
+            {
+              heading: '1. Xử lí nước trước khi nuôi thủy sản (Mục I.1 – Hình 12.2 & Hình 12.3, trang 62–63)',
+              bullets: [
+                {
+                  lead: 'Sự cần thiết & nguyên tắc chung:',
+                  text: 'Nguồn nước ảnh hưởng trực tiếp tới các hoạt động sống, sinh trưởng, phát triển của động vật thủy sản, vì vậy cần xử lí nguồn nước trước khi nuôi thủy sản. Các loại hóa chất sử dụng phải phù hợp và nằm trong danh mục cho phép.',
+                },
+                {
+                  lead: '4 bước cơ bản xử lí nguồn nước trước khi nuôi thủy sản (Hình 12.2):',
+                  text: 'Tuỳ điều kiện thực tiễn và loài thủy sản mà có biện pháp khác nhau, nhưng đều tiến hành 4 bước cơ bản sau:',
+                  subBullets: [
+                    {
+                      lead: 'Bước 1. Lắng lọc:',
+                      text: 'Loại trừ rác, cá tạp, các tạp chất lơ lửng trong nước.',
+                    },
+                    {
+                      lead: 'Bước 2. Diệt tạp, khử khuẩn:',
+                      text: 'Tiêu diệt các vi sinh vật có hại, mầm bệnh cũng như một số ấu trùng không mong muốn.',
+                    },
+                    {
+                      lead: 'Bước 3. Khử hóa chất:',
+                      text: 'Loại bỏ dư lượng hóa chất sử dụng trong bước 2.',
+                    },
+                    {
+                      lead: 'Bước 4. Bón phân gây màu:',
+                      text: 'Bổ sung dinh dưỡng cho các loài sinh vật phù du phát triển, từ đó cung cấp nguồn thức ăn tự nhiên cho động vật thủy sản, tạo oxygen, hấp thụ các chất độc sinh ra từ thức ăn dư thừa và chất thải của động vật trong quá trình nuôi, hạn chế sự phát triển tảo đáy.',
+                    },
+                  ],
+                },
+                {
+                  lead: 'Ví dụ thực tiễn – Quy trình 5 bước xử lí nước trước khi nuôi tôm (Khám phá – Hình 12.3, trang 63):',
+                  text: 'Trình tự cụ thể áp dụng cho ao nuôi tôm:',
+                  subBullets: [
+                    {
+                      lead: 'Bước 1:',
+                      text: 'Cấp nước vào ao lắng qua túi lọc nhằm loại bỏ rác, ấu trùng, tôm, cua, còng, ốc, côn trùng, cá tạp. Để lắng từ 3 đến 7 ngày.',
+                    },
+                    {
+                      lead: 'Bước 2:',
+                      text: 'Kích thích trứng tôm, ốc, côn trùng, cá tạp nở thành ấu trùng bằng cách chạy quạt nước liên tục khoảng 2–3 ngày.',
+                    },
+                    {
+                      lead: 'Bước 3:',
+                      text: 'Sử dụng hóa chất thích hợp (chlorine, thuốc tím,...) để diệt tạp, diệt khuẩn.',
+                    },
+                    {
+                      lead: 'Bước 4:',
+                      text: 'Quạt nước liên tục trong 10 ngày để phân hủy dư lượng hóa chất. Kiểm tra dư lượng hóa chất trong nước bằng thuốc thử đặc hiệu.',
+                    },
+                    {
+                      lead: 'Bước 5:',
+                      text: 'Lấy nước từ ao lắng đã được xử lí vào ao nuôi qua túi lọc.',
+                    },
+                  ],
+                },
+              ],
+              table: {
+                headers: [
+                  'Giai đoạn xử lí',
+                  'Quy trình cơ bản (Hình 12.2 – 4 bước)',
+                  'Quy trình xử lí nước trước khi nuôi tôm (Hình 12.3 – 5 bước)',
+                  'Mục đích kĩ thuật',
+                ],
+                rows: [
+                  [
+                    'Lọc & Lắng tự nhiên',
+                    'Bước 1. Lắng lọc',
+                    'Bước 1 (lọc qua túi lọc vào ao lắng 3–7 ngày) + Bước 2 (chạy quạt 2–3 ngày kích thích trứng nở thành ấu trùng)',
+                    'Loại rác, cá tạp, tạp chất lơ lửng và kích thích trứng dịch hại nở để tiêu diệt triệt để ở bước tiếp theo.',
+                  ],
+                  [
+                    'Tiêu diệt mầm bệnh & dịch hại',
+                    'Bước 2. Diệt tạp, khử khuẩn',
+                    'Bước 3. Dùng hóa chất thích hợp (chlorine, thuốc tím,...) trong danh mục cho phép',
+                    'Diệt vi sinh vật có hại, mầm bệnh và ấu trùng không mong muốn.',
+                  ],
+                  [
+                    'Làm sạch dư lượng hóa chất',
+                    'Bước 3. Khử hóa chất',
+                    'Bước 4. Quạt nước liên tục 10 ngày, kiểm tra bằng thuốc thử đặc hiệu + Bước 5 (lấy qua túi lọc vào ao nuôi)',
+                    'Phân hủy hoàn toàn dư lượng chlorine/hóa chất tránh gây ngộ độc con giống và vi sinh vật có lợi.',
+                  ],
+                  [
+                    'Tạo hệ sinh thái ban đầu',
+                    'Bước 4. Bón phân gây màu',
+                    'Bón phân gây màu sinh vật phù du trước khi thả giống tại ao nuôi',
+                    'Tạo thức ăn tự nhiên, cung cấp O2, hấp thụ chất độc và hạn chế tảo đáy phát triển.',
+                  ],
+                ],
+              },
+            },
+            {
+              heading: '2. Xử lí nước sau khi thu hoạch thủy sản (Mục I.2, trang 63)',
+              bullets: [
+                {
+                  lead: 'Nguyên nhân phải xử lí nước thải sau nuôi:',
+                  text: 'Nước sau quá trình nuôi thủy sản chứa nhiều chất độc hại (sinh ra từ thức ăn thừa, chất thải của động vật thủy sản, xác động vật thủy sản,...) gây hại cho môi trường và con người, vì vậy bắt buộc phải xử lí trước khi thải ra ngoài.',
+                },
+                {
+                  lead: 'a) Biện pháp sử dụng hệ vi sinh vật:',
+                  text: 'Tuyển chọn và bổ sung hệ vi sinh vật có lợi, có khả năng phân giải các chất hữu cơ và các chất độc vào môi trường sau nuôi thủy sản. Hệ vi sinh vật này phân giải các chất hữu cơ và chất độc hại, tạo sự ổn định chất lượng nước sau khi xử lí.',
+                },
+                {
+                  lead: 'b) Biện pháp sử dụng hệ động, thực vật:',
+                  text: 'Sử dụng các loài thực vật phù du, tảo hay rong, rêu để hấp thụ chất độc hại có trong nước nuôi thủy sản. Sau đó, dùng các động vật ở vùng nước ven biển như nghêu, sò huyết, hàu,... để tiêu thụ thực vật phù du và tảo nhằm làm sạch nước.',
+                },
+              ],
+              table: {
+                headers: [
+                  'Biện pháp xử lí nước sau thu hoạch',
+                  'Nhóm sinh vật tham gia',
+                  'Cơ chế làm sạch nước thải',
+                ],
+                rows: [
+                  [
+                    'Sử dụng hệ vi sinh vật (Mục I.2a)',
+                    'Các chủng vi sinh vật có lợi được tuyển chọn và bổ sung',
+                    'Phân giải trực tiếp các chất hữu cơ (thức ăn thừa, phân, xác sinh vật) và chất độc hại, giúp ổn định chất lượng nước.',
+                  ],
+                  [
+                    'Sử dụng hệ động, thực vật (Mục I.2b)',
+                    'Thực vật (thực vật phù du, tảo, rong, rêu) kết hợp động vật lọc nước vùng ven biển (nghêu, sò huyết, hàu,...)',
+                    'Thực vật phù du, tảo, rong, rêu hấp thụ chất độc hại hòa tan -> Động vật hai mảnh vỏ (nghêu, sò huyết, hàu) ăn sinh vật phù du và tảo để làm sạch nước.',
+                  ],
+                ],
+              },
+            },
+            {
+              heading: '3. Ứng dụng công nghệ sinh học trong xử lí chất thải hữu cơ (Mục II.1, trang 63–64)',
+              bullets: [
+                {
+                  lead: 'Chế phẩm vi sinh vật phân giải chất thải hữu cơ:',
+                  text: 'Tuyển chọn các chủng vi khuẩn an toàn đối với thủy sản và có khả năng phân giải chất thải hữu cơ; nhân nuôi tạo chế phẩm vi sinh vật bổ sung vào môi trường nuôi.',
+                  subBullets: [
+                    {
+                      lead: 'Các loài vi sinh vật phổ biến:',
+                      text: 'Bacillus subtilis, Bacillus licheniformis, Lactobacillus acidophilus, Saccharomyces cerevisiae, Rhodopseudomonas palustris,...',
+                    },
+                    {
+                      lead: 'Cơ chế & diễn biến mật độ:',
+                      text: 'Các vi sinh vật nhanh chóng phân giải chất thải hữu cơ; khi nguồn chất thải bị phân hủy, nguồn thức ăn của vi sinh vật bị hạn chế dẫn đến giảm sự sinh trưởng của chúng.',
+                    },
+                  ],
+                },
+                {
+                  lead: 'Chế phẩm enzyme sinh học:',
+                  text: 'Ứng dụng công nghệ sinh học để tách chiết và thu nhận các loại enzyme có khả năng phân giải chất hữu cơ trong nước nuôi thủy sản như amylase, protease, cellulase,... rồi đưa vào môi trường nuôi để xử lí chất hữu cơ.',
+                },
+              ],
+            },
+            {
+              heading: '4. Ứng dụng công nghệ sinh học trong xử lí khí độc (Mục II.2 – Hình 12.4, trang 64)',
+              bullets: [
+                {
+                  lead: 'Nguyên lí chung:',
+                  text: 'Tuyển chọn các chủng vi sinh vật có khả năng phân giải khí độc trong môi trường nuôi thủy sản (NH₃, NO₂⁻, H₂S,...), nhân lên với lượng lớn và bổ sung vào môi trường nuôi.',
+                },
+                {
+                  lead: 'Quá trình chuyển hóa nitrogen nhờ vi sinh vật (Hình 12.4):',
+                  text: 'Hai nhóm vi khuẩn phổ biến tham gia chuyển hóa nitrogen trong nước là Nitrosomonas spp. và Nitrobacter spp.:',
+                  subBullets: [
+                    {
+                      lead: 'Bước 1 (Phát sinh khí độc):',
+                      text: 'Thức ăn của cá, chất thải của cá và xác động, thực vật thủy sinh phân hủy tạo ra Ammonia (NH₃) gây độc cho cá.',
+                    },
+                    {
+                      lead: 'Bước 2 (Oxi hóa NH₃):',
+                      text: 'Ammonia (NH₃) được chuyển hóa bởi vi khuẩn Nitrosomonas spp. thành Nitrite (NO₂⁻) vẫn gây độc cho cá.',
+                    },
+                    {
+                      lead: 'Bước 3 (Oxi hóa NO₂⁻):',
+                      text: 'Nitrite (NO₂⁻) được chuyển hóa bởi vi khuẩn Nitrobacter spp. thành Nitrate (NO₃⁻) không độc hại với hàm lượng nhỏ (< 50 mg/L).',
+                    },
+                    {
+                      lead: 'Bước 4 (Loại bỏ NO₃⁻):',
+                      text: 'Nitrate (NO₃⁻) được hấp thụ bởi thực vật thủy sinh và loại bỏ bớt bằng cách thay nước.',
+                    },
+                  ],
+                },
+              ],
+              table: {
+                headers: [
+                  'Công đoạn chuyển hóa (Hình 12.4)',
+                  'Tác nhân thực hiện',
+                  'Sản phẩm & Mức độ độc tính với thủy sản',
+                ],
+                rows: [
+                  [
+                    'Phân hủy thức ăn thừa, chất thải cá, xác động – thực vật',
+                    'Vi sinh vật phân giải hữu cơ',
+                    'Ammonia (NH₃) — Gây độc cho cá, tôm.',
+                  ],
+                  [
+                    'Chuyển hóa NH₃ → NO₂⁻',
+                    'Vi khuẩn Nitrosomonas spp.',
+                    'Nitrite (NO₂⁻) — Vẫn gây độc cho cá, tôm.',
+                  ],
+                  [
+                    'Chuyển hóa NO₂⁻ → NO₃⁻',
+                    'Vi khuẩn Nitrobacter spp.',
+                    'Nitrate (NO₃⁻) — Không độc hại ở hàm lượng nhỏ (< 50 mg/L).',
+                  ],
+                  [
+                    'Tiêu thụ / Loại bỏ NO₃⁻ cuối cùng',
+                    'Thực vật thủy sinh hấp thụ + Thay nước định kì',
+                    'Giữ hàm lượng NO₃⁻ trong ngưỡng an toàn, ổn định môi trường nước.',
+                  ],
+                ],
+              },
+            },
+            {
+              heading: '5. Ứng dụng công nghệ sinh học trong xử lí vi sinh vật gây hại (Mục II.3, trang 64)',
+              bullets: [
+                {
+                  lead: 'Phân lập, tuyển chọn vi sinh vật đối kháng:',
+                  text: 'Trong nước nuôi thủy sản chứa các vi sinh vật gây bệnh. Công nghệ sinh học phân lập, tuyển chọn vi sinh vật có lợi có khả năng đối kháng với vi sinh vật gây bệnh để đưa vào môi trường nuôi nhằm tiêu diệt hoặc ức chế vi sinh vật gây bệnh.',
+                },
+                {
+                  lead: 'Các nhóm vi sinh vật được sử dụng phổ biến:',
+                  text: 'Gồm hai nhóm chính có hiệu quả đối kháng cao:',
+                  subBullets: [
+                    {
+                      lead: 'Nhóm vi khuẩn có hoạt tính probiotics:',
+                      text: 'Bacillus spp., Enterococcus spp., Lactobacillus spp.,...',
+                    },
+                    {
+                      lead: 'Nhóm vi sinh vật sinh chất kháng khuẩn:',
+                      text: 'Một số loài có khả năng sinh chất kháng khuẩn thuộc nhóm Streptomyces được sử dụng phổ biến.',
+                    },
+                  ],
+                },
+              ],
+              table: {
+                headers: [
+                  'Hướng ứng dụng CNSH (Mục II)',
+                  'Tác nhân sinh học tiêu biểu',
+                  'Vai trò xử lí môi trường nuôi thủy sản',
+                ],
+                rows: [
+                  [
+                    'II.1. Xử lí chất thải hữu cơ',
+                    'VSV: Bacillus subtilis, B. licheniformis, Lactobacillus acidophilus, Saccharomyces cerevisiae, Rhodopseudomonas palustris; Enzyme: amylase, protease, cellulase',
+                    'Phân giải nhanh chất thải hữu cơ, thức ăn thừa và mùn bã; làm sạch nước và đáy ao.',
+                  ],
+                  [
+                    'II.2. Xử lí khí độc (NH₃, NO₂⁻, H₂S)',
+                    'Vi khuẩn chuyển hóa nitrogen: Nitrosomonas spp., Nitrobacter spp.',
+                    'Chuyển hóa khí độc NH₃ -> NO₂⁻ -> NO₃⁻ (< 50 mg/L không độc hại cho cá).',
+                  ],
+                  [
+                    'II.3. Xử lí vi sinh vật gây hại',
+                    'Vi khuẩn probiotics (Bacillus spp., Enterococcus spp., Lactobacillus spp.) & nhóm Streptomyces sinh chất kháng khuẩn',
+                    'Đối kháng, ức chế hoặc tiêu diệt vi sinh vật gây bệnh trong nước nuôi thủy sản.',
+                  ],
+                ],
+              },
+            },
+          ],
+        },
+      ],
+      coreNotesTitle: 'Lưu ý trọng tâm Bài 12 – SGK trang 62–64',
+      coreNotes: [
+        'Các hóa chất xử lí nước trước khi nuôi thủy sản (như chlorine, thuốc tím) bắt buộc phải nằm trong danh mục cho phép và phải quạt nước khử hết dư lượng (kiểm tra bằng thuốc thử đặc hiệu) trước khi cấp nước vào ao nuôi và bón phân gây màu.',
+        'Trong chu trình chuyển hóa nitrogen (Hình 12.4), Nitrosomonas chuyển NH₃ -> NO₂⁻ (vẫn độc), sau đó Nitrobacter tiếp tục chuyển NO₂⁻ -> NO₃⁻ (không độc ở mức < 50 mg/L) để thực vật thủy sinh hấp thụ và loại bỏ qua thay nước.',
+      ],
+    },
     mindmapNodes: [
       {
         branchNumber: 1,
@@ -2013,17 +2290,17 @@ const RAW_CHAPTER_REVIEW_DATA: Omit<
       },
       {
         branchNumber: 4,
-        title: 'Biện pháp xử lí môi trường nuôi thủy sản',
+        title: 'Biện pháp xử lí môi trường nuôi thủy sản (Bài 12)',
         subItems: [
-          'Xử lí nước trước khi nuôi thủy sản (4 bước chuẩn): Bước 1: Lắng lọc (bơm nước qua túi lọc vào ao lắng 3–7 ngày để lắng phù sa) -> Bước 2: Diệt tạp, khử khuẩn (dùng Saponin diệt cá tạp và Chlorine/Iodine/BKC diệt khuẩn) -> Bước 3: Khử hóa chất tồn dư (chạy quạt nước liên tục 3–5 ngày hoặc dùng Sodium thiosulfate để bay hết dư lượng Chlorine) -> Bước 4: Bón phân gây màu nước và bổ sung chế phẩm vi sinh trước khi thả giống.',
-          'Xử lí nước sau thu hoạch: Thu gom bùn đáy ao đem ủ làm phân bón cho cây trồng, xử lí nước thải bằng bể lắng và hồ sinh học (nuôi cá rô phi, hàu, rong câu, cỏ vetiver) trước khi xả ra ngoài.',
-          'Ứng dụng công nghệ sinh học trong xử lí môi trường: Dùng vi khuẩn dị dưỡng Bacillus spp., Lactobacillus phân giải mùn bã hữu cơ đáy ao; Dùng vi khuẩn nitrat hóa Nitrosomonas và Nitrobacter chuyển hóa khí độc NH3 -> NO2- -> NO3- không độc cho tôm cá.',
+          'Xử lí nước trước khi nuôi thủy sản: 4 bước cơ bản (Hình 12.2): Lắng lọc (loại rác, cá tạp, tạp chất lơ lửng) -> Diệt tạp, khử khuẩn (diệt VSV có hại, mầm bệnh, ấu trùng) -> Khử hóa chất (loại bỏ dư lượng hóa chất) -> Bón phân gây màu (phát triển sinh vật phù du làm thức ăn tự nhiên, tạo oxygen, hấp thụ chất độc, hạn chế tảo đáy). Riêng trước khi nuôi tôm (Hình 12.3): lọc vào ao lắng 3–7 ngày -> chạy quạt 2–3 ngày kích thích trứng nở -> xử lí chlorine/thuốc tím -> quạt nước 10 ngày và kiểm tra thuốc thử đặc hiệu -> cấp vào ao nuôi qua túi lọc.',
+          'Xử lí nước sau thu hoạch thủy sản: Dùng hệ vi sinh vật có lợi phân giải chất hữu cơ và chất độc để ổn định chất lượng nước; hoặc dùng hệ động, thực vật (thực vật phù du, tảo, rong, rêu hấp thụ chất độc rồi dùng nghêu, sò huyết, hàu,... tiêu thụ phù du và tảo để làm sạch nước).',
+          'Ứng dụng công nghệ sinh học: (1) Xử lí chất thải hữu cơ bằng VSV (Bacillus subtilis, Bacillus licheniformis, Lactobacillus acidophilus, Saccharomyces cerevisiae, Rhodopseudomonas palustris) và enzyme (amylase, protease, cellulase); (2) Xử lí khí độc NH3, NO2-, H2S nhờ Nitrosomonas spp. (NH3 -> NO2-) và Nitrobacter spp. (NO2- -> NO3- < 50 mg/L); (3) Xử lí VSV gây hại bằng probiotics (Bacillus spp., Enterococcus spp., Lactobacillus spp.) và nhóm Streptomyces sinh chất kháng khuẩn.',
         ],
       },
     ],
     coreSummary: [
       'Tại sao phải bật quạt nước mạnh vào ban đêm và lúc rạng sáng (3h–6h sáng)? Vì ban đêm tảo không quang hợp tạo O2 mà cả tảo, vi sinh vật và tôm cá đều hô hấp tiêu thụ O2 làm hàm lượng DO trong ao giảm xuống mức thấp nhất vào lúc rạng sáng.',
-      'Tại sao trong quy trình xử lí nước trước khi nuôi KHÔNG ĐƯỢC bón chế phẩm vi sinh cùng lúc với Chlorine/thuốc sát trùng? Vì Chlorine sẽ tiêu diệt toàn bộ vi sinh vật có ích trong chế phẩm; phải chạy quạt khử hết dư lượng Chlorine sau 3–5 ngày mới được cấy vi sinh.',
+      'Tại sao trong quy trình xử lí nước trước khi nuôi KHÔNG ĐƯỢC bón phân gây màu hoặc cấy chế phẩm vi sinh ngay khi vừa đánh Chlorine/thuốc tím? Vì dư lượng hóa chất sát trùng sẽ tiêu diệt vi sinh vật có ích và tảo; phải quạt nước khử hết dư lượng hóa chất (kiểm tra bằng thuốc thử đặc hiệu) rồi mới gây màu và cấy vi sinh.',
     ],
     questions: [
       {
@@ -2045,18 +2322,19 @@ const RAW_CHAPTER_REVIEW_DATA: Omit<
       },
       {
         number: 3,
-        question: 'Trình bày quy trình xử lí nguồn nước trước khi nuôi thủy sản và biện pháp xử lí nước thải sau thu hoạch.',
+        question: 'Mô tả các biện pháp cơ bản xử lí môi trường trước khi nuôi và sau khi thu hoạch thủy sản (Bài 12 SGK trang 62–63).',
         answer: [
-          'Trước khi nuôi (4 bước): (1) Bơm nước qua lưới lọc vào ao lắng để lắng chất lơ lửng; (2) Diệt tạp và diệt khuẩn bằng hóa chất được phép sử dụng (Saponin, Chlorine, thuốc tím); (3) Chạy quạt nước sục khí để khử hết dư lượng hóa chất sát trùng; (4) Gây màu nước và cấy chế phẩm vi sinh có lợi để tạo hệ sinh thái ổn định trước khi thả con giống.',
-          'Sau thu hoạch: Không xả trực tiếp bùn và nước thải đặc ra sông rạch; bơm nước thải qua ao lắng có thả cá ăn mùn bã (cá rô phi, cá trôi), nhuyễn thể lọc nước (ngao, hàu) và thực vật thủy sinh để làm sạch sinh học trước khi thải ra môi trường.',
+          'Xử lí nước trước khi nuôi: Tiến hành 4 bước cơ bản (Lắng lọc -> Diệt tạp, khử khuẩn -> Khử hóa chất -> Bón phân gây màu). Với ao nuôi tôm (Hình 12.3): cấp nước qua túi lọc vào ao lắng 3–7 ngày; chạy quạt nước 2–3 ngày kích thích trứng tôm, ốc, côn trùng, cá tạp nở thành ấu trùng; dùng chlorine/thuốc tím diệt tạp, diệt khuẩn; quạt nước liên tục 10 ngày và kiểm tra thuốc thử đặc hiệu để khử hết hóa chất; lấy nước qua túi lọc vào ao nuôi.',
+          'Xử lí nước sau thu hoạch: Sử dụng hệ vi sinh vật có lợi phân giải chất hữu cơ và chất độc hại làm ổn định chất lượng nước; hoặc sử dụng thực vật phù du, tảo, rong, rêu hấp thụ chất độc rồi dùng động vật ven biển (nghêu, sò huyết, hàu,...) tiêu thụ sinh vật phù du và tảo để làm sạch nước.',
         ],
       },
       {
         number: 4,
-        question: 'Trình bày cơ sở khoa học của việc ứng dụng công nghệ sinh học trong xử lí khí độc và chất thải hữu cơ trong ao nuôi thủy sản.',
+        question: 'Trình bày các ứng dụng của công nghệ sinh học trong xử lí chất thải hữu cơ, khí độc và vi sinh vật gây hại trong nuôi thủy sản (Bài 12 SGK trang 63–64).',
         answer: [
-          'Xử lí chất thải hữu cơ: Các chủng vi khuẩn Bacillus (B. subtilis, B. licheniformis) tiết enzyme protease, amylase, lipase phân giải nhanh thức ăn thừa và phân tôm cá thành CO2 và nước, làm sạch đáy ao.',
-          'Xử lí khí độc NH3 và NO2-: Vi khuẩn tự dưỡng Nitrosomonas chuyển hóa NH3/NH4+ (rất độc) thành Nitrite (NO2-), tiếp theo vi khuẩn Nitrobacter chuyển hóa NO2- thành Nitrate (NO3-) không độc và được tảo hấp thụ làm dinh dưỡng.',
+          'Xử lí chất thải hữu cơ: Tuyển chọn, nhân nuôi chế phẩm vi sinh vật (Bacillus subtilis, B. licheniformis, Lactobacillus acidophilus, Saccharomyces cerevisiae, Rhodopseudomonas palustris) hoặc tách chiết enzyme (amylase, protease, cellulase) đưa vào ao phân giải nhanh chất thải hữu cơ.',
+          'Xử lí khí độc: Bổ sung vi khuẩn chuyển hóa nitrogen gồm Nitrosomonas spp. (chuyển Ammonia NH3 gây độc thành Nitrite NO2- vẫn độc) và Nitrobacter spp. (chuyển NO2- thành Nitrate NO3- không độc hại ở hàm lượng nhỏ < 50 mg/L, sau đó được thực vật thủy sinh hấp thụ và loại bỏ khi thay nước).',
+          'Xử lí vi sinh vật gây hại: Phân lập, tuyển chọn vi sinh vật có lợi đối kháng tiêu diệt hoặc ức chế mầm bệnh, phổ biến là vi khuẩn có hoạt tính probiotics (Bacillus spp., Enterococcus spp., Lactobacillus spp.) và nhóm vi sinh vật sinh chất kháng khuẩn thuộc nhóm Streptomyces.',
         ],
       },
     ],
@@ -3294,5 +3572,17 @@ export const SGK_GLOSSARY: GlossaryItem[] = [
     term: 'Surimi',
     definition: 'Sản phẩm thịt cá hoặc mực đã được tách xương, rửa sạch mỡ và máu, nghiền nhuyễn tạo thành khối protein myofibrillar dẻo dai dùng làm nguyên liệu chế biến giả cua, chả cá, xúc xích hải sản.',
     pages: 'Trang 115 SGK CN 12',
+  },
+  {
+    grade: '12',
+    term: 'Nitrosomonas spp. & Nitrobacter spp.',
+    definition: 'Hai nhóm vi khuẩn phổ biến tham gia chuyển hóa nitrogen trong xử lí khí độc môi trường nuôi thủy sản: Nitrosomonas spp. chuyển hóa NH3 (gây độc) thành NO2- (vẫn độc), sau đó Nitrobacter spp. chuyển hóa NO2- thành NO3- không độc hại ở hàm lượng nhỏ (< 50 mg/L).',
+    pages: 'Trang 64 SGK CN 12',
+  },
+  {
+    grade: '12',
+    term: 'Probiotics & nhóm Streptomyces (xử lí môi trường thủy sản)',
+    definition: 'Các vi sinh vật có lợi có khả năng đối kháng nhằm tiêu diệt hoặc ức chế vi sinh vật gây bệnh trong nước nuôi thủy sản, phổ biến là vi khuẩn có hoạt tính probiotics (Bacillus spp., Enterococcus spp., Lactobacillus spp.) và các loài sinh chất kháng khuẩn thuộc nhóm Streptomyces.',
+    pages: 'Trang 64 SGK CN 12',
   },
 ];

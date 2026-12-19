@@ -135,6 +135,7 @@ interface BuiltLessonPlan {
   };
   worksheetTasks: string[];
   digitalAiRubric: string[];
+  sourcePdfUrl?: string;
 }
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D'] as const;
@@ -347,14 +348,20 @@ function buildDetailedKnowledgeActivities(
   const effectiveCoreNotes =
     matchedCoreNotes.length > 0 ? matchedCoreNotes : chapter.coreSummary.slice(0, 2);
 
-  // Priority 1: Use chapter.theoryDocument.lessons if available
+  // Priority 1: Use chapter.theoryDocument.lessons if available (match by lesson number or title strictly)
+  const lessonNumMatch = cleanTitle.match(/^Bài\s+(\d+)\b/i);
   const matchedTheoryLesson = chapter.theoryDocument?.lessons.find((l, idx) => {
     const normA = l.lessonTitle.toLowerCase().replace(/\s+/g, ' ');
     const normB = cleanTitle.toLowerCase().replace(/\s+/g, ' ');
+    if (lessonNumMatch) {
+      const numRegex = new RegExp(`^Bài\\s+${lessonNumMatch[1]}\\b`, 'i');
+      if (numRegex.test(l.lessonTitle.trim())) return true;
+      if (/^Bài\s+\d+\b/i.test(l.lessonTitle.trim())) return false;
+    }
     return (
-      idx === lessonIndex ||
       normA.includes(normB.slice(0, 14)) ||
-      normB.includes(normA.slice(0, 14))
+      normB.includes(normA.slice(0, 14)) ||
+      (chapter.theoryDocument?.lessons.length === chapter.lessons.length && idx === lessonIndex)
     );
   });
 
@@ -378,7 +385,15 @@ function buildDetailedKnowledgeActivities(
         });
       }
 
-      const matchedQ = matchedQuestions[secIdx];
+      const secSearchText = `${cleanSecHeading} ${boardPoints.map((p) => `${p.lead || ''} ${p.text}`).join(' ')}`;
+      const bestMatchedQ = chapter.questions
+        .map((q) => ({
+          q,
+          score: keywordOverlapScore(secSearchText, `${q.question} ${q.answer.join(' ')}`),
+        }))
+        .sort((a, b) => b.score - a.score)[0];
+      const matchedQ =
+        bestMatchedQ && bestMatchedQ.score >= 3 ? bestMatchedQ.q : matchedQuestions[secIdx];
       const coreNote = effectiveCoreNotes[secIdx % Math.max(1, effectiveCoreNotes.length)];
       const nlsCodes =
         secIdx % 2 === 0 ? '1.1.NC1a, 2.4.NC1a' : '1.2.NC1a, 3.1.NC1a';
@@ -729,19 +744,30 @@ function buildLessonPlan(
     .slice(0, 4)
     .map((item) => item.g);
 
-  // Knowledge objectives derived from detailed knowledgeActivities
-  const knowledgeObjectives: string[] = knowledgeActivities.slice(0, 3).map((act) => {
-    const cleanActTitle = act.title.replace(/^Tìm hiểu (về )?/i, '').trim();
-    return `Trình bày, phân tích và giải thích được cơ sở khoa học của nội dung: ${cleanActTitle}.`;
-  });
-  if (isPractical) {
-    knowledgeObjectives.push(
-      `Thực hiện đúng quy trình kỹ thuật, đảm bảo an toàn lao động và vệ sinh môi trường trong bài ${cleanTitle}.`
-    );
-  } else {
-    knowledgeObjectives.push(
-      `Vận dụng được kiến thức cốt lõi của ${cleanTitle} để giải thích hiện tượng và đề xuất giải pháp trong thực tiễn ${domainLabel.toLowerCase()}.`
-    );
+  const isCn12Bai12 = chapter.id === 'cn12-c5' && /^Bài\s+12\b/i.test(cleanTitle);
+  const effectiveLessonPageHint = isCn12Bai12 ? 'trang 62–64' : effectivePageHint;
+
+  // Knowledge objectives derived from detailed knowledgeActivities (or exact SGK objectives for cn12-c5 Bài 12)
+  const knowledgeObjectives: string[] = isCn12Bai12
+    ? [
+        'Mô tả được một số biện pháp cơ bản xử lí môi trường trước nuôi thủy sản (4 bước cơ bản: lắng lọc; diệt tạp, khử khuẩn; khử hóa chất; bón phân gây màu và quy trình 5 bước xử lí nước trước khi nuôi tôm) và sau khi thu hoạch thủy sản (sử dụng hệ vi sinh vật và hệ động, thực vật).',
+        'Trình bày được ứng dụng công nghệ sinh học trong xử lí môi trường nuôi thủy sản: xử lí chất thải hữu cơ (chế phẩm vi sinh vật & enzyme amylase, protease, cellulase), xử lí khí độc (chuyển hóa nitrogen nhờ vi khuẩn Nitrosomonas spp. và Nitrobacter spp.) và xử lí vi sinh vật gây hại (probiotics & nhóm Streptomyces).',
+        'Vận dụng kiến thức để phân tích quy trình xử lí nước ao nuôi thực tế và đề xuất được biện pháp xử lí môi trường nuôi một loài động vật thủy sản phù hợp với thực tiễn ở địa phương.',
+      ]
+    : knowledgeActivities.slice(0, 3).map((act) => {
+        const cleanActTitle = act.title.replace(/^Tìm hiểu (về )?/i, '').trim();
+        return `Trình bày, phân tích và giải thích được cơ sở khoa học của nội dung: ${cleanActTitle}.`;
+      });
+  if (!isCn12Bai12) {
+    if (isPractical) {
+      knowledgeObjectives.push(
+        `Thực hiện đúng quy trình kỹ thuật, đảm bảo an toàn lao động và vệ sinh môi trường trong bài ${cleanTitle}.`
+      );
+    } else {
+      knowledgeObjectives.push(
+        `Vận dụng được kiến thức cốt lõi của ${cleanTitle} để giải thích hiện tượng và đề xuất giải pháp trong thực tiễn ${domainLabel.toLowerCase()}.`
+      );
+    }
   }
 
   const generalCompetencies = [
@@ -856,7 +882,9 @@ function buildLessonPlan(
         `Video/học liệu số minh họa quy trình thao tác mẫu, Phiếu hướng dẫn thực hành, biểu mẫu nhập số liệu phân quyền an toàn, thẻ tình huống An toàn mạng (${cyberCodesLabel} – CV 6206/BGDĐT-GDPT) và Rubric đánh giá NLS (CV 3456) – GD AI (QĐ 2422) – ATM (CV 6206).`,
       ]
     : [
-        `SGK, SGV ${chapter.bookTitle} (Bộ Kết nối tri thức với cuộc sống).`,
+        isCn12Bai12
+          ? `SGK, SGV ${chapter.bookTitle} (Bộ Kết nối tri thức với cuộc sống), Bài 12: Biện pháp xử lí môi trường nuôi thủy sản (trang 62–64) kèm Hình 12.1–12.4.`
+          : `SGK, SGV ${chapter.bookTitle} (Bộ Kết nối tri thức với cuộc sống).`,
         'Bài giảng điện tử (PowerPoint/Canva), máy chiếu, video thực tế về ứng dụng công nghệ số & AI trong sản xuất.',
         `Hệ thống Phiếu học tập số phân quyền nhóm (Google Docs/Padlet/QR luyện tập), bộ câu hỏi trắc nghiệm củng cố, tình huống Đúng/Sai, phiếu kiểm chứng AI trong 5 phút và thẻ tình huống giả định An toàn mạng (${cyberCodesLabel} – CV 6206/BGDĐT-GDPT).`,
       ];
@@ -871,29 +899,61 @@ function buildLessonPlan(
         `Đọc trước nội dung bài học, sưu tầm 01 ví dụ thực tế ứng dụng công nghệ số/AI hoặc tình huống an toàn thông tin liên quan đến "${cleanTitle}" tại địa phương (đảm bảo ẩn danh, không đưa thông tin cá nhân).`,
       ];
 
-  // Pick practice MCQs distributed per lesson
+  // Pick practice MCQs: match by lesson topic relevance when detailed theory lesson exists, otherwise distribute by index
   const mcqList = chapter.mcqQuestions || [];
   const totalLessons = Math.max(1, chapter.lessons.length);
   const perLessonMcq = 4;
-  const startMcqIdx = Math.min(
-    Math.max(0, mcqList.length - perLessonMcq),
-    Math.floor((lessonIndex * mcqList.length) / totalLessons)
-  );
-  const practiceMcqs = mcqList.slice(startMcqIdx, startMcqIdx + perLessonMcq);
+  let practiceMcqs: ChapterMCQItem[];
+  if (isCn12Bai12 && mcqList.length > perLessonMcq) {
+    const rankedMcqs = mcqList
+      .map((q, idx) => ({
+        q,
+        idx,
+        score: keywordOverlapScore(
+          `${lessonFullText} lắng lọc diệt tạp khử khuẩn khử hóa chất bón phân gây màu chlorine sau thu hoạch vi sinh vật Nitrosomonas Nitrobacter Bacillus probiotics Streptomyces enzyme`,
+          `${q.question} ${q.options.join(' ')} ${q.explanation}`
+        ),
+      }))
+      .sort((a, b) => b.score - a.score || a.idx - b.idx);
+    practiceMcqs = rankedMcqs.slice(0, perLessonMcq).map((item) => item.q);
+  } else {
+    const startMcqIdx = Math.min(
+      Math.max(0, mcqList.length - perLessonMcq),
+      Math.floor((lessonIndex * mcqList.length) / totalLessons)
+    );
+    practiceMcqs = mcqList.slice(startMcqIdx, startMcqIdx + perLessonMcq);
+  }
 
-  // Pick a TF question if available
+  // Pick a TF question if available (topic-matched for Bài 12)
   const tfList = chapter.tfQuestions || [];
-  const applicationTf = tfList.length > 0 ? tfList[lessonIndex % tfList.length] : undefined;
+  let applicationTf: ChapterTFQuestion | undefined =
+    tfList.length > 0 ? tfList[lessonIndex % tfList.length] : undefined;
+  if (isCn12Bai12 && tfList.length > 0) {
+    applicationTf = tfList
+      .map((tf, idx) => ({
+        tf,
+        idx,
+        score: keywordOverlapScore(
+          `${lessonFullText} xử lí nước trước khi nuôi lắng lọc chlorine vi sinh Nitrosomonas Nitrobacter`,
+          `${tf.context} ${tf.statements.map((s) => `${s.text} ${s.explanation}`).join(' ')}`
+        ),
+      }))
+      .sort((a, b) => b.score - a.score || a.idx - b.idx)[0]?.tf;
+  }
 
   // Warmup prompt
   const firstQuestion = chapter.questions[lessonIndex % Math.max(1, chapter.questions.length)];
-  const warmupPrompt = firstQuestion
+  const warmupPrompt = isCn12Bai12
+    ? `GV trình chiếu Hình 12.1 (Xử lí nước nuôi thủy sản bằng hệ thực vật – SGK trang 62) và tình huống ao nuôi thủy sản tại địa phương, đặt câu hỏi khởi động SGK: "Ngoài biện pháp sử dụng hệ thực vật (Hình 12.1), còn có những biện pháp nào khác được sử dụng để xử lí môi trường nuôi thủy sản? Công nghệ sinh học có vai trò như thế nào trong xử lí môi trường nuôi thủy sản?" HS quan sát, huy động kiến thức nền và nêu nhận định ban đầu để dẫn dắt vào bài mới. [Tích hợp NLS: 1.1.NC1a | GD AI: Mạch 1 – Tư duy lấy con người làm trung tâm | ATM 6206: ${cyberCodesLabel}]`
+    : firstQuestion
     ? `GV trình chiếu hình ảnh/video thực tế tại ${domainCtx.localPracticeExample} (kèm tình huống ứng dụng công nghệ số & AI) liên quan đến ${cleanTitle} và đặt câu hỏi gợi mở: "${firstQuestion.question}" HS quan sát, huy động kiến thức nền và nêu nhận định ban đầu để dẫn dắt vào bài mới. [Tích hợp NLS: 1.1.NC1a | GD AI: Mạch 1 – Tư duy lấy con người làm trung tâm | ATM 6206: ${cyberCodesLabel}]`
     : `GV trình chiếu hình ảnh thực tiễn về ${cleanTitle} và câu chuyện ứng dụng công nghệ số/AI trong ${domainLabel.toLowerCase()}, yêu cầu HS trả lời nhanh: Tại sao cần áp dụng đúng kỹ thuật này và công nghệ số/AI có thể hỗ trợ con người khâu nào? [Tích hợp NLS: 1.1.NC1a | GD AI: Mạch 1 | ATM 6206: ${cyberCodesLabel}]`;
 
   // Application task
   const cyberAppSuffix = ` Đồng thời đính kèm minh chứng An toàn mạng (${cyberCodesLabel} – CV 6206/BGDĐT-GDPT): ${cyberSafetyIntegration.scenario.expectedEvidence}`;
-  const applicationTask = applicationTf
+  const applicationTask = isCn12Bai12
+    ? `Thực hiện nhiệm vụ Luyện tập & Vận dụng SGK (trang 64): (1) Đề xuất biện pháp xử lí môi trường nuôi một loài động vật thủy sản phù hợp với thực tiễn ở địa phương em; (2) Kết nối năng lực: sử dụng internet, sách, báo,... tìm hiểu thêm về các ứng dụng của công nghệ sinh học trong xử lí môi trường nuôi thủy sản. Đồng thời 8 nhóm (Nhóm 1 – Nhóm 8) phối hợp phác thảo sơ đồ ý tưởng 1 giải pháp số/AI hỗ trợ "${cleanTitle}" (dữ liệu cảm biến đầu vào → mô hình AI phân tích → con người kiểm soát & tiêu chí đạo đức AI), nộp báo cáo số phân quyền đúng nhóm (1 trang A4/infographic) vào tiết học sau.${cyberAppSuffix} [Tích hợp NLS: 3.1.NC1a, 5.2.NC1a, 6.2.NC1a | GD AI: Mạch 2, 4 | ATM 6206: ${cyberCodesLabel}]`
+    : applicationTf
     ? `Phân tích tình huống thực tiễn (Câu hỏi Đúng/Sai gắn với ${chapter.chapterNumber}); đồng thời 8 nhóm (Nhóm 1 – Nhóm 8) tiếp tục phối hợp phác thảo sơ đồ ý tưởng 1 giải pháp số/AI hỗ trợ "${cleanTitle}" tại địa phương (nêu rõ dữ liệu đầu vào – cách AI xử lý – con người kiểm soát & tiêu chí đạo đức AI), nộp báo cáo số phân quyền đúng nhóm (1 trang A4/infographic) vào tiết học sau.${cyberAppSuffix} [Tích hợp NLS: 3.1.NC1a, 5.2.NC1a, 6.2.NC1a | GD AI: Mạch 2, 4 | ATM 6206: ${cyberCodesLabel}]`
     : `8 nhóm (Nhóm 1 – Nhóm 8) tìm hiểu một mô hình thực tế tại địa phương liên quan đến "${cleanTitle}", thiết kế 01 infographic số đề xuất quy trình áp dụng kết hợp công nghệ số/AI (chỉ rõ dữ liệu cảm biến/ảnh đầu vào, khuyến nghị kỹ thuật, nguồn trích dẫn Creative Commons và bước kiểm chứng khoa học của con người).${cyberAppSuffix} [Tích hợp NLS: 3.1.NC1a, 6.2.NC1a | GD AI: Mạch 2, 4 | ATM 6206: ${cyberCodesLabel}]`;
 
@@ -935,7 +995,7 @@ function buildLessonPlan(
     lessonIndex,
     rawLessonTitle,
     cleanLessonTitle: cleanTitle,
-    pageHint: effectivePageHint,
+    pageHint: effectiveLessonPageHint,
     isPractical,
     periods,
     domainLabel,
@@ -957,6 +1017,7 @@ function buildLessonPlan(
     aiPracticeActivity,
     worksheetTasks,
     digitalAiRubric,
+    sourcePdfUrl: isCn12Bai12 ? chapter.theoryDocument?.pdfUrl : undefined,
   };
 }
 
@@ -1973,6 +2034,19 @@ export const KhbdLessonPlanSection: React.FC<KhbdLessonPlanSectionProps> = ({
 
                         {/* Action Buttons */}
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {plan.sourcePdfUrl && (
+                            <a
+                              href={plan.sourcePdfUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3 py-2 rounded-lg text-xs font-bold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 transition-all flex items-center gap-1.5"
+                              title="Mở tệp SGK PDF gốc của bài học"
+                            >
+                              <FileText className="w-3.5 h-3.5" />
+                              <span>SGK PDF</span>
+                            </a>
+                          )}
+
                           <button
                             type="button"
                             onClick={() => setExpandedPlanId(isExpanded ? null : plan.id)}
