@@ -5,6 +5,8 @@ const STORAGE_KEY_USER = 'agritech_auth_user';
 const STORAGE_KEY_TOKEN = 'agritech_auth_token';
 const STORAGE_KEY_CUSTOM_ACCOUNTS = 'agritech_admin_saved_accounts_v2';
 const STORAGE_KEY_DELETED_ACCOUNTS = 'agritech_deleted_accounts';
+const STORAGE_KEY_DELETED_ACCOUNTS_META = 'agritech_deleted_accounts_meta_v1';
+const LEGACY_TOMBSTONE_TS = 1797600000000;
 const SECRET_ENC_PREFIX = 'enc_v1:';
 const SECRET_XOR_KEY = 'agritech_kntt_2026_local_sec';
 
@@ -989,16 +991,25 @@ export const authService = {
         } catch {}
       }
 
-      const localDeletedSet = new Set(
-        this.getDeletedUsernames().map((u) =>
-          removeVietnameseTones(cleanString(u)).replace(/^@+/, '').replace(/\s+/g, '').toLowerCase()
-        )
-      );
+      const deletedMeta = this.getDeletedAccountsMeta();
+      const localDeletedSet = new Set(Object.keys(deletedMeta));
 
       for (const [cleanU, entry] of latestByUser.entries()) {
+        const existingLocal = this.getCustomAccounts().find(
+          (a) =>
+            removeVietnameseTones(cleanString(a.username))
+              .replace(/^@+/, '')
+              .replace(/\s+/g, '')
+              .toLowerCase() === cleanU
+        );
+        const localTs = Math.max(
+          Number(existingLocal?.subscription_updated_at || 0),
+          Number(existingLocal?.updated_at || 0)
+        );
         if (entry.action === 'delete') {
-          if (cleanU !== 'admin') {
+          if (cleanU !== 'admin' && (!existingLocal || entry.ts >= localTs || localTs === 0)) {
             localDeletedSet.add(cleanU);
+            deletedMeta[cleanU] = Math.max(deletedMeta[cleanU] || 0, entry.ts || Date.now());
             const filtered = this.getCustomAccounts().filter(
               (a) =>
                 removeVietnameseTones(cleanString(a.username))
@@ -1017,28 +1028,29 @@ export const authService = {
                 STORAGE_KEY_DELETED_ACCOUNTS,
                 JSON.stringify(Array.from(localDeletedSet))
               );
+              localStorage.setItem(
+                STORAGE_KEY_DELETED_ACCOUNTS_META,
+                JSON.stringify(deletedMeta)
+              );
             } catch {}
           }
         } else if (entry.action === 'upsert' && entry.account) {
-          // Do not resurrect an account that was already deleted locally
-          if (localDeletedSet.has(cleanU)) continue;
           const acc = entry.account;
-          const existingLocal = this.getCustomAccounts().find(
-            (a) =>
-              removeVietnameseTones(cleanString(a.username))
-                .replace(/^@+/, '')
-                .replace(/\s+/g, '')
-                .toLowerCase() === cleanU
-          );
-          const localTs = Math.max(
-            Number(existingLocal?.subscription_updated_at || 0),
-            Number(existingLocal?.updated_at || 0)
-          );
           const incomingTs = Math.max(
             Number(acc.subscription_updated_at || 0),
             Number(acc.updated_at || 0),
             entry.ts
           );
+          if (localDeletedSet.has(cleanU)) {
+            const delTs = deletedMeta[cleanU] || LEGACY_TOMBSTONE_TS;
+            if (incomingTs > delTs) {
+              localDeletedSet.delete(cleanU);
+              delete deletedMeta[cleanU];
+              this.removeFromDeletedUsernames(cleanU);
+            } else {
+              continue;
+            }
+          }
           // Không ghi đè dữ liệu cục bộ mới hơn bằng sự kiện ntfy cũ hơn
           if (existingLocal && localTs > 0 && incomingTs <= localTs) {
             continue;
@@ -1100,17 +1112,43 @@ export const authService = {
    * Remove username from deleted list (e.g. when re-creating a previously deleted user)
    */
   removeFromDeletedUsernames(username: string): void {
-    const cleanU = cleanString(username).toLowerCase();
+    const cleanU = cleanString(username).replace(/^@+/, '').toLowerCase();
+    const strippedU = removeVietnameseTones(cleanString(username))
+      .replace(/^@+/, '')
+      .replace(/\s+/g, '')
+      .toLowerCase();
+    const targets = new Set([cleanU, strippedU].filter(Boolean));
+    if (targets.size === 0) return;
     try {
       const stored = localStorage.getItem(STORAGE_KEY_DELETED_ACCOUNTS);
       if (stored) {
         const list: string[] = JSON.parse(stored);
-        const filtered = list.filter((u) => u.toLowerCase() !== cleanU);
+        const filtered = list.filter((u) => {
+          const k = cleanString(u).replace(/^@+/, '').toLowerCase();
+          const sk = removeVietnameseTones(cleanString(u)).replace(/^@+/, '').replace(/\s+/g, '').toLowerCase();
+          return !targets.has(k) && !targets.has(sk);
+        });
         localStorage.setItem(STORAGE_KEY_DELETED_ACCOUNTS, JSON.stringify(filtered));
       }
     } catch (e) {
       console.warn('Failed to remove from deleted accounts', e);
     }
+    try {
+      const metaStored = localStorage.getItem(STORAGE_KEY_DELETED_ACCOUNTS_META);
+      if (metaStored) {
+        const meta: Record<string, number> = JSON.parse(metaStored);
+        let changed = false;
+        for (const t of targets) {
+          if (meta[t] !== undefined) {
+            delete meta[t];
+            changed = true;
+          }
+        }
+        if (changed) {
+          localStorage.setItem(STORAGE_KEY_DELETED_ACCOUNTS_META, JSON.stringify(meta));
+        }
+      }
+    } catch {}
   },
 
   /**
@@ -1799,11 +1837,23 @@ export const authService = {
    */
   mergeUsersWithAdminCustom(serverUsersRaw: any[]): any[] {
     const adminAddedList = this.getCustomAccounts();
-    const deletedSet = new Set(this.getDeletedUsernames().map((u) => cleanString(u).toLowerCase()));
+    const deletedMeta = this.getDeletedAccountsMeta();
+    const nowMs = Date.now();
 
-    const serverUsers = serverUsersRaw.filter(
-      (u: any) => u && u.username && !deletedSet.has(cleanString(u.username).toLowerCase())
-    );
+    const serverUsers = serverUsersRaw.filter((u: any) => {
+      if (!u || !u.username) return false;
+      const key = removeVietnameseTones(cleanString(u.username))
+        .replace(/^@+/, '')
+        .replace(/\s+/g, '')
+        .toLowerCase();
+      const delTs = deletedMeta[key] || 0;
+      if (!delTs) return true;
+      const srvTs = Math.max(Number(u.updated_at || 0), Number(u.subscription_updated_at || 0));
+      if (srvTs > delTs || nowMs - delTs >= 15000) {
+        return true;
+      }
+      return false;
+    });
 
     const serverUserMap = new Map<string, any>();
     serverUsers.forEach((u: any) => {
@@ -1812,7 +1862,10 @@ export const authService = {
 
     adminAddedList.forEach((localAcc) => {
       const key = cleanString(localAcc.username).toLowerCase();
-      if (!key || deletedSet.has(key)) return;
+      if (!key) return;
+      const delTs = deletedMeta[key] || 0;
+      const locTs = Math.max(Number(localAcc.updated_at || 0), Number(localAcc.subscription_updated_at || 0));
+      if (delTs > 0 && delTs >= locTs) return;
       const srvAcc = serverUserMap.get(key);
       if (!srvAcc) {
         return;
@@ -1859,69 +1912,122 @@ export const authService = {
   /**
    * Fetch full datauser account details (for Admin Dashboard) strictly from server datauser.json / Cloud SQL.
    */
-  async fetchDataUserAccounts(): Promise<{ count: number; fileName: string; filePath?: string; lastModified: string; users: any[] }> {
-    try {
-      const res = await fetch(`/api/auth/datauser?_t=${Date.now()}`, {
-        headers: this.getAuthHeaders({ 'X-Admin-Role': 'admin' }),
-        cache: 'no-store',
-      });
+  async fetchDataUserAccounts(): Promise<{
+    count: number;
+    fileName: string;
+    filePath?: string;
+    lastModified: string;
+    users: any[];
+    authError?: boolean;
+    errorMessage?: string;
+  }> {
+    const origins = ['', ...getCounterpartOrigins()];
+    for (const baseUrl of origins) {
+      try {
+        const res = await fetch(`${baseUrl}/api/auth/datauser?_t=${Date.now()}`, {
+          headers: this.getAuthHeaders(),
+          cache: 'no-store',
+        });
 
-      if (res.ok) {
-        const data = await res.json();
-        if (data && Array.isArray(data.users)) {
-          // Đồng bộ ngược dữ liệu chính thức từ máy chủ về cache cục bộ để loại bỏ hoàn toàn bản ghi cũ
-          try {
-            const localCache = this.getCustomAccounts();
-            if (localCache.length > 0) {
-              const serverByKey = new Map<string, any>();
-              data.users.forEach((u: any) => {
-                const k = cleanString(u?.username || '').replace(/^@+/, '').toLowerCase();
-                if (k) serverByKey.set(k, u);
-              });
-              const refreshedCache = localCache.map((localItem) => {
-                const k = cleanString(localItem.username).replace(/^@+/, '').toLowerCase();
-                const srv = serverByKey.get(k);
-                if (!srv) return localItem;
-                const srvTs = Math.max(Number(srv.subscription_updated_at || 0), Number(srv.updated_at || 0));
-                const locTs = Number(localItem.subscription_updated_at || 0);
-                if (locTs > srvTs) return localItem;
-                return {
-                  ...localItem,
-                  role: srv.role || localItem.role,
-                  fullName: srv.fullName || localItem.fullName,
-                  className: srv.className || localItem.className,
-                  is_active: srv.is_active !== false,
-                  payment_amount: srv.payment_amount ?? localItem.payment_amount,
-                  start_date: srv.start_date || localItem.start_date,
-                  expires_at: srv.expires_at || localItem.expires_at,
-                  ...(srv.updated_at ? { updated_at: srv.updated_at } : {}),
-                  ...(srv.subscription_updated_at
-                    ? { subscription_updated_at: srv.subscription_updated_at }
-                    : {}),
-                };
-              });
-              inMemoryCustomAccounts = refreshedCache;
-              const encoded = refreshedCache.map((item) => ({
-                ...item,
-                password: encodeStoredSecret(String(item.password || '')),
-              }));
-              localStorage.setItem(STORAGE_KEY_CUSTOM_ACCOUNTS, JSON.stringify(encoded));
-            }
-          } catch {}
+        if (res.status === 401 || res.status === 403) {
+          const errData = await res.json().catch(() => ({}));
+          if (baseUrl === '') {
+            return {
+              count: 0,
+              fileName: 'datauser.json',
+              lastModified: new Date().toISOString(),
+              users: [],
+              authError: true,
+              errorMessage:
+                errData?.message ||
+                'Phiên đăng nhập Quản trị viên đã hết hạn. Vui lòng đăng xuất và đăng nhập lại!',
+            };
+          }
+          continue;
+        }
 
-          const mergedUsers = this.mergeUsersWithAdminCustom(data.users);
-          return {
-            ...data,
-            count: mergedUsers.length,
-            users: mergedUsers,
-          };
+        if (res.ok) {
+          const data = await res.json();
+          if (data && Array.isArray(data.users)) {
+            // Gỡ bỏ các tombstone cục bộ đã cũ khi máy chủ xác nhận tài khoản đang hoạt động
+            try {
+              const deletedMeta = this.getDeletedAccountsMeta();
+              const nowMs = Date.now();
+              for (const srvUser of data.users) {
+                const k = removeVietnameseTones(cleanString(srvUser?.username || ''))
+                  .replace(/^@+/, '')
+                  .replace(/\s+/g, '')
+                  .toLowerCase();
+                if (!k) continue;
+                const delTs = deletedMeta[k] || 0;
+                if (delTs > 0) {
+                  const srvTs = Math.max(
+                    Number(srvUser?.updated_at || 0),
+                    Number(srvUser?.subscription_updated_at || 0)
+                  );
+                  if (srvTs > delTs || nowMs - delTs >= 15000) {
+                    this.removeFromDeletedUsernames(k);
+                  }
+                }
+              }
+            } catch {}
+
+            // Đồng bộ ngược dữ liệu chính thức từ máy chủ về cache cục bộ để loại bỏ hoàn toàn bản ghi cũ
+            try {
+              const localCache = this.getCustomAccounts();
+              if (localCache.length > 0) {
+                const serverByKey = new Map<string, any>();
+                data.users.forEach((u: any) => {
+                  const k = cleanString(u?.username || '').replace(/^@+/, '').toLowerCase();
+                  if (k) serverByKey.set(k, u);
+                });
+                const refreshedCache = localCache.map((localItem) => {
+                  const k = cleanString(localItem.username).replace(/^@+/, '').toLowerCase();
+                  const srv = serverByKey.get(k);
+                  if (!srv) return localItem;
+                  const srvTs = Math.max(Number(srv.subscription_updated_at || 0), Number(srv.updated_at || 0));
+                  const locTs = Number(localItem.subscription_updated_at || 0);
+                  if (locTs > srvTs) return localItem;
+                  return {
+                    ...localItem,
+                    role: srv.role || localItem.role,
+                    fullName: srv.fullName || localItem.fullName,
+                    className: srv.className || localItem.className,
+                    is_active: srv.is_active !== false,
+                    payment_amount: srv.payment_amount ?? localItem.payment_amount,
+                    start_date: srv.start_date || localItem.start_date,
+                    expires_at: srv.expires_at || localItem.expires_at,
+                    ...(srv.updated_at ? { updated_at: srv.updated_at } : {}),
+                    ...(srv.subscription_updated_at
+                      ? { subscription_updated_at: srv.subscription_updated_at }
+                      : {}),
+                  };
+                });
+                inMemoryCustomAccounts = refreshedCache;
+                const encoded = refreshedCache.map((item) => ({
+                  ...item,
+                  password: encodeStoredSecret(String(item.password || '')),
+                }));
+                localStorage.setItem(STORAGE_KEY_CUSTOM_ACCOUNTS, JSON.stringify(encoded));
+              }
+            } catch {}
+
+            const mergedUsers = this.mergeUsersWithAdminCustom(data.users);
+            return {
+              ...data,
+              count: mergedUsers.length,
+              users: mergedUsers,
+            };
+          }
+        }
+      } catch (e) {
+        if (baseUrl === '') {
+          console.warn('Failed to fetch datauser accounts:', e);
         }
       }
-    } catch (e) {
-      console.warn('Failed to fetch datauser accounts:', e);
     }
 
-    // Resilient fallback if server is temporarily unreachable
+    // Resilient fallback if all backend servers are temporarily unreachable
     const seededFallback = TEACHER_ACCOUNTS.map((acc, idx) => ({
       id: idx + 1,
       username: acc.username,
@@ -2070,78 +2176,90 @@ export const authService = {
       adminExplicitSubscription: isAdminExplicitSub,
     };
 
-    // Persist Admin's explicit addition/edit locally with authoritative timestamp
-    this.upsertCustomAccountLocal(normalizedAccount);
+    // Ghi trực tiếp lên máy chủ (có thử lại và dự phòng peer server); chỉ cập nhật cache cục bộ khi máy chủ xác nhận đã lưu bền vững
+    const saveOrigins = ['', '', ...getCounterpartOrigins()];
+    for (let i = 0; i < saveOrigins.length; i++) {
+      const baseUrl = saveOrigins[i];
+      try {
+        const res = await fetch(`${baseUrl}/api/auth/datauser`, {
+          method: 'POST',
+          headers: this.getAuthHeaders({
+            'Content-Type': 'application/json',
+          }),
+          body: JSON.stringify(serverPayload),
+        });
+        const data = await res.json().catch(() => ({}));
 
-    // If Admin updated the currently logged-in user's own account, update session immediately
-    if (
-      !isResetOnly &&
-      currentUser &&
-      cleanString(currentUser.username).replace(/^@+/, '').toLowerCase() === cleanU
-    ) {
-      const updatedCurrentUser: AuthUser = {
-        ...currentUser,
-        fullName: normalizedAccount.fullName,
-        className: normalizedAccount.className,
-        paymentAmount: isAdminExplicitSub ? resolvedPayment : currentUser.paymentAmount,
-        startDate: isAdminExplicitSub ? resolvedStart : currentUser.startDate,
-        expiresAt: isAdminExplicitSub ? resolvedExpires : currentUser.expiresAt,
-      };
-      this.saveSession(updatedCurrentUser, currentUser.token);
-    }
-
-    try {
-      const peerPayload = {
-        ...serverPayload,
-        adminRole: 'admin',
-      };
-
-      // Ghi duy nhất vào máy chủ hiện tại; máy chủ sẽ tự đồng bộ an toàn sang Cloud SQL, ntfy.sh và peer
-      const res = await fetch('/api/auth/datauser', {
-        method: 'POST',
-        headers: this.getAuthHeaders({
-          'Content-Type': 'application/json',
-          'X-Admin-Role': 'admin',
-        }),
-        body: JSON.stringify(peerPayload),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        if (data.data) {
-          this.upsertCustomAccountLocal({
-            ...data.data,
-            password: normalizedAccount.password,
-            aliases: enrichedAliases,
-            onlyResetPassword: isResetOnly,
-            adminExplicitSubscription: isAdminExplicitSub,
-          });
+        if (res.status === 401 || res.status === 403) {
+          return {
+            success: false,
+            message:
+              data?.message ||
+              'Phiên đăng nhập Quản trị viên đã hết hạn. Vui lòng đăng xuất và đăng nhập lại!',
+          };
         }
-        notifyLocalDomainChange('datauser_updated', { user: data.data, changedAt: Date.now() });
 
-        const mergedUsers = Array.isArray(data.users)
-          ? this.mergeUsersWithAdminCustom(data.users)
-          : undefined;
-        return {
-          ...data,
-          users: mergedUsers,
-        };
+        if (res.ok && data.success) {
+          const savedRecord = data.data
+            ? {
+                ...data.data,
+                password: normalizedAccount.password,
+                aliases: enrichedAliases,
+                onlyResetPassword: isResetOnly,
+                adminExplicitSubscription: isAdminExplicitSub,
+              }
+            : normalizedAccount;
+          this.removeFromDeletedUsernames(cleanU);
+          this.upsertCustomAccountLocal(savedRecord);
+
+          // If Admin updated the currently logged-in user's own account, update session immediately
+          if (
+            !isResetOnly &&
+            currentUser &&
+            cleanString(currentUser.username).replace(/^@+/, '').toLowerCase() === cleanU
+          ) {
+            const updatedCurrentUser: AuthUser = {
+              ...currentUser,
+              fullName: normalizedAccount.fullName,
+              className: normalizedAccount.className,
+              paymentAmount: isAdminExplicitSub ? resolvedPayment : currentUser.paymentAmount,
+              startDate: isAdminExplicitSub ? resolvedStart : currentUser.startDate,
+              expiresAt: isAdminExplicitSub ? resolvedExpires : currentUser.expiresAt,
+            };
+            this.saveSession(updatedCurrentUser, currentUser.token);
+          }
+
+          notifyLocalDomainChange('datauser_updated', { user: data.data, changedAt: Date.now() });
+
+          const mergedUsers = Array.isArray(data.users)
+            ? this.mergeUsersWithAdminCustom(data.users)
+            : undefined;
+          return {
+            ...data,
+            users: mergedUsers,
+          };
+        }
+
+        if (res.status >= 400 && res.status < 500) {
+          return {
+            success: false,
+            message: data?.message || 'Không thể lưu tài khoản trên máy chủ.',
+          };
+        }
+      } catch (e: any) {
+        if (i === 0) {
+          console.warn('[authService] Server sync retry:', e);
+        }
       }
-      return {
-        success: false,
-        message: data.message || 'Không thể lưu tài khoản trên máy chủ.',
-      };
-    } catch (e: any) {
-      console.warn('[authService] Server sync error:', e);
-      // Chỉ phát lên Cloud Sync Stream khi máy chủ hiện tại không phản hồi
-      this.pushAccountToCloudStream('upsert', normalizedAccount).catch(() => {});
-      const fallbackDir = await this.fetchDataUserAccounts();
-      return {
-        success: true,
-        message: 'Đã lưu tài khoản vào hệ thống quản trị thành công!',
-        data: normalizedAccount,
-        users: fallbackDir.users,
-      };
+      if (i === 0) {
+        await new Promise((r) => setTimeout(r, 250));
+      }
     }
+
+    return {
+      success: false,
+      message: 'Không thể kết nối máy chủ để lưu vĩnh viễn tài khoản. Vui lòng thử lại!',
+    };
   },
 
   /**
@@ -2151,12 +2269,77 @@ export const authService = {
     try {
       const stored = localStorage.getItem(STORAGE_KEY_DELETED_ACCOUNTS);
       if (stored) {
-        return JSON.parse(stored);
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch (e) {
       console.warn('Failed to get deleted accounts', e);
     }
     return [];
+  },
+
+  getDeletedAccountsMeta(): Record<string, number> {
+    const meta: Record<string, number> = {};
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_DELETED_ACCOUNTS_META);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          for (const [k, v] of Object.entries(parsed)) {
+            const cleanK = removeVietnameseTones(cleanString(k))
+              .replace(/^@+/, '')
+              .replace(/\s+/g, '')
+              .toLowerCase();
+            const ts = Number(v) || 0;
+            if (cleanK && ts > 0) {
+              meta[cleanK] = Math.max(meta[cleanK] || 0, ts);
+            }
+          }
+        }
+      }
+    } catch {}
+    const bareList = this.getDeletedUsernames();
+    for (const u of bareList) {
+      const cleanK = removeVietnameseTones(cleanString(u))
+        .replace(/^@+/, '')
+        .replace(/\s+/g, '')
+        .toLowerCase();
+      if (cleanK && !meta[cleanK]) {
+        meta[cleanK] = LEGACY_TOMBSTONE_TS;
+      }
+    }
+    return meta;
+  },
+
+  recordDeletedUsernames(usernames: string[], deletedAtMs = Date.now()): void {
+    const cleanTargets = Array.from(
+      new Set(
+        usernames
+          .map((u) =>
+            removeVietnameseTones(cleanString(u))
+              .replace(/^@+/, '')
+              .replace(/\s+/g, '')
+              .toLowerCase()
+          )
+          .filter((u) => u && u !== 'admin')
+      )
+    );
+    if (cleanTargets.length === 0) return;
+    try {
+      const existingList = this.getDeletedUsernames().map((u) =>
+        removeVietnameseTones(cleanString(u)).replace(/^@+/, '').replace(/\s+/g, '').toLowerCase()
+      );
+      const mergedList = Array.from(new Set([...existingList, ...cleanTargets]));
+      localStorage.setItem(STORAGE_KEY_DELETED_ACCOUNTS, JSON.stringify(mergedList));
+
+      const meta = this.getDeletedAccountsMeta();
+      for (const t of cleanTargets) {
+        meta[t] = Math.max(meta[t] || 0, deletedAtMs);
+      }
+      localStorage.setItem(STORAGE_KEY_DELETED_ACCOUNTS_META, JSON.stringify(meta));
+    } catch (e) {
+      console.warn('Failed to update deleted accounts metadata:', e);
+    }
   },
 
   /**
@@ -2182,7 +2365,16 @@ export const authService = {
       throw new Error('Chỉ Quản trị viên (Admin) hoặc chính chủ tài khoản mới có quyền xóa tài khoản!');
     }
 
-    // Remove from Admin's local saved accounts and mark as deleted
+    const res = await fetch(`/api/auth/datauser/${encodeURIComponent(cleanU)}`, {
+      method: 'DELETE',
+      headers: this.getAuthHeaders(),
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.message || 'Không thể xóa tài khoản.');
+    }
+
+    // Remove from Admin's local saved accounts and record timestamped tombstone after server confirms deletion
     try {
       const customList = this.getCustomAccounts().filter(
         (a) =>
@@ -2197,27 +2389,9 @@ export const authService = {
         password: encodeStoredSecret(String(item.password || '')),
       }));
       localStorage.setItem(STORAGE_KEY_CUSTOM_ACCOUNTS, JSON.stringify(encoded));
-
-      const deletedList = this.getDeletedUsernames();
-      if (!deletedList.some((u) => cleanString(u).replace(/^@+/, '').toLowerCase() === cleanU)) {
-        localStorage.setItem(
-          STORAGE_KEY_DELETED_ACCOUNTS,
-          JSON.stringify([...deletedList, cleanU])
-        );
-      }
+      this.recordDeletedUsernames([cleanU], Date.now());
     } catch (e) {
       console.warn('Failed to update local deleted list:', e);
-    }
-
-    const res = await fetch(`/api/auth/datauser/${encodeURIComponent(cleanU)}?adminRole=admin`, {
-      method: 'DELETE',
-      headers: this.getAuthHeaders({
-        'X-Admin-Role': 'admin',
-      }),
-    });
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.message || 'Không thể xóa tài khoản.');
     }
 
     await this.pushAccountToCloudStream('delete', { username: cleanU }).catch(() => {});
@@ -2225,11 +2399,9 @@ export const authService = {
     const peers = getCounterpartOrigins();
     await Promise.all(
       peers.map((peer) =>
-        fetch(`${peer}/api/auth/datauser/${encodeURIComponent(cleanU)}?adminRole=admin`, {
+        fetch(`${peer}/api/auth/datauser/${encodeURIComponent(cleanU)}`, {
           method: 'DELETE',
-          headers: this.getAuthHeaders({
-            'X-Admin-Role': 'admin',
-          }),
+          headers: this.getAuthHeaders(),
         }).catch(() => {})
       )
     );
@@ -2263,6 +2435,18 @@ export const authService = {
       throw new Error('Chỉ Quản trị viên (Admin) mới có quyền xóa hàng loạt tài khoản!');
     }
 
+    const res = await fetch('/api/auth/delete-accounts', {
+      method: 'POST',
+      headers: this.getAuthHeaders({
+        'Content-Type': 'application/json',
+      }),
+      body: JSON.stringify({ usernames: cleanTargets }),
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.message || 'Không thể xóa các tài khoản đã chọn.');
+    }
+
     const targetSet = new Set(cleanTargets);
     try {
       const customList = this.getCustomAccounts().filter(
@@ -2280,27 +2464,9 @@ export const authService = {
         password: encodeStoredSecret(String(item.password || '')),
       }));
       localStorage.setItem(STORAGE_KEY_CUSTOM_ACCOUNTS, JSON.stringify(encoded));
-
-      const deletedList = this.getDeletedUsernames();
-      const mergedDeleted = Array.from(
-        new Set([...deletedList.map((u) => cleanString(u).replace(/^@+/, '').toLowerCase()), ...cleanTargets])
-      );
-      localStorage.setItem(STORAGE_KEY_DELETED_ACCOUNTS, JSON.stringify(mergedDeleted));
+      this.recordDeletedUsernames(cleanTargets, Date.now());
     } catch (e) {
       console.warn('Failed to update local deleted list for batch delete:', e);
-    }
-
-    const res = await fetch('/api/auth/delete-accounts?adminRole=admin', {
-      method: 'POST',
-      headers: this.getAuthHeaders({
-        'Content-Type': 'application/json',
-        'X-Admin-Role': 'admin',
-      }),
-      body: JSON.stringify({ usernames: cleanTargets, adminRole: 'admin' }),
-    });
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.message || 'Không thể xóa các tài khoản đã chọn.');
     }
 
     await Promise.all(
@@ -2312,13 +2478,12 @@ export const authService = {
     const peers = getCounterpartOrigins();
     await Promise.all(
       peers.map((peer) =>
-        fetch(`${peer}/api/auth/delete-accounts?adminRole=admin`, {
+        fetch(`${peer}/api/auth/delete-accounts`, {
           method: 'POST',
           headers: this.getAuthHeaders({
             'Content-Type': 'application/json',
-            'X-Admin-Role': 'admin',
           }),
-          body: JSON.stringify({ usernames: cleanTargets, adminRole: 'admin' }),
+          body: JSON.stringify({ usernames: cleanTargets }),
         }).catch(() => {})
       )
     );

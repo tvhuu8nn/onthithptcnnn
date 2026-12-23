@@ -190,6 +190,16 @@ export const SheetUserManagementView: React.FC<SheetUserManagementViewProps> = (
     setIsLoading(true);
     try {
       const data = await authService.fetchDataUserAccounts();
+      if (data?.authError) {
+        setToastMessage({
+          type: 'error',
+          text:
+            data.errorMessage ||
+            'Phiên đăng nhập Quản trị viên đã hết hạn. Vui lòng đăng xuất và đăng nhập lại!',
+        });
+        setUsers([]);
+        return;
+      }
       if (data && Array.isArray(data.users) && data.users.length > 0) {
         setUsers(mapRawUsersToManaged(data.users));
       } else {
@@ -703,7 +713,7 @@ export const SheetUserManagementView: React.FC<SheetUserManagementViewProps> = (
       nowMs,
     });
     try {
-      await authService.saveAccountToDataUser({
+      const resetRes = await authService.saveAccountToDataUser({
         id: userToReset.id,
         username: userToReset.username,
         originalUsername: userToReset.username,
@@ -725,6 +735,10 @@ export const SheetUserManagementView: React.FC<SheetUserManagementViewProps> = (
         onlyResetPassword: true,
         adminExplicitSubscription: false,
       });
+
+      if (!resetRes.success) {
+        throw new Error(resetRes.message || 'Không thể đặt lại mật khẩu trên máy chủ.');
+      }
 
       setUsers((prev) =>
         prev.map((u) =>

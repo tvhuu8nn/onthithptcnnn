@@ -171,7 +171,8 @@ export const ExamResultView: React.FC<ExamResultViewProps> = ({
           examCategory: exam.category,
           examGrade: exam.grade,
         });
-        const syncStatus = syncState?.status || 'synced';
+        const syncStatus =
+          syncState?.status === 'idle' ? 'syncing' : syncState?.status || 'synced';
         const isError = syncStatus === 'error';
         const isPending = syncStatus === 'syncing' || syncStatus === 'retrying';
         const kttxLabel = subMeta.isRegularTest

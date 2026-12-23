@@ -1,5 +1,47 @@
 [
   {
+    "id": 1797652132316,
+    "username": "huynhminhthu",
+    "password": "gv123",
+    "role": "teacher",
+    "fullName": "Huỳnh Minh Thư",
+    "email": "huynhminhthu@truong.edu.vn",
+    "className": "Tổ Công Nghệ Nông nghiệp",
+    "must_change_password": false,
+    "is_active": true,
+    "created_at": "2026-12-19T03:48:52.316Z",
+    "payment_amount": 0,
+    "start_date": "2026-12-17",
+    "expires_at": "2026-12-24",
+    "aliases": [
+      "huynhminhthu",
+      "huynh minh thu"
+    ],
+    "updated_at": 1797652132351,
+    "subscription_updated_at": 1797652132350
+  },
+  {
+    "id": 1797652196513,
+    "username": "thephuong",
+    "password": "gv123",
+    "role": "teacher",
+    "fullName": "Thế Phương",
+    "email": "thephuong@truong.edu.vn",
+    "className": "Tổ Công Nghệ Nông nghiệp",
+    "must_change_password": false,
+    "is_active": true,
+    "created_at": "2026-12-19T03:49:56.513Z",
+    "payment_amount": 0,
+    "start_date": "2026-12-14",
+    "expires_at": "2026-12-21",
+    "aliases": [
+      "thephuong",
+      "the phuong"
+    ],
+    "updated_at": 1797652196557,
+    "subscription_updated_at": 1797652196556
+  },
+  {
     "id": 1796782054536,
     "username": "nttu",
     "password": "gv123",
@@ -314,16 +356,16 @@
     "must_change_password": false,
     "is_active": true,
     "created_at": "2026-12-09T13:36:03.500Z",
-    "payment_amount": 0,
+    "payment_amount": 200000,
     "start_date": "2026-12-09",
-    "expires_at": "2026-12-16",
+    "expires_at": "2027-12-09",
     "aliases": [
       "lvpminh",
       "le van phuc minh",
       "levanphucminh"
     ],
-    "updated_at": 1797123956735,
-    "subscription_updated_at": 1796862062102
+    "updated_at": 1797648382295,
+    "subscription_updated_at": 1797648382294
   },
   {
     "id": 1796858256612,
@@ -466,15 +508,15 @@
     "must_change_password": false,
     "is_active": true,
     "created_at": "2026-11-18T07:03:25.775Z",
-    "payment_amount": 0,
+    "payment_amount": 200000,
     "start_date": "2026-11-18",
-    "expires_at": "2026-11-25",
+    "expires_at": "2027-11-18",
     "aliases": [
       "ngochong",
       "ngoc hong"
     ],
-    "updated_at": 1797123956734,
-    "subscription_updated_at": 1795430516201
+    "updated_at": 1797648392847,
+    "subscription_updated_at": 1797648392846
   },
   {
     "id": 1795140046072,
@@ -926,8 +968,8 @@
       "phanthiphuongthang",
       "phan thi phuong thang"
     ],
-    "updated_at": 1795430517555,
-    "subscription_updated_at": 1795430517555
+    "updated_at": 1797655095396,
+    "subscription_updated_at": 1797655095394
   },
   {
     "id": 1794063297820,
@@ -983,16 +1025,16 @@
     "must_change_password": false,
     "is_active": true,
     "created_at": "2026-11-16T07:20:47.686Z",
-    "payment_amount": 0,
+    "payment_amount": 200000,
     "start_date": "2026-11-16",
-    "expires_at": "2026-11-23",
+    "expires_at": "2027-11-16",
     "aliases": [
       "vtthao",
       "vu thi thao",
       "vuthithao"
     ],
-    "updated_at": 1797123956735,
-    "subscription_updated_at": 1795430517907
+    "updated_at": 1797339345264,
+    "subscription_updated_at": 1797339345262
   },
   {
     "id": 1794813676259,

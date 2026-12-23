@@ -7,7 +7,10 @@ import { parseUserUploadedExamContent } from '../data/provincialAndOfficialExams
 interface StudentSupabaseDocModalProps {
   docId: string;
   onClose: () => void;
-  onStartOnlineExam: (exam: Exam) => void;
+  onStartOnlineExam: (
+    exam: Exam,
+    teacherInfo?: { username?: string; fullName?: string }
+  ) => void;
 }
 
 export const StudentSupabaseDocModal: React.FC<StudentSupabaseDocModalProps> = ({
@@ -91,7 +94,10 @@ export const StudentSupabaseDocModal: React.FC<StudentSupabaseDocModalProps> = (
       ...(parsed.partIII && parsed.partIII.length > 0 ? { partIII: parsed.partIII } : {}),
     };
 
-    onStartOnlineExam(examObj);
+    onStartOnlineExam(examObj, {
+      username: docData.uploader_username || undefined,
+      fullName: docData.uploader_name || docData.uploader_username || undefined,
+    });
   };
 
   const handleDownloadFile = async () => {

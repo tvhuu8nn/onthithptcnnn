@@ -10,6 +10,7 @@ import {
   subscribeToLiveSubmissions,
   resolveSubmissionExamPaper,
   detectSubmissionExamMeta,
+  getSubmissionServerAuthRequired,
 } from '../services/submissionService';
 import {
   getLocalSavedScoreboards,
@@ -141,6 +142,22 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
   const [isLoadingSaved, setIsLoadingSaved] = useState<boolean>(false);
   const [isSaveModalOpen, setIsSaveModalOpen] = useState<boolean>(false);
   const [selectedSavedSnapshotId, setSelectedSavedSnapshotId] = useState<string | null>(null);
+  const [requiresServerReauth, setRequiresServerReauth] = useState<boolean>(() =>
+    getSubmissionServerAuthRequired()
+  );
+
+  useEffect(() => {
+    const handleAuthStatus = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ requiresAuth?: boolean }>)?.detail;
+      if (detail && typeof detail.requiresAuth === 'boolean') {
+        setRequiresServerReauth(detail.requiresAuth);
+      }
+    };
+    window.addEventListener('submission_auth_status', handleAuthStatus);
+    return () => {
+      window.removeEventListener('submission_auth_status', handleAuthStatus);
+    };
+  }, []);
 
   const fetchManagedSessions = React.useCallback(async () => {
     if (!currentUser?.username) {
@@ -894,6 +911,34 @@ export const AdminScoreDashboard: React.FC<AdminScoreDashboardProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Server Session Verification Warning Banner */}
+      {requiresServerReauth && (
+        <div className="bg-amber-50 border-2 border-amber-400 rounded-xl px-4 py-3.5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-xs sm:text-sm text-amber-950">
+            <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+            <div>
+              <strong className="font-extrabold block">
+                Phiên đăng nhập chưa được máy chủ xác thực đồng bộ
+              </strong>
+              <span className="text-xs text-amber-900">
+                Hiện đang hiển thị điểm đã lưu trên máy này. Vui lòng đăng nhập lại tài khoản để nhận điểm bài làm mới nhất của học sinh từ các thiết bị khác.
+              </span>
+            </div>
+          </div>
+          {onOpenLogin && (
+            <button
+              type="button"
+              onClick={() =>
+                onOpenLogin('Vui lòng đăng nhập lại để xác thực phiên và đồng bộ toàn bộ Bảng Điểm từ máy chủ!')
+              }
+              className="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shrink-0 cursor-pointer shadow-2xs"
+            >
+              Đăng Nhập Lại Để Đồng Bộ
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Feedback Banner for Session End / Reopen */}
       {sessionActionFeedback && (

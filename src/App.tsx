@@ -734,6 +734,25 @@ export default function App() {
       );
 
       if (matchedExam) {
+        const existingSavedAssign = !studentParams.teacherUsername
+          ? getSavedStudentQrAssignments().find(
+              (item) =>
+                item.config?.teacherUsername &&
+                (String(item.exam?.id || '').toLowerCase() === String(matchedExam.id || '').toLowerCase() ||
+                  String(item.exam?.code || '').toLowerCase() === String(matchedExam.code || '').toLowerCase())
+            )
+          : undefined;
+        const resolvedInitialTeacherUser =
+          studentParams.teacherUsername || existingSavedAssign?.config?.teacherUsername || undefined;
+        const resolvedInitialTeacherName =
+          studentParams.teacherName || existingSavedAssign?.config?.teacherName || undefined;
+        if (!studentParams.teacherUsername && (resolvedInitialTeacherUser || resolvedInitialTeacherName)) {
+          setActiveAssignedTeacher({
+            username: resolvedInitialTeacherUser,
+            fullName: resolvedInitialTeacherName,
+          });
+        }
+
         const initialShouldShuffle = studentParams.shuffleQuestions !== false;
         const initialShuffleOptions = studentParams.shuffleOptions !== false;
         const initialExam = prepareExamForStudent(
@@ -756,8 +775,8 @@ export default function App() {
             shuffleOptions: initialShuffleOptions,
             showSolutionsAfterSubmit: studentParams.showSolutionsAfterSubmit !== false,
             teacherNote: studentParams.teacherNote,
-            teacherUsername: studentParams.teacherUsername,
-            teacherName: studentParams.teacherName,
+            teacherUsername: resolvedInitialTeacherUser,
+            teacherName: resolvedInitialTeacherName,
           })
         );
 
@@ -3065,12 +3084,33 @@ export default function App() {
             url.searchParams.delete('supabaseDocId');
             window.history.replaceState({}, '', url.toString());
           }}
-          onStartOnlineExam={(exam) => {
+          onStartOnlineExam={(exam, teacherInfo) => {
             setActiveExam(exam);
+            setActiveAssignedTeacher(
+              teacherInfo?.username || teacherInfo?.fullName
+                ? {
+                    username: teacherInfo.username,
+                    fullName: teacherInfo.fullName,
+                  }
+                : undefined
+            );
+            setCustomExamDuration(exam.durationMinutes || 50);
+            setActiveTeacherNote(undefined);
+            setStudentEntryConfig(null);
+            setCurrentStudentInfo({
+              name: studentProfile.name || currentUser?.fullName || '',
+              studentClass: studentProfile.studentClass || currentUser?.className || '12A1',
+              studentId: studentProfile.studentId || '',
+            });
+            setUserAnswers(null);
+            setExamResult(null);
+            setScoreSyncState({ status: 'idle' });
+            setLastSubmittedRecord(null);
             setSupabaseModalDocId(null);
             const url = new URL(window.location.href);
             url.searchParams.delete('supabaseDocId');
             window.history.replaceState({}, '', url.toString());
+            window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
         />
       )}

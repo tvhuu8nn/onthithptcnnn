@@ -1,9 +1,11 @@
 {
-  "totalVisits": 63,
+  "totalVisits": 68,
   "uniqueVisitorIds": [
     "vis_1795346608331_ayxjh90",
     "vis_1796087919543_5n0tt14",
-    "vis_1796297944078_na8pk84"
+    "vis_1796297944078_na8pk84",
+    "vis_1797511515735_4bb08e6",
+    "vis_1797655383880_qdq444o"
   ],
   "dailyVisits": {
     "2026-11-25": 9,
@@ -18,16 +20,18 @@
     "2026-12-04": 1,
     "2026-12-05": 2,
     "2026-12-10": 2,
-    "2026-12-13": 2
+    "2026-12-13": 2,
+    "2026-12-17": 3,
+    "2026-12-19": 2
   },
-  "hourlyVisitsDate": "2026-12-16",
+  "hourlyVisitsDate": "2026-12-23",
   "hourlyVisits": {},
   "tabViews": {
     "exams": 32,
     "chapter_review": 1,
     "mistakes": 2,
     "admin": 5,
-    "users": 49,
+    "users": 58,
     "traffic": 0,
     "handbook": 0,
     "matrix": 0,
@@ -36,10 +40,86 @@
     "official_exams": 1,
     "grade11": 3,
     "grade12": 1,
-    "home": 120,
+    "home": 136,
     "grade10": 7
   },
   "visitLogs": [
+    {
+      "id": "vlog_1797656835994_720",
+      "sessionId": "sess_1797656832054_257u82",
+      "visitorId": "vis_1796087919543_5n0tt14",
+      "username": "admin",
+      "fullName": "Trần Văn Hữu",
+      "role": "admin",
+      "studentClass": "Tổ Công Nghệ Nông nghiệp",
+      "tab": "home",
+      "tabLabel": "Trang Chủ",
+      "action": "Nhấp vào link truy cập Web App",
+      "deviceType": "Máy tính (PC/Laptop)",
+      "browser": "Google Chrome",
+      "os": "Windows",
+      "timestamp": "2026-12-19T05:07:15.994Z"
+    },
+    {
+      "id": "vlog_1797655384146_702",
+      "sessionId": "sess_1797655383781_jope2p",
+      "visitorId": "vis_1797655383880_qdq444o",
+      "fullName": "Khách truy cập",
+      "role": "guest",
+      "tab": "home",
+      "tabLabel": "Trang Chủ",
+      "action": "Nhấp vào link truy cập Web App",
+      "deviceType": "Máy tính (PC/Laptop)",
+      "browser": "Google Chrome",
+      "os": "Linux",
+      "timestamp": "2026-12-19T04:43:04.146Z"
+    },
+    {
+      "id": "vlog_1797511956476_265",
+      "sessionId": "sess_1797511959395_y1768c",
+      "visitorId": "vis_1796087919543_5n0tt14",
+      "username": "vanhuu",
+      "fullName": "Văn Hữu",
+      "role": "teacher",
+      "studentClass": "Tổ Công Nghệ Nông nghiệp",
+      "tab": "home",
+      "tabLabel": "Trang Chủ",
+      "action": "Nhấp vào link truy cập Web App",
+      "deviceType": "Máy tính (PC/Laptop)",
+      "browser": "Google Chrome",
+      "os": "Windows",
+      "timestamp": "2026-12-17T12:52:36.476Z"
+    },
+    {
+      "id": "vlog_1797511519561_658",
+      "sessionId": "sess_1797511522714_ytbrfi",
+      "visitorId": "vis_1796087919543_5n0tt14",
+      "username": "vanhuu",
+      "fullName": "Văn Hữu",
+      "role": "teacher",
+      "studentClass": "Tổ Công Nghệ Nông nghiệp",
+      "tab": "home",
+      "tabLabel": "Trang Chủ",
+      "action": "Nhấp vào link truy cập Web App",
+      "deviceType": "Máy tính (PC/Laptop)",
+      "browser": "Google Chrome",
+      "os": "Windows",
+      "timestamp": "2026-12-17T12:45:19.561Z"
+    },
+    {
+      "id": "vlog_1797511516054_557",
+      "sessionId": "sess_1797511515623_phdcrg",
+      "visitorId": "vis_1797511515735_4bb08e6",
+      "fullName": "Khách truy cập",
+      "role": "guest",
+      "tab": "home",
+      "tabLabel": "Trang Chủ",
+      "action": "Nhấp vào link truy cập Web App",
+      "deviceType": "Máy tính (PC/Laptop)",
+      "browser": "Google Chrome",
+      "os": "Linux",
+      "timestamp": "2026-12-17T12:45:16.054Z"
+    },
     {
       "id": "vlog_1797158077960_250",
       "sessionId": "sess_1797158076485_vcgot6",

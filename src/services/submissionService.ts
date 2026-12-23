@@ -18,8 +18,28 @@ import { calculatePartIIQuestionScore, getExamScoringConfig, isRegularTestExam }
 const LOCAL_STORAGE_KEY_PREFIX = 'agritech_student_submissions_db_';
 const LOCAL_DELETED_IDS_KEY = 'agritech_deleted_submission_ids_v1';
 
-// Giữ tạm bài nộp vừa gửi trong lúc request POST đang bay lên server để polling không ghi đè mất
+// Giữ tạm bài nộp vừa gửi trong lúc request POST đang bay lên server hoặc vừa được server xác nhận
+// để polling / chuyển tab nhanh không bao giờ làm rơi mất điểm trên Bảng Điểm
 const pendingLocalSubmissionsMap = new Map<string, { submission: StudentSubmission; createdAt: number }>();
+const recentConfirmedSubmissionsMap = new Map<string, { submission: StudentSubmission; confirmedAt: number }>();
+let lastServerAuthRequired = false;
+
+export function getSubmissionServerAuthRequired(): boolean {
+  return lastServerAuthRequired;
+}
+
+function dispatchSubmissionAuthStatus(requiresAuth: boolean): void {
+  lastServerAuthRequired = requiresAuth;
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(
+        new CustomEvent('submission_auth_status', {
+          detail: { requiresAuth },
+        })
+      );
+    } catch {}
+  }
+}
 
 function normalizeOwnerKey(raw?: string | null): string {
   return String(raw || '')
@@ -40,6 +60,72 @@ function filterSubmissionsForOwner(list: StudentSubmission[], ownerKey: string):
   const norm = normalizeOwnerKey(ownerKey);
   if (!norm) return [];
   return (list || []).filter((item) => normalizeOwnerKey(item?.teacherUsername) === norm);
+}
+
+function compactSubmissionForStorage(sub: StudentSubmission): StudentSubmission {
+  if (!sub?.examPaper) return sub;
+  return {
+    ...sub,
+    examPaper: {
+      ...sub.examPaper,
+      partIDetails: [],
+      partIIDetails: [],
+    },
+  };
+}
+
+function persistScopedSubmissions(ownerKey: string, list: StudentSubmission[]): StudentSubmission[] {
+  const normOwner = normalizeOwnerKey(ownerKey);
+  if (!normOwner) return [];
+  const dedupedMap = new Map<string, StudentSubmission>();
+  filterSubmissionsForOwner(list, normOwner).forEach((item) => {
+    if (item?.id) dedupedMap.set(item.id, item);
+  });
+  const sorted = Array.from(dedupedMap.values()).sort(
+    (a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()
+  );
+
+  if (typeof window === 'undefined') return sorted;
+  const storageKey = getScopedStorageKey(normOwner);
+
+  const tryWrite = (items: StudentSubmission[]): boolean => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(items));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  if (tryWrite(sorted)) return sorted;
+
+  // Fallback 1: Giữ full bài làm cho 15 bài mới nhất, nén phần chi tiết câu hỏi ở các bài cũ hơn
+  const compactOlder15 = sorted.map((s, idx) => (idx < 15 ? s : compactSubmissionForStorage(s)));
+  if (tryWrite(compactOlder15)) return sorted;
+
+  // Fallback 2: Dọn bớt cache exam_data_* tạm thời nếu localStorage đầy, giữ full 3 bài mới nhất
+  try {
+    const staleExamKeys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('exam_data_')) {
+        staleExamKeys.push(k);
+      }
+    }
+    staleExamKeys.slice(0, 20).forEach((k) => {
+      try {
+        localStorage.removeItem(k);
+      } catch {}
+    });
+  } catch {}
+
+  const compactOlder3 = sorted.map((s, idx) => (idx < 3 ? s : compactSubmissionForStorage(s)));
+  if (tryWrite(compactOlder3)) return sorted;
+
+  // Fallback 3: Nén chi tiết toàn bộ và giữ tối đa 100 bài mới nhất để đảm bảo bài vừa nộp luôn được lưu
+  const minimalTop100 = sorted.slice(0, 100).map((s) => compactSubmissionForStorage(s));
+  tryWrite(minimalTop100);
+  return sorted;
 }
 
 export interface SubmissionExamMeta {
@@ -490,16 +576,49 @@ export function getAllSubmissions(): StudentSubmission[] {
   if (typeof window === 'undefined') return [];
   const ownerKey = getCurrentOwnerKey();
   if (!ownerKey) return [];
+  const deletedSet = getLocalDeletedIds();
+  const mergedMap = new Map<string, StudentSubmission>();
+
   try {
     const raw = localStorage.getItem(getScopedStorageKey(ownerKey));
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return filterSubmissionsForOwner(parsed, ownerKey);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        filterSubmissionsForOwner(parsed, ownerKey).forEach((item) => {
+          if (item?.id && !deletedSet.has(item.id)) {
+            mergedMap.set(item.id, item);
+          }
+        });
+      }
+    }
   } catch (e) {
     console.warn('Failed to parse submissions from localStorage', e);
-    return [];
   }
+
+  const nowMs = Date.now();
+  recentConfirmedSubmissionsMap.forEach((entry, id) => {
+    if (deletedSet.has(id) || nowMs - entry.confirmedAt > 180_000) {
+      recentConfirmedSubmissionsMap.delete(id);
+      return;
+    }
+    if (normalizeOwnerKey(entry.submission.teacherUsername) === ownerKey && !mergedMap.has(id)) {
+      mergedMap.set(id, entry.submission);
+    }
+  });
+
+  pendingLocalSubmissionsMap.forEach((entry, id) => {
+    if (deletedSet.has(id) || nowMs - entry.createdAt > 180_000) {
+      pendingLocalSubmissionsMap.delete(id);
+      return;
+    }
+    if (normalizeOwnerKey(entry.submission.teacherUsername) === ownerKey && !mergedMap.has(id)) {
+      mergedMap.set(id, entry.submission);
+    }
+  });
+
+  return Array.from(mergedMap.values()).sort(
+    (a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()
+  );
 }
 
 /**
@@ -520,6 +639,13 @@ export async function fetchServerSubmissions(force = false): Promise<StudentSubm
 
     if (res.ok) {
       const data = await res.json();
+      if (data?.requiresAuth) {
+        // Không bao giờ ghi đè xóa dữ liệu cục bộ khi phiên đăng nhập chưa được máy chủ xác thực
+        dispatchSubmissionAuthStatus(true);
+        return getAllSubmissions();
+      }
+      dispatchSubmissionAuthStatus(false);
+
       if (data && Array.isArray(data.data)) {
         const serverList: StudentSubmission[] = filterSubmissionsForOwner(data.data, ownerKey);
         if (typeof window !== 'undefined') {
@@ -530,6 +656,8 @@ export async function fetchServerSubmissions(force = false): Promise<StudentSubm
           serverList.forEach((item) => {
             if (!deletedSet.has(item.id)) {
               mergedMap.set(item.id, item);
+              recentConfirmedSubmissionsMap.delete(item.id);
+              pendingLocalSubmissionsMap.delete(item.id);
             }
           });
           // Preserve local examPaper detail if server item didn't carry it
@@ -540,11 +668,20 @@ export async function fetchServerSubmissions(force = false): Promise<StudentSubm
               mergedMap.set(item.id, { ...existing, examPaper: item.examPaper });
             }
           });
-          // Preserve any in-flight local submission belonging to this owner that hasn't finished POSTing yet
+          // Preserve any in-flight or just-confirmed submission not yet visible on this read
           const nowMs = Date.now();
           pendingLocalSubmissionsMap.forEach((entry, id) => {
-            if (deletedSet.has(id) || mergedMap.has(id) || nowMs - entry.createdAt > 120_000) {
+            if (deletedSet.has(id) || mergedMap.has(id) || nowMs - entry.createdAt > 180_000) {
               pendingLocalSubmissionsMap.delete(id);
+              return;
+            }
+            if (normalizeOwnerKey(entry.submission.teacherUsername) === ownerKey) {
+              mergedMap.set(id, entry.submission);
+            }
+          });
+          recentConfirmedSubmissionsMap.forEach((entry, id) => {
+            if (deletedSet.has(id) || mergedMap.has(id) || nowMs - entry.confirmedAt > 180_000) {
+              recentConfirmedSubmissionsMap.delete(id);
               return;
             }
             if (normalizeOwnerKey(entry.submission.teacherUsername) === ownerKey) {
@@ -554,10 +691,7 @@ export async function fetchServerSubmissions(force = false): Promise<StudentSubm
           const merged = Array.from(mergedMap.values()).sort(
             (a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()
           );
-          try {
-            localStorage.setItem(getScopedStorageKey(ownerKey), JSON.stringify(merged));
-          } catch {}
-          return merged;
+          return persistScopedSubmissions(ownerKey, merged);
         }
         return serverList;
       }
@@ -587,7 +721,7 @@ async function postSubmissionToServerWithRetry(
       if (peerOrigin) {
         fetch(`${peerOrigin}/api/submissions?__storage_access_granted=1`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: authService.getAuthHeaders({ 'Content-Type': 'application/json' }),
           body: bodyStr,
         }).catch(() => {});
       }
@@ -619,6 +753,10 @@ async function postSubmissionToServerWithRetry(
       if (res.ok) {
         const result = await res.json();
         const savedRecord: StudentSubmission = (result && result.data) || submission;
+        recentConfirmedSubmissionsMap.set(savedRecord.id, {
+          submission: savedRecord,
+          confirmedAt: Date.now(),
+        });
         pendingLocalSubmissionsMap.delete(submission.id);
         const savedOwnerKey = normalizeOwnerKey(savedRecord.teacherUsername);
         const currentOwnerKey = getCurrentOwnerKey();
@@ -631,7 +769,7 @@ async function postSubmissionToServerWithRetry(
               ? filterSubmissionsForOwner(prevList, savedOwnerKey)
               : [];
             const updated = [savedRecord, ...safePrev.filter((s) => s.id !== savedRecord.id)];
-            localStorage.setItem(storageKey, JSON.stringify(updated));
+            persistScopedSubmissions(savedOwnerKey, updated);
             if (currentOwnerKey && currentOwnerKey === savedOwnerKey) {
               window.dispatchEvent(
                 new CustomEvent('student_submission_added', {
@@ -767,7 +905,7 @@ export async function sendStudentScoreToAdmin(
           ? filterSubmissionsForOwner(prevList, targetOwnerKey)
           : [];
         const updated = [newSubmission, ...safePrev.filter((s) => s.id !== newSubmission.id)];
-        localStorage.setItem(storageKey, JSON.stringify(updated));
+        persistScopedSubmissions(targetOwnerKey, updated);
         if (currentOwnerKey && currentOwnerKey === targetOwnerKey) {
           window.dispatchEvent(
             new CustomEvent('student_submission_added', {
@@ -793,7 +931,8 @@ export async function sendStudentScoreToAdmin(
 export async function deleteSubmission(id: string): Promise<StudentSubmission[]> {
   const ownerKey = getCurrentOwnerKey();
   if (!ownerKey) return [];
-  const storageKey = getScopedStorageKey(ownerKey);
+  pendingLocalSubmissionsMap.delete(id);
+  recentConfirmedSubmissionsMap.delete(id);
 
   try {
     const res = await fetch(`/api/submissions/${encodeURIComponent(id)}`, {
@@ -806,9 +945,7 @@ export async function deleteSubmission(id: string): Promise<StudentSubmission[]>
       const nextList: StudentSubmission[] = Array.isArray(payload?.data)
         ? filterSubmissionsForOwner(payload.data, ownerKey)
         : getAllSubmissions().filter((s) => s.id !== id);
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(storageKey, JSON.stringify(nextList));
-      }
+      persistScopedSubmissions(ownerKey, nextList);
       notifyLocalDomainChange('submission_deleted', { id, teacherUsername: ownerKey });
       return nextList;
     }
@@ -824,7 +961,7 @@ export async function deleteSubmission(id: string): Promise<StudentSubmission[]>
     addLocalDeletedIds([id]);
     const current = getAllSubmissions();
     updated = current.filter((s) => s.id !== id);
-    localStorage.setItem(storageKey, JSON.stringify(updated));
+    persistScopedSubmissions(ownerKey, updated);
   }
 
   notifyLocalDomainChange('submission_deleted', { id, teacherUsername: ownerKey });
@@ -852,7 +989,6 @@ export async function clearSubmissions(options: {
       message: 'Vui lòng đăng nhập tài khoản để xóa dữ liệu bài làm!',
     };
   }
-  const storageKey = getScopedStorageKey(ownerKey);
 
   try {
     const res = await fetch('/api/submissions/clear', {
@@ -877,13 +1013,17 @@ export async function clearSubmissions(options: {
     const deletedIds: string[] = Array.isArray(payload.deletedIds)
       ? payload.deletedIds.map((x: unknown) => String(x))
       : options.ids || [];
+    deletedIds.forEach((did) => {
+      pendingLocalSubmissionsMap.delete(did);
+      recentConfirmedSubmissionsMap.delete(did);
+    });
     const nextList: StudentSubmission[] = Array.isArray(payload.data)
       ? filterSubmissionsForOwner(payload.data, ownerKey)
       : [];
 
     if (typeof window !== 'undefined') {
       addLocalDeletedIds(deletedIds);
-      localStorage.setItem(storageKey, JSON.stringify(nextList));
+      persistScopedSubmissions(ownerKey, nextList);
     }
 
     notifyLocalDomainChange('submission_deleted', {

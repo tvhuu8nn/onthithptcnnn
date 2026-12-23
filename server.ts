@@ -100,11 +100,14 @@ function getVerifiedAuthIdentity(req: Request): {
   };
 }
 
-function isRequestAdmin(req: Request): boolean {
+function isVerifiedAdminRequest(req: Request): boolean {
+  if (isVerifiedPeerRequest(req)) return true;
   const verified = verifyAuthToken(req.headers.authorization);
-  if (verified && (verified.r === 'admin' || verified.u.toLowerCase() === 'admin')) {
-    return true;
-  }
+  return Boolean(verified && (verified.r === 'admin' || verified.u.toLowerCase() === 'admin'));
+}
+
+function isRequestAdmin(req: Request): boolean {
+  if (isVerifiedAdminRequest(req)) return true;
   const headerRole = String(req.headers['x-admin-role'] || '').toLowerCase();
   const headerUser = String(req.headers['x-auth-username'] || '').toLowerCase();
   const queryRole = String(req.query?.adminRole || '').toLowerCase();
@@ -772,7 +775,76 @@ function parseDataUserContent(content: string, filePath: string): DataUserAccoun
 
 const deletedUsersFile = path.join(DATA_DIR, 'deleted_users.json');
 const TMP_DELETED_USERS_FILE = '/tmp/agritech_deleted_users.json';
+const deletedUsersMetaFile = path.join(DATA_DIR, 'deleted_users_meta.json');
+const TMP_DELETED_USERS_META_FILE = '/tmp/agritech_deleted_users_meta.json';
+const PENDING_ACCOUNT_SYNC_FILE = path.join(DATA_DIR, 'pending_account_sync.json');
+const TMP_PENDING_ACCOUNT_SYNC_FILE = '/tmp/agritech_pending_account_sync.json';
 const TMP_DATAUSER_FILE = '/tmp/agritech_datauser.json';
+const LEGACY_TOMBSTONE_TS = 1797600000000; // 2026-12-18 baseline for legacy bare tombstone entries
+
+interface PendingAccountSyncItem {
+  action: 'upsert' | 'delete';
+  username: string;
+  account?: DataUserAccount;
+  ts: number;
+}
+
+function loadPendingAccountSyncQueue(): Record<string, PendingAccountSyncItem> {
+  const merged: Record<string, PendingAccountSyncItem> = {};
+  for (const file of [PENDING_ACCOUNT_SYNC_FILE, TMP_PENDING_ACCOUNT_SYNC_FILE]) {
+    try {
+      if (fs.existsSync(file)) {
+        const raw = JSON.parse(fs.readFileSync(file, 'utf-8'));
+        if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+          for (const [k, val] of Object.entries(raw)) {
+            const cleanK = cleanAuthString(k).replace(/^@+/, '').toLowerCase();
+            if (!cleanK || !val || typeof val !== 'object') continue;
+            const item = val as PendingAccountSyncItem;
+            const prev = merged[cleanK];
+            if (!prev || Number(item.ts || 0) >= Number(prev.ts || 0)) {
+              merged[cleanK] = { ...item, username: cleanK };
+            }
+          }
+        }
+      }
+    } catch {}
+  }
+  return merged;
+}
+
+function savePendingAccountSyncQueue(queue: Record<string, PendingAccountSyncItem>): void {
+  const serialized = JSON.stringify(queue, null, 2);
+  try {
+    fs.writeFileSync(TMP_PENDING_ACCOUNT_SYNC_FILE, serialized, 'utf-8');
+  } catch {}
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(PENDING_ACCOUNT_SYNC_FILE, serialized, 'utf-8');
+  } catch {}
+}
+
+function enqueuePendingAccountSync(item: PendingAccountSyncItem): void {
+  const cleanK = cleanAuthString(item.username).replace(/^@+/, '').toLowerCase();
+  if (!cleanK) return;
+  const queue = loadPendingAccountSyncQueue();
+  const prev = queue[cleanK];
+  if (!prev || Number(item.ts || 0) >= Number(prev.ts || 0)) {
+    queue[cleanK] = { ...item, username: cleanK };
+    savePendingAccountSyncQueue(queue);
+  }
+}
+
+function clearPendingAccountSync(username: string, upToTs?: number): void {
+  const cleanK = cleanAuthString(username).replace(/^@+/, '').toLowerCase();
+  if (!cleanK) return;
+  const queue = loadPendingAccountSyncQueue();
+  const existing = queue[cleanK];
+  if (!existing) return;
+  if (upToTs === undefined || Number(existing.ts || 0) <= upToTs) {
+    delete queue[cleanK];
+    savePendingAccountSyncQueue(queue);
+  }
+}
 
 function loadDeletedUsernamesServer(): Set<string> {
   const result = new Set<string>();
@@ -801,6 +873,77 @@ function saveDeletedUsernamesServer(set: Set<string>): void {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
     fs.writeFileSync(deletedUsersFile, serialized, 'utf-8');
   } catch {}
+}
+
+function loadDeletedUsersMetaServer(): Record<string, number> {
+  const meta: Record<string, number> = {};
+  for (const file of [deletedUsersMetaFile, TMP_DELETED_USERS_META_FILE]) {
+    try {
+      if (fs.existsSync(file)) {
+        const raw = JSON.parse(fs.readFileSync(file, 'utf-8'));
+        if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+          for (const [k, v] of Object.entries(raw)) {
+            const cleanK = cleanAuthString(k).replace(/^@+/, '').toLowerCase();
+            const ts = Number(v) || 0;
+            if (cleanK && ts > 0) {
+              meta[cleanK] = Math.max(meta[cleanK] || 0, ts);
+            }
+          }
+        }
+      }
+    } catch {}
+  }
+  const deletedSet = loadDeletedUsernamesServer();
+  let seeded = false;
+  for (const delU of deletedSet) {
+    if (!meta[delU]) {
+      meta[delU] = LEGACY_TOMBSTONE_TS;
+      seeded = true;
+    }
+  }
+  if (seeded) {
+    saveDeletedUsersMetaServer(meta);
+  }
+  return meta;
+}
+
+function saveDeletedUsersMetaServer(meta: Record<string, number>): void {
+  const serialized = JSON.stringify(meta, null, 2);
+  try {
+    fs.writeFileSync(TMP_DELETED_USERS_META_FILE, serialized, 'utf-8');
+  } catch {}
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(deletedUsersMetaFile, serialized, 'utf-8');
+  } catch {}
+}
+
+function recordDeletedUsernameMetaServer(usernames: string[], deletedAtMs: number): void {
+  if (usernames.length === 0) return;
+  const meta = loadDeletedUsersMetaServer();
+  for (const u of usernames) {
+    const cleanU = cleanAuthString(u).replace(/^@+/, '').toLowerCase();
+    if (cleanU && cleanU !== 'admin') {
+      meta[cleanU] = Math.max(meta[cleanU] || 0, deletedAtMs);
+    }
+  }
+  saveDeletedUsersMetaServer(meta);
+}
+
+function clearDeletedUsernameMetaServer(usernames: string[]): void {
+  if (usernames.length === 0) return;
+  const meta = loadDeletedUsersMetaServer();
+  let changed = false;
+  for (const u of usernames) {
+    const cleanU = cleanAuthString(u).replace(/^@+/, '').toLowerCase();
+    if (cleanU && meta[cleanU] !== undefined) {
+      delete meta[cleanU];
+      changed = true;
+    }
+  }
+  if (changed) {
+    saveDeletedUsersMetaServer(meta);
+  }
 }
 
 function loadDataUsers(force = false): { users: DataUserAccount[]; filePath: string; mtime: number } {
@@ -968,14 +1111,21 @@ function escapeSqlLiteral(val: string): string {
   return String(val ?? '').replace(/'/g, "''");
 }
 
-function pgQuery(sql: string, useAdmin = false): Promise<string[][]> {
+interface PgQueryDetailedResult {
+  ok: boolean;
+  rows: string[][];
+  commandTag?: string;
+  error?: string;
+}
+
+function pgQueryDetailed(sql: string, useAdmin = false, timeoutMs = 6000): Promise<PgQueryDetailedResult> {
   return new Promise((resolve) => {
     const sqlHostDir =
       process.env.SQL_HOST ||
       '/app/cloudsql/evident-order-9t8c4:asia-southeast1:ai-studio-0819b689';
     const socketPath = `${sqlHostDir}/.s.PGSQL.5432`;
     if (!fs.existsSync(socketPath)) {
-      return resolve([]);
+      return resolve({ ok: false, rows: [], error: 'Cloud SQL socket missing' });
     }
     const user = useAdmin
       ? process.env.SQL_ADMIN_USER || process.env.SQL_USER || 'postgres'
@@ -987,21 +1137,26 @@ function pgQuery(sql: string, useAdmin = false): Promise<string[][]> {
 
     const client = net.createConnection(socketPath);
     let settled = false;
-    const finish = (rows: string[][]) => {
+    let commandTag = '';
+    let errorMsg = '';
+    const rows: string[][] = [];
+    const finish = (ok: boolean) => {
       if (settled) return;
       settled = true;
       try {
         client.destroy();
       } catch {}
-      resolve(rows);
+      resolve({ ok, rows, commandTag: commandTag || undefined, error: errorMsg || undefined });
     };
 
-    const timer = setTimeout(() => finish([]), 2800);
+    const timer = setTimeout(() => {
+      errorMsg = 'Cloud SQL query timeout';
+      finish(false);
+    }, timeoutMs);
     let clientNonce = '';
     let clientFirstMessageBare = '';
     let authMessage = '';
     let saltedPassword = Buffer.alloc(0);
-    const rows: string[][] = [];
     let buffer = Buffer.alloc(0);
 
     client.on('connect', () => {
@@ -1085,8 +1240,10 @@ function pgQuery(sql: string, useAdmin = false): Promise<string[][]> {
             sql = '';
           } else {
             clearTimeout(timer);
-            finish(rows);
+            finish(!errorMsg);
           }
+        } else if (type === 'C') {
+          commandTag = payload.toString('utf8').replace(/\0/g, '');
         } else if (type === 'D') {
           const numCols = payload.readInt16BE(0);
           let offset = 2;
@@ -1103,34 +1260,41 @@ function pgQuery(sql: string, useAdmin = false): Promise<string[][]> {
           }
           rows.push(row);
         } else if (type === 'E') {
-          console.error('[CloudSQL pgQuery] Error:', payload.toString('utf8').replace(/\0/g, ' | '));
+          errorMsg = payload.toString('utf8').replace(/\0/g, ' | ');
+          console.error('[CloudSQL pgQuery] Error:', errorMsg);
           clearTimeout(timer);
-          finish(rows);
+          finish(false);
         }
       }
     });
 
-    client.on('error', () => {
+    client.on('error', (err) => {
+      errorMsg = err?.message || 'Socket error';
       clearTimeout(timer);
-      finish(rows);
+      finish(false);
     });
   });
 }
 
+async function pgQuery(sql: string, useAdmin = false): Promise<string[][]> {
+  const res = await pgQueryDetailed(sql, useAdmin);
+  return res.rows;
+}
+
 // Parameterized PostgreSQL v3 Extended Query Protocol helper (Parse + Bind + Execute + Sync)
-function pgQueryParams(
+function pgQueryParamsDetailed(
   sql: string,
   params: (string | number | boolean | null)[] = [],
   useAdmin = false,
   timeoutMs = 8000
-): Promise<string[][]> {
+): Promise<PgQueryDetailedResult> {
   return new Promise((resolve) => {
     const sqlHostDir =
       process.env.SQL_HOST ||
       '/app/cloudsql/evident-order-9t8c4:asia-southeast1:ai-studio-0819b689';
     const socketPath = `${sqlHostDir}/.s.PGSQL.5432`;
     if (!fs.existsSync(socketPath)) {
-      return resolve([]);
+      return resolve({ ok: false, rows: [], error: 'Cloud SQL socket missing' });
     }
     const user = useAdmin
       ? process.env.SQL_ADMIN_USER || process.env.SQL_USER || 'postgres'
@@ -1142,21 +1306,26 @@ function pgQueryParams(
 
     const client = net.createConnection(socketPath);
     let settled = false;
-    const finish = (rows: string[][]) => {
+    let commandTag = '';
+    let errorMsg = '';
+    const rows: string[][] = [];
+    const finish = (ok: boolean) => {
       if (settled) return;
       settled = true;
       try {
         client.destroy();
       } catch {}
-      resolve(rows);
+      resolve({ ok, rows, commandTag: commandTag || undefined, error: errorMsg || undefined });
     };
 
-    const timer = setTimeout(() => finish([]), timeoutMs);
+    const timer = setTimeout(() => {
+      errorMsg = 'Cloud SQL query timeout';
+      finish(false);
+    }, timeoutMs);
     let clientNonce = '';
     let clientFirstMessageBare = '';
     let authMessage = '';
     let saltedPassword = Buffer.alloc(0);
-    const rows: string[][] = [];
     let buffer = Buffer.alloc(0);
     let querySent = false;
 
@@ -1295,8 +1464,10 @@ function pgQueryParams(
             sendParameterizedQuery();
           } else {
             clearTimeout(timer);
-            finish(rows);
+            finish(!errorMsg);
           }
+        } else if (type === 'C') {
+          commandTag = payload.toString('utf8').replace(/\0/g, '');
         } else if (type === 'D') {
           const numCols = payload.readInt16BE(0);
           let offset = 2;
@@ -1313,18 +1484,30 @@ function pgQueryParams(
           }
           rows.push(row);
         } else if (type === 'E') {
-          console.error('[CloudSQL pgQueryParams] Error:', payload.toString('utf8').replace(/\0/g, ' | '));
+          errorMsg = payload.toString('utf8').replace(/\0/g, ' | ');
+          console.error('[CloudSQL pgQueryParams] Error:', errorMsg);
           clearTimeout(timer);
-          finish(rows);
+          finish(false);
         }
       }
     });
 
-    client.on('error', () => {
+    client.on('error', (err) => {
+      errorMsg = err?.message || 'Socket error';
       clearTimeout(timer);
-      finish(rows);
+      finish(false);
     });
   });
+}
+
+async function pgQueryParams(
+  sql: string,
+  params: (string | number | boolean | null)[] = [],
+  useAdmin = false,
+  timeoutMs = 8000
+): Promise<string[][]> {
+  const res = await pgQueryParamsDetailed(sql, params, useAdmin, timeoutMs);
+  return res.rows;
 }
 
 const REQUIRED_CLOUD_SQL_TABLES = [
@@ -1421,23 +1604,25 @@ async function ensureSharedCloudSqlStore(): Promise<void> {
   } catch {}
 }
 
-async function upsertAccountToSharedStores(account: DataUserAccount): Promise<void> {
-  const cleanU = cleanAuthString(account.username).replace(/^@+/, '').toLowerCase();
-  if (!cleanU) return;
-  const nowMs = Math.max(Date.now(), Number(account.updated_at || 0));
-  const accountToPersist: DataUserAccount = {
-    ...account,
+async function persistAccountUpsertToCloudSqlWithRetry(
+  accountToPersist: DataUserAccount,
+  attempts = 3
+): Promise<boolean> {
+  await ensureSharedCloudSqlStore();
+  const cleanU = stripAccents(cleanAuthString(accountToPersist.username))
+    .replace(/^@+/, '')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+  if (!cleanU) return false;
+  const nowMs = Math.max(Date.now(), Number(accountToPersist.updated_at || 0));
+  const jsonStr = JSON.stringify({
+    ...accountToPersist,
     username: cleanU,
     updated_at: nowMs,
-    ...(account.subscription_updated_at
-      ? { subscription_updated_at: Number(account.subscription_updated_at) }
-      : {}),
-  };
-  const jsonStr = JSON.stringify(accountToPersist);
+  });
 
-  // 1. Write synchronously (awaited) to shared Cloud SQL (allow newer timestamps OR healing legacy 0đ rows with VIP)
-  await Promise.allSettled([
-    pgQueryParams(
+  for (let i = 0; i < attempts; i++) {
+    const res = await pgQueryParamsDetailed(
       `INSERT INTO agritech_datauser_store (username, account_json, is_deleted, updated_at)
        VALUES ($1, $2, FALSE, $3)
        ON CONFLICT (username) DO UPDATE SET
@@ -1451,10 +1636,111 @@ async function upsertAccountToSharedStores(account: DataUserAccount): Promise<vo
            AND COALESCE((agritech_datauser_store.account_json::jsonb->>'subscription_updated_at')::bigint, 0) = 0
          )`,
       [cleanU, jsonStr, nowMs]
-    ),
-  ]);
+    );
+    if (res.ok) {
+      return true;
+    }
+    if (i < attempts - 1) {
+      await new Promise((r) => setTimeout(r, 150 * (i + 1)));
+    }
+  }
+  return false;
+}
 
-  // 2. Publish to real-time Cloud Sync Stream (accessible by any container & any browser)
+async function persistAccountDeleteToCloudSqlWithRetry(
+  username: string,
+  deletedAtMs = Date.now(),
+  attempts = 3
+): Promise<boolean> {
+  await ensureSharedCloudSqlStore();
+  const cleanU = cleanAuthString(username).replace(/^@+/, '').toLowerCase();
+  const strippedU = stripAccents(cleanU).replace(/\s+/g, '');
+  if (!cleanU || cleanU === 'admin') return false;
+  const keysToTombstone = Array.from(new Set([cleanU, strippedU].filter((u) => u && u !== 'admin')));
+
+  let allOk = true;
+  for (const uKey of keysToTombstone) {
+    let keyOk = false;
+    for (let i = 0; i < attempts; i++) {
+      const res = await pgQueryParamsDetailed(
+        `INSERT INTO agritech_datauser_store (username, account_json, is_deleted, updated_at)
+         VALUES ($1, '{}', TRUE, $2)
+         ON CONFLICT (username) DO UPDATE SET
+           account_json = '{}',
+           is_deleted = TRUE,
+           updated_at = EXCLUDED.updated_at
+         WHERE agritech_datauser_store.updated_at <= EXCLUDED.updated_at`,
+        [uKey, deletedAtMs]
+      );
+      if (res.ok) {
+        keyOk = true;
+        break;
+      }
+      if (i < attempts - 1) {
+        await new Promise((r) => setTimeout(r, 150 * (i + 1)));
+      }
+    }
+    if (!keyOk) allOk = false;
+  }
+  return allOk;
+}
+
+let isFlushingPendingAccountSync = false;
+async function flushPendingAccountCloudSync(): Promise<void> {
+  if (isFlushingPendingAccountSync) return;
+  const queue = loadPendingAccountSyncQueue();
+  const entries = Object.values(queue);
+  if (entries.length === 0) return;
+  isFlushingPendingAccountSync = true;
+  try {
+    for (const item of entries) {
+      if (item.action === 'upsert' && item.account) {
+        const ok = await persistAccountUpsertToCloudSqlWithRetry(item.account, 2);
+        if (ok) {
+          clearPendingAccountSync(item.username, item.ts);
+        }
+      } else if (item.action === 'delete') {
+        const ok = await persistAccountDeleteToCloudSqlWithRetry(item.username, item.ts, 2);
+        if (ok) {
+          clearPendingAccountSync(item.username, item.ts);
+        }
+      }
+    }
+  } finally {
+    isFlushingPendingAccountSync = false;
+  }
+}
+
+async function upsertAccountToSharedStores(account: DataUserAccount): Promise<boolean> {
+  const cleanU = stripAccents(cleanAuthString(account.username))
+    .replace(/^@+/, '')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+  if (!cleanU) return false;
+  const nowMs = Math.max(Date.now(), Number(account.updated_at || 0));
+  const accountToPersist: DataUserAccount = {
+    ...account,
+    username: cleanU,
+    updated_at: nowMs,
+    ...(account.subscription_updated_at
+      ? { subscription_updated_at: Number(account.subscription_updated_at) }
+      : {}),
+  };
+
+  // 1. Write synchronously (awaited + retried) to shared Cloud SQL; queue for auto-retry if unavailable
+  const cloudSqlOk = await persistAccountUpsertToCloudSqlWithRetry(accountToPersist, 3);
+  if (cloudSqlOk) {
+    clearPendingAccountSync(cleanU, nowMs);
+  } else {
+    enqueuePendingAccountSync({
+      action: 'upsert',
+      username: cleanU,
+      account: accountToPersist,
+      ts: nowMs,
+    });
+  }
+
+  // 2. Publish to real-time Cloud Sync Stream (secondary cross-origin accelerator)
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 3500);
   try {
@@ -1471,29 +1757,31 @@ async function upsertAccountToSharedStores(account: DataUserAccount): Promise<vo
   } catch {} finally {
     clearTimeout(timer);
   }
+
+  return cloudSqlOk;
 }
 
-async function deleteAccountFromSharedStores(username: string): Promise<void> {
+async function deleteAccountFromSharedStores(
+  username: string,
+  deletedAtMs = Date.now()
+): Promise<boolean> {
   const cleanU = cleanAuthString(username).replace(/^@+/, '').toLowerCase();
   const strippedU = stripAccents(cleanU).replace(/\s+/g, '');
-  if (!cleanU || cleanU === 'admin') return;
-  const nowMs = Date.now();
-  const keysToTombstone = Array.from(new Set([cleanU, strippedU].filter((u) => u && u !== 'admin')));
+  if (!cleanU || cleanU === 'admin') return false;
 
-  // Await parameterized Cloud SQL persistence so deletion is durable immediately without re-publishing
-  await Promise.allSettled(
-    keysToTombstone.flatMap((uKey) => [
-      pgQueryParams(
-        `INSERT INTO agritech_datauser_store (username, account_json, is_deleted, updated_at)
-         VALUES ($1, '{}', TRUE, $2)
-         ON CONFLICT (username) DO UPDATE SET
-           account_json = '{}',
-           is_deleted = TRUE,
-           updated_at = EXCLUDED.updated_at`,
-        [uKey, nowMs]
-      ),
-    ])
-  );
+  const cloudSqlOk = await persistAccountDeleteToCloudSqlWithRetry(cleanU, deletedAtMs, 3);
+  if (cloudSqlOk) {
+    clearPendingAccountSync(cleanU, deletedAtMs);
+    if (strippedU && strippedU !== cleanU) {
+      clearPendingAccountSync(strippedU, deletedAtMs);
+    }
+  } else {
+    enqueuePendingAccountSync({
+      action: 'delete',
+      username: strippedU || cleanU,
+      ts: deletedAtMs,
+    });
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 3500);
@@ -1504,13 +1792,15 @@ async function deleteAccountFromSharedStores(username: string): Promise<void> {
       body: JSON.stringify({
         action: 'delete',
         username: cleanU,
-        ts: nowMs,
+        ts: deletedAtMs,
       }),
       signal: controller.signal,
     });
   } catch {} finally {
     clearTimeout(timer);
   }
+
+  return cloudSqlOk;
 }
 
 function isPeerReplicatedRequest(req?: Request): boolean {
@@ -1574,6 +1864,7 @@ async function replicateAccountUpsertToPeers(
     'X-Auth-Role': 'admin',
     'X-Auth-Username': 'admin',
     'X-Peer-Replicated': '1',
+    'X-Peer-Secret': PEER_SYNC_SECRET,
   };
   if (typeof req?.headers?.authorization === 'string' && req.headers.authorization.trim()) {
     headers.Authorization = req.headers.authorization;
@@ -1602,8 +1893,12 @@ async function replicateAccountUpsertToPeers(
   );
 }
 
-async function replicateAccountDeleteToPeers(username: string, req?: Request): Promise<void> {
-  await deleteAccountFromSharedStores(username);
+async function replicateAccountDeleteToPeers(
+  username: string,
+  req?: Request,
+  deletedAtMs = Date.now()
+): Promise<void> {
+  await deleteAccountFromSharedStores(username, deletedAtMs);
   if (isPeerReplicatedRequest(req)) return;
   const peers = getPeerOrigins(req);
   const headers: Record<string, string> = {
@@ -1611,6 +1906,7 @@ async function replicateAccountDeleteToPeers(username: string, req?: Request): P
     'X-Auth-Role': 'admin',
     'X-Auth-Username': 'admin',
     'X-Peer-Replicated': '1',
+    'X-Peer-Secret': PEER_SYNC_SECRET,
   };
   if (typeof req?.headers?.authorization === 'string' && req.headers.authorization.trim()) {
     headers.Authorization = req.headers.authorization;
@@ -1651,7 +1947,11 @@ async function pullAndMergeAccountsFromPeers(
   }
   lastPeerPullMs = now;
 
+  // Đẩy mọi thay đổi đang chờ (nếu trước đó Cloud SQL tạm mất kết nối) trước khi đọc lại
+  await flushPendingAccountCloudSync();
+
   const deletedSet = loadDeletedUsernamesServer();
+  const deletedMeta = loadDeletedUsersMetaServer();
   let deletedChanged = false;
   let { users } = loadDataUsers(true);
   const existingMap = new Map<string, DataUserAccount>();
@@ -1827,30 +2127,65 @@ async function pullAndMergeAccountsFromPeers(
   };
 
   const sqlRowMetaMap = new Map<string, { updatedAt: number; pay: number; subUpdatedAt: number }>();
+  const sqlDeletedMetaMap = new Map<string, number>();
+  let sqlQuerySucceeded = false;
 
   // 1. Pull from shared Cloud SQL database (agritech_datauser_store) — authoritative shared store
   try {
-    const dbRows = await pgQuery(
+    const dbRes = await pgQueryDetailed(
       `SELECT username, account_json, is_deleted, updated_at FROM agritech_datauser_store ORDER BY updated_at ASC;`
     );
-    for (const [u, accJson, isDel, rowUpdatedAt] of dbRows) {
+    if (dbRes.ok) {
+      sqlQuerySucceeded = true;
+    }
+    for (const [u, accJson, isDel, rowUpdatedAt] of dbRes.rows) {
       const cleanU = stripAccents(cleanAuthString(u)).replace(/^@+/, '').replace(/\s+/g, '').toLowerCase();
       if (!cleanU) continue;
+      const rTs = Number(rowUpdatedAt) || 0;
       if (isDel === 't' || isDel === 'true' || isDel === '1') {
         if (cleanU !== 'admin') {
-          deletedSet.add(cleanU);
-          deletedChanged = true;
-          if (existingMap.has(cleanU)) {
-            existingMap.delete(cleanU);
-            hasChanges = true;
+          sqlDeletedMetaMap.set(cleanU, Math.max(sqlDeletedMetaMap.get(cleanU) || 0, rTs));
+          const existingLocal = existingMap.get(cleanU);
+          const localTs = Math.max(
+            Number(existingLocal?.updated_at || 0),
+            Number(existingLocal?.subscription_updated_at || 0)
+          );
+          // Chỉ xóa bản ghi cục bộ khi tombstone trên Cloud SQL mới hơn hoặc bằng mốc thời gian của tài khoản hiện có
+          if (!existingLocal || rTs >= localTs || localTs === 0) {
+            if (!deletedSet.has(cleanU)) {
+              deletedSet.add(cleanU);
+              deletedChanged = true;
+            }
+            if ((deletedMeta[cleanU] || 0) < rTs) {
+              deletedMeta[cleanU] = rTs || Date.now();
+              deletedChanged = true;
+            }
+            if (existingMap.has(cleanU)) {
+              existingMap.delete(cleanU);
+              hasChanges = true;
+            }
           }
         }
       } else {
-        // Never resurrect an account already marked deleted in deletedSet
-        if (deletedSet.has(cleanU)) continue;
         try {
           const parsedAcc = JSON.parse(accJson);
-          const rTs = Number(rowUpdatedAt) || 0;
+          const accTs = Math.max(
+            rTs,
+            Number(parsedAcc?.updated_at || 0),
+            Number(parsedAcc?.subscription_updated_at || 0)
+          );
+          // Nếu tài khoản trên Cloud SQL có updated_at MỚI HƠN mốc xóa cũ (VD: Admin mới tạo lại hoặc container khác vừa khởi động lại từ snapshot cũ),
+          // tự động gỡ bỏ khỏi deletedSet để không bao giờ xóa nhầm tài khoản mới thêm!
+          if (deletedSet.has(cleanU)) {
+            const localDelTs = deletedMeta[cleanU] || LEGACY_TOMBSTONE_TS;
+            if (accTs > localDelTs) {
+              deletedSet.delete(cleanU);
+              delete deletedMeta[cleanU];
+              deletedChanged = true;
+            } else {
+              continue;
+            }
+          }
           sqlRowMetaMap.set(cleanU, {
             updatedAt: rTs,
             pay: Number(parsedAcc?.payment_amount ?? 0),
@@ -1916,15 +2251,44 @@ async function pullAndMergeAccountsFromPeers(
       for (const [streamU, entry] of latestStreamMap.entries()) {
         if (entry.action === 'delete') {
           if (streamU !== 'admin') {
-            deletedSet.add(streamU);
-            deletedChanged = true;
-            if (existingMap.has(streamU)) {
-              existingMap.delete(streamU);
-              hasChanges = true;
+            const existingLocal = existingMap.get(streamU);
+            const localTs = Math.max(
+              Number(existingLocal?.updated_at || 0),
+              Number(existingLocal?.subscription_updated_at || 0)
+            );
+            const sqlMeta = sqlRowMetaMap.get(streamU);
+            const sqlActiveTs = sqlMeta ? sqlMeta.updatedAt : 0;
+            if (entry.ts >= Math.max(localTs, sqlActiveTs)) {
+              if (!deletedSet.has(streamU)) {
+                deletedSet.add(streamU);
+                deletedChanged = true;
+              }
+              if ((deletedMeta[streamU] || 0) < entry.ts) {
+                deletedMeta[streamU] = entry.ts || Date.now();
+                deletedChanged = true;
+              }
+              if (existingMap.has(streamU)) {
+                existingMap.delete(streamU);
+                hasChanges = true;
+              }
             }
           }
         } else if (entry.action === 'upsert' && entry.account) {
-          if (deletedSet.has(streamU)) continue;
+          const incomingTs = Math.max(
+            Number(entry.account.updated_at || 0),
+            Number(entry.account.subscription_updated_at || 0),
+            entry.ts
+          );
+          if (deletedSet.has(streamU)) {
+            const localDelTs = deletedMeta[streamU] || LEGACY_TOMBSTONE_TS;
+            if (incomingTs > localDelTs) {
+              deletedSet.delete(streamU);
+              delete deletedMeta[streamU];
+              deletedChanged = true;
+            } else {
+              continue;
+            }
+          }
           const prevBeforeNtfy = existingMap.get(streamU);
           applyIncomingAccount(entry.account, {
             source: 'ntfy',
@@ -1947,6 +2311,7 @@ async function pullAndMergeAccountsFromPeers(
 
   if (deletedChanged) {
     saveDeletedUsernamesServer(deletedSet);
+    saveDeletedUsersMetaServer(deletedMeta);
   }
 
   if (hasChanges) {
@@ -1963,15 +2328,19 @@ async function pullAndMergeAccountsFromPeers(
     users = updatedUsers;
   }
 
-  // 3. Tự động chữa lành Cloud SQL nếu local hoặc ntfy có bản ghi MỚI HƠN (hoặc VIP mới hơn bản 0đ cũ trên Cloud SQL)
-  if (sqlRowMetaMap.size > 0) {
+  // 3. Tự động chữa lành Cloud SQL nếu local hoặc ntfy có bản ghi CHƯA LÊN CLOUD SQL hoặc MỚI HƠN
+  if (sqlQuerySucceeded) {
     const toHealInSql: DataUserAccount[] = [];
     for (const acc of users) {
       const k = cleanAuthString(acc.username).replace(/^@+/, '').toLowerCase();
       if (!k || deletedSet.has(k)) continue;
       const sqlMeta = sqlRowMetaMap.get(k);
+      const sqlDelTs = sqlDeletedMetaMap.get(k) || 0;
       const localTs = Math.max(Number(acc.updated_at || 0), Number(acc.subscription_updated_at || 0));
       const localPay = Number(acc.payment_amount ?? 0);
+      if (sqlDelTs > 0 && sqlDelTs >= localTs) {
+        continue;
+      }
       if (
         ntfyNewerUsernames.has(k) ||
         !sqlMeta ||
@@ -1981,42 +2350,43 @@ async function pullAndMergeAccountsFromPeers(
         toHealInSql.push(acc);
       }
     }
-    if (toHealInSql.length > 0) {
-      await Promise.allSettled(
-        toHealInSql.map((acc) => {
-          const cleanU = cleanAuthString(acc.username).replace(/^@+/, '').toLowerCase();
-          const accTs = Math.max(Number(acc.updated_at || 0), Number(acc.subscription_updated_at || 0), 1);
-          const accToSave: DataUserAccount = {
-            ...acc,
-            username: cleanU,
-            updated_at: accTs,
-            ...(acc.subscription_updated_at
-              ? { subscription_updated_at: Number(acc.subscription_updated_at) }
-              : { subscription_updated_at: accTs }),
-          };
-          return pgQueryParams(
-            `INSERT INTO agritech_datauser_store (username, account_json, is_deleted, updated_at)
-             VALUES ($1, $2, FALSE, $3)
-             ON CONFLICT (username) DO UPDATE SET
-               account_json = EXCLUDED.account_json,
-               is_deleted = FALSE,
-               updated_at = EXCLUDED.updated_at
-             WHERE agritech_datauser_store.is_deleted = FALSE
-               AND (
-                 agritech_datauser_store.updated_at < EXCLUDED.updated_at
-                 OR (
-                   agritech_datauser_store.updated_at = EXCLUDED.updated_at
-                   AND COALESCE((agritech_datauser_store.account_json::jsonb->>'updated_at')::bigint, 0) = 0
-                 )
-                 OR (
-                   COALESCE((agritech_datauser_store.account_json::jsonb->>'payment_amount')::int, 0) = 0
-                   AND COALESCE((EXCLUDED.account_json::jsonb->>'payment_amount')::int, 0) > 0
-                   AND COALESCE((agritech_datauser_store.account_json::jsonb->>'subscription_updated_at')::bigint, 0) = 0
-                 )
-               )`,
-            [cleanU, JSON.stringify(accToSave), accTs]
-          );
-        })
+    for (const acc of toHealInSql) {
+      const cleanU = cleanAuthString(acc.username).replace(/^@+/, '').toLowerCase();
+      const accTs = Math.max(Number(acc.updated_at || 0), Number(acc.subscription_updated_at || 0), 1);
+      const accToSave: DataUserAccount = {
+        ...acc,
+        username: cleanU,
+        updated_at: accTs,
+        ...(acc.subscription_updated_at
+          ? { subscription_updated_at: Number(acc.subscription_updated_at) }
+          : { subscription_updated_at: accTs }),
+      };
+      await pgQueryParamsDetailed(
+        `INSERT INTO agritech_datauser_store (username, account_json, is_deleted, updated_at)
+         VALUES ($1, $2, FALSE, $3)
+         ON CONFLICT (username) DO UPDATE SET
+           account_json = EXCLUDED.account_json,
+           is_deleted = FALSE,
+           updated_at = EXCLUDED.updated_at
+         WHERE (
+           agritech_datauser_store.is_deleted = FALSE
+           AND (
+             agritech_datauser_store.updated_at < EXCLUDED.updated_at
+             OR (
+               agritech_datauser_store.updated_at = EXCLUDED.updated_at
+               AND COALESCE((agritech_datauser_store.account_json::jsonb->>'updated_at')::bigint, 0) = 0
+             )
+             OR (
+               COALESCE((agritech_datauser_store.account_json::jsonb->>'payment_amount')::int, 0) = 0
+               AND COALESCE((EXCLUDED.account_json::jsonb->>'payment_amount')::int, 0) > 0
+               AND COALESCE((agritech_datauser_store.account_json::jsonb->>'subscription_updated_at')::bigint, 0) = 0
+             )
+           )
+         ) OR (
+           agritech_datauser_store.is_deleted = TRUE
+           AND agritech_datauser_store.updated_at < EXCLUDED.updated_at
+         )`,
+        [cleanU, JSON.stringify(accToSave), accTs]
       );
     }
   }
@@ -2040,6 +2410,7 @@ async function checkCloudSqlWatermarksAndBroadcast(force = false): Promise<strin
   const changedDomains: string[] = [];
 
   try {
+    await flushPendingAccountCloudSync();
     const rows = await pgQuery(
       `SELECT 'datauser' AS k, COALESCE(MAX(updated_at), 0)::text AS v, COUNT(*)::text AS c FROM agritech_datauser_store
        UNION ALL SELECT 'uploaded_exams', COALESCE(MAX(updated_at), 0)::text, COUNT(*)::text FROM agritech_uploaded_exams_store
@@ -2141,59 +2512,60 @@ async function runFullTwoWayCloudSync(): Promise<{
 }> {
   await ensureSharedCloudSqlStore();
 
-  // 1. Tài khoản người dùng (ưu tiên đồng bộ cả danh sách xóa tombstones 2 chiều)
-  const localDeletedUsers = loadDeletedUsernamesServer();
-  for (const delU of Array.from(localDeletedUsers)) {
-    if (!delU || delU === 'admin') continue;
-    await pgQueryParams(
-      `INSERT INTO agritech_datauser_store (username, account_json, is_deleted, updated_at)
-       VALUES ($1, '{}', TRUE, $2)
-       ON CONFLICT (username) DO NOTHING`,
-      [delU, Date.now()]
-    );
-  }
+  // 1. Tài khoản người dùng (ưu tiên đồng bộ 2 chiều theo mốc thời gian thực, tránh mở hàng chục kết nối dư thừa khi khởi động)
+  await flushPendingAccountCloudSync();
   await pullAndMergeAccountsFromPeers(undefined, true);
   const { users } = loadDataUsers(true);
   const deletedUsers = loadDeletedUsernamesServer();
-  for (const acc of users) {
-    const cleanU = cleanAuthString(acc.username).replace(/^@+/, '').toLowerCase();
-    if (!cleanU || deletedUsers.has(cleanU)) continue;
-    const accTs = Math.max(Number(acc.updated_at || 0), Number(acc.subscription_updated_at || 0), 1);
-    const accToSync: DataUserAccount = {
-      ...acc,
-      username: cleanU,
-      updated_at: accTs,
-      ...(acc.subscription_updated_at
-        ? { subscription_updated_at: Number(acc.subscription_updated_at) }
-        : { subscription_updated_at: accTs }),
-    };
-    await Promise.allSettled([
-      pgQueryParams(
-        `INSERT INTO agritech_datauser_store (username, account_json, is_deleted, updated_at)
-         VALUES ($1, $2, FALSE, $3)
-         ON CONFLICT (username) DO UPDATE SET
-           account_json = EXCLUDED.account_json,
-           is_deleted = FALSE,
-           updated_at = EXCLUDED.updated_at
-         WHERE agritech_datauser_store.is_deleted = FALSE
-           AND (
-             agritech_datauser_store.updated_at < EXCLUDED.updated_at
-             OR (
-               agritech_datauser_store.updated_at = EXCLUDED.updated_at
-               AND COALESCE((agritech_datauser_store.account_json::jsonb->>'updated_at')::bigint, 0) = 0
-             )
-             OR (
-               COALESCE((agritech_datauser_store.account_json::jsonb->>'payment_amount')::int, 0) = 0
-               AND COALESCE((EXCLUDED.account_json::jsonb->>'payment_amount')::int, 0) > 0
-               AND COALESCE((agritech_datauser_store.account_json::jsonb->>'subscription_updated_at')::bigint, 0) = 0
-             )
-           )`,
-        [cleanU, JSON.stringify(accToSync), accTs]
-      ),
-    ]);
+  const deletedMeta = loadDeletedUsersMetaServer();
+  const existingSqlRows = await pgQueryDetailed(
+    `SELECT username, is_deleted, updated_at FROM agritech_datauser_store;`
+  );
+  if (existingSqlRows.ok) {
+    const sqlStateMap = new Map<string, { isDeleted: boolean; updatedAt: number }>();
+    for (const [u, isDel, upd] of existingSqlRows.rows) {
+      const k = stripAccents(cleanAuthString(u)).replace(/^@+/, '').replace(/\s+/g, '').toLowerCase();
+      if (!k) continue;
+      sqlStateMap.set(k, {
+        isDeleted: isDel === 't' || isDel === 'true' || isDel === '1',
+        updatedAt: Number(upd) || 0,
+      });
+    }
+    for (const delU of Array.from(deletedUsers)) {
+      if (!delU || delU === 'admin') continue;
+      if (!sqlStateMap.has(delU)) {
+        const delTs = deletedMeta[delU] || LEGACY_TOMBSTONE_TS;
+        await pgQueryParamsDetailed(
+          `INSERT INTO agritech_datauser_store (username, account_json, is_deleted, updated_at)
+           VALUES ($1, '{}', TRUE, $2)
+           ON CONFLICT (username) DO NOTHING`,
+          [delU, delTs]
+        );
+      }
+    }
+    for (const acc of users) {
+      const cleanU = cleanAuthString(acc.username).replace(/^@+/, '').toLowerCase();
+      if (!cleanU || deletedUsers.has(cleanU)) continue;
+      const accTs = Math.max(Number(acc.updated_at || 0), Number(acc.subscription_updated_at || 0), 1);
+      const existingSql = sqlStateMap.get(cleanU);
+      if (existingSql) {
+        if (existingSql.isDeleted && existingSql.updatedAt >= accTs) continue;
+        if (!existingSql.isDeleted && existingSql.updatedAt >= accTs) continue;
+      }
+      const accToSync: DataUserAccount = {
+        ...acc,
+        username: cleanU,
+        updated_at: accTs,
+        ...(acc.subscription_updated_at
+          ? { subscription_updated_at: Number(acc.subscription_updated_at) }
+          : { subscription_updated_at: accTs }),
+      };
+      await persistAccountUpsertToCloudSqlWithRetry(accToSync, 2);
+    }
   }
   persistDataUsersToFile(users);
   saveDeletedUsernamesServer(deletedUsers);
+  saveDeletedUsersMetaServer(deletedMeta);
 
   // 2. Tài liệu / Đề thi tải lên (đồng bộ 2 chiều + ghi lại data/uploaded_exams.json & data/deleted_uploaded_exams.json)
   await pullAndMergeUploadedExamsFromCloudSql(true);
@@ -6687,6 +7059,13 @@ app.post('/api/submissions', async (req: Request, res: Response) => {
   let teacherName = String(body.teacherName || '').trim();
 
   if (!teacherUsername) {
+    const verifiedSubmitterFirst = getVerifiedAuthIdentity(req);
+    if (verifiedSubmitterFirst?.isTeacherOrAdmin && verifiedSubmitterFirst.normalizedUsername) {
+      teacherUsername = verifiedSubmitterFirst.normalizedUsername;
+    }
+  }
+
+  if (!teacherUsername) {
     let assignedRecord =
       (rawExamId &&
         (sharedAssignmentsMap.get(rawExamId) ||
@@ -7868,7 +8247,7 @@ app.get('/api/auth/users', async (req: Request, res: Response) => {
 // 9. GET /api/auth/datauser - Toàn bộ dữ liệu tài khoản trong tệp datauser (chỉ phục vụ Bảng Quản Trị Người Dùng của Admin)
 app.get('/api/auth/datauser', async (req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-  if (!isRequestAdmin(req)) {
+  if (!isVerifiedAdminRequest(req)) {
     return res.status(403).json({
       success: false,
       message: 'Chỉ Quản trị viên (Admin) mới có quyền truy cập dữ liệu quản trị tài khoản!',
@@ -7906,7 +8285,7 @@ app.get('/api/auth/datauser', async (req: Request, res: Response) => {
 
 // 10. POST /api/auth/datauser - Thêm mới hoặc cập nhật tài khoản vào tệp datauser (chỉ Admin thực hiện)
 app.post('/api/auth/datauser', async (req: Request, res: Response) => {
-  if (!isRequestAdmin(req)) {
+  if (!isVerifiedAdminRequest(req)) {
     return res.status(403).json({
       success: false,
       message: 'Chỉ Quản trị viên (Admin) mới có quyền thêm hoặc cập nhật tài khoản!',
@@ -8128,13 +8507,24 @@ app.post('/api/auth/datauser', async (req: Request, res: Response) => {
   }
 
   const deletedSet = loadDeletedUsernamesServer();
+  const strippedCleanU = stripAccents(cleanU).replace(/\s+/g, '');
   deletedSet.delete(cleanU);
+  if (strippedCleanU) deletedSet.delete(strippedCleanU);
+  if (cleanOrigU && cleanOrigU !== cleanU && cleanOrigU !== 'admin') {
+    deletedSet.add(cleanOrigU);
+    recordDeletedUsernameMetaServer([cleanOrigU], nowTs);
+  }
   saveDeletedUsernamesServer(deletedSet);
+  clearDeletedUsernameMetaServer([cleanU, strippedCleanU]);
 
   persistDataUsersToFile(updatedList);
+  let cloudSqlSynced = false;
   try {
-    await upsertAccountToSharedStores(newAccount);
+    cloudSqlSynced = await upsertAccountToSharedStores(newAccount);
   } catch {}
+  if (cleanOrigU && cleanOrigU !== cleanU && cleanOrigU !== 'admin') {
+    await deleteAccountFromSharedStores(cleanOrigU, nowTs).catch(() => {});
+  }
   replicateAccountUpsertToPeers(
     {
       ...newAccount,
@@ -8157,6 +8547,7 @@ app.post('/api/auth/datauser', async (req: Request, res: Response) => {
 
   res.status(201).json({
     success: true,
+    cloudSqlSynced,
     message: `Đã lưu tài khoản "${newAccount.username}" (${newAccount.fullName}) vào hệ thống thành công! Người dùng có thể đăng nhập ngay mà không cần xuất bản.`,
     data: newAccount,
     users: updatedList,
@@ -8166,7 +8557,7 @@ app.post('/api/auth/datauser', async (req: Request, res: Response) => {
 
 // 10b. POST /api/auth/sync-accounts - Đồng bộ danh sách tài khoản (chỉ Admin hoặc peer hợp lệ, không bao giờ ghi đè gói mới hơn bằng dữ liệu cũ)
 app.post('/api/auth/sync-accounts', async (req: Request, res: Response) => {
-  if (!isRequestAdmin(req) && !isPeerReplicatedRequest(req)) {
+  if (!isVerifiedAdminRequest(req)) {
     return res.status(403).json({
       success: false,
       message: 'Chỉ Quản trị viên (Admin) mới có quyền đồng bộ danh sách tài khoản!',
@@ -8329,6 +8720,7 @@ app.post('/api/auth/sync-accounts', async (req: Request, res: Response) => {
             'Content-Type': 'application/json',
             'X-Admin-Role': 'admin',
             'X-Peer-Replicated': '1',
+            'X-Peer-Secret': PEER_SYNC_SECRET,
           },
           body: JSON.stringify({ accounts: updatedList, peerReplicated: true }),
         }).catch(() => {});
@@ -8362,7 +8754,7 @@ app.delete('/api/auth/datauser/:username', async (req: Request, res: Response) =
     : '';
   const isSelfDelete = Boolean(target) && Boolean(tokenUser) && tokenUser === target;
 
-  if (!isRequestAdmin(req) && !isSelfDelete) {
+  if (!isVerifiedAdminRequest(req) && !isSelfDelete) {
     return res.status(403).json({
       success: false,
       message: 'Chỉ Quản trị viên (Admin) hoặc chính chủ tài khoản mới có quyền xóa tài khoản!',
@@ -8376,9 +8768,11 @@ app.delete('/api/auth/datauser/:username', async (req: Request, res: Response) =
     });
   }
 
+  const deletedAtMs = Date.now();
   const deletedSet = loadDeletedUsernamesServer();
   deletedSet.add(target);
   saveDeletedUsernamesServer(deletedSet);
+  recordDeletedUsernameMetaServer([target], deletedAtMs);
 
   const { users } = loadDataUsers(true);
   const updatedList = users.filter((u) => {
@@ -8388,7 +8782,7 @@ app.delete('/api/auth/datauser/:username', async (req: Request, res: Response) =
   });
 
   persistDataUsersToFile(updatedList);
-  await replicateAccountDeleteToPeers(target, req).catch(() => {});
+  await replicateAccountDeleteToPeers(target, req, deletedAtMs).catch(() => {});
 
   broadcastSSE('datauser_updated', {
     action: 'delete',
@@ -8437,17 +8831,19 @@ app.post('/api/auth/delete-accounts', async (req: Request, res: Response) => {
   const isSingleSelfDelete =
     targets.length === 1 && Boolean(tokenUser) && tokenUser === targets[0];
 
-  if (!isRequestAdmin(req) && !isSingleSelfDelete) {
+  if (!isVerifiedAdminRequest(req) && !isSingleSelfDelete) {
     return res.status(403).json({
       success: false,
       message: 'Chỉ Quản trị viên (Admin) mới có quyền xóa các tài khoản người dùng!',
     });
   }
 
+  const deletedAtMs = Date.now();
   const targetSet = new Set(targets);
   const deletedSet = loadDeletedUsernamesServer();
   targets.forEach((t) => deletedSet.add(t));
   saveDeletedUsernamesServer(deletedSet);
+  recordDeletedUsernameMetaServer(targets, deletedAtMs);
 
   const { users } = loadDataUsers(true);
   const updatedList = users.filter((u) => {
@@ -8458,7 +8854,7 @@ app.post('/api/auth/delete-accounts', async (req: Request, res: Response) => {
 
   persistDataUsersToFile(updatedList);
   await Promise.all(
-    targets.map((t) => replicateAccountDeleteToPeers(t, req).catch(() => {}))
+    targets.map((t) => replicateAccountDeleteToPeers(t, req, deletedAtMs).catch(() => {}))
   );
 
   broadcastSSE('datauser_updated', {
@@ -8489,7 +8885,7 @@ app.post('/api/auth/change-password', async (req: Request, res: Response) => {
     });
   }
 
-  const canSkipOldPassword = Boolean(skipOldPasswordCheck) && isRequestAdmin(req);
+  const canSkipOldPassword = Boolean(skipOldPasswordCheck) && isVerifiedAdminRequest(req);
   const cleanU = cleanAuthString(username).replace(/^@+/, '');
   const cleanULower = cleanU.toLowerCase();
   const strippedU = stripAccents(username).replace(/^@+/, '');
