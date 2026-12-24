@@ -1972,37 +1972,61 @@ export const authService = {
               }
             } catch {}
 
-            // Đồng bộ ngược dữ liệu chính thức từ máy chủ về cache cục bộ để loại bỏ hoàn toàn bản ghi cũ
+            // Đồng bộ ngược dữ liệu chính thức từ máy chủ về cache cục bộ để loại bỏ hoàn toàn bản ghi cũ và tài khoản đã xóa
             try {
               const localCache = this.getCustomAccounts();
               if (localCache.length > 0) {
+                const nowSyncMs = Date.now();
                 const serverByKey = new Map<string, any>();
                 data.users.forEach((u: any) => {
-                  const k = cleanString(u?.username || '').replace(/^@+/, '').toLowerCase();
+                  const k = removeVietnameseTones(cleanString(u?.username || ''))
+                    .replace(/^@+/, '')
+                    .replace(/\s+/g, '')
+                    .toLowerCase();
                   if (k) serverByKey.set(k, u);
                 });
-                const refreshedCache = localCache.map((localItem) => {
-                  const k = cleanString(localItem.username).replace(/^@+/, '').toLowerCase();
-                  const srv = serverByKey.get(k);
-                  if (!srv) return localItem;
-                  const srvTs = Math.max(Number(srv.subscription_updated_at || 0), Number(srv.updated_at || 0));
-                  const locTs = Number(localItem.subscription_updated_at || 0);
-                  if (locTs > srvTs) return localItem;
-                  return {
-                    ...localItem,
-                    role: srv.role || localItem.role,
-                    fullName: srv.fullName || localItem.fullName,
-                    className: srv.className || localItem.className,
-                    is_active: srv.is_active !== false,
-                    payment_amount: srv.payment_amount ?? localItem.payment_amount,
-                    start_date: srv.start_date || localItem.start_date,
-                    expires_at: srv.expires_at || localItem.expires_at,
-                    ...(srv.updated_at ? { updated_at: srv.updated_at } : {}),
-                    ...(srv.subscription_updated_at
-                      ? { subscription_updated_at: srv.subscription_updated_at }
-                      : {}),
-                  };
-                });
+                const refreshedCache = localCache
+                  .filter((localItem) => {
+                    const k = removeVietnameseTones(cleanString(localItem.username))
+                      .replace(/^@+/, '')
+                      .replace(/\s+/g, '')
+                      .toLowerCase();
+                    if (!k) return false;
+                    if (serverByKey.has(k)) return true;
+                    const locTs = Math.max(
+                      Number(localItem.updated_at || 0),
+                      Number(localItem.subscription_updated_at || 0)
+                    );
+                    return locTs > 0 && nowSyncMs - locTs < 15000;
+                  })
+                  .map((localItem) => {
+                    const k = removeVietnameseTones(cleanString(localItem.username))
+                      .replace(/^@+/, '')
+                      .replace(/\s+/g, '')
+                      .toLowerCase();
+                    const srv = serverByKey.get(k);
+                    if (!srv) return localItem;
+                    const srvTs = Math.max(
+                      Number(srv.subscription_updated_at || 0),
+                      Number(srv.updated_at || 0)
+                    );
+                    const locTs = Number(localItem.subscription_updated_at || 0);
+                    if (locTs > srvTs) return localItem;
+                    return {
+                      ...localItem,
+                      role: srv.role || localItem.role,
+                      fullName: srv.fullName || localItem.fullName,
+                      className: srv.className || localItem.className,
+                      is_active: srv.is_active !== false,
+                      payment_amount: srv.payment_amount ?? localItem.payment_amount,
+                      start_date: srv.start_date || localItem.start_date,
+                      expires_at: srv.expires_at || localItem.expires_at,
+                      ...(srv.updated_at ? { updated_at: srv.updated_at } : {}),
+                      ...(srv.subscription_updated_at
+                        ? { subscription_updated_at: srv.subscription_updated_at }
+                        : {}),
+                    };
+                  });
                 inMemoryCustomAccounts = refreshedCache;
                 const encoded = refreshedCache.map((item) => ({
                   ...item,

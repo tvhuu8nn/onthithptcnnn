@@ -975,29 +975,48 @@ function loadDataUsers(force = false): { users: DataUserAccount[]; filePath: str
         rootParsed = parseDataUserContent(rawRoot, rootDataUserFile);
       }
 
+      const isAccountDeleted = (username?: string): boolean => {
+        const key = cleanAuthString(username).replace(/^@+/, '').toLowerCase();
+        if (!key) return false;
+        const stripped = stripAccents(key).replace(/\s+/g, '');
+        return deletedSet.has(key) || (Boolean(stripped) && deletedSet.has(stripped));
+      };
+
       const primaryKeys = new Set(
-        primaryParsed.map((a) => cleanAuthString(a.username).replace(/^@+/, '').toLowerCase())
+        primaryParsed
+          .map((a) => cleanAuthString(a.username).replace(/^@+/, '').toLowerCase())
+          .filter(Boolean)
       );
 
       // Merge accounts: in-memory runtime cachedDataUsers & /tmp store take priority so workspace syncs never wipe out newly added users
       const mergedMap = new Map<string, DataUserAccount>();
-      let needsSyncWrite = false;
+      let needsSyncWrite = !fs.existsSync(rootDataUserFile) || !fs.existsSync(activeDataUserFile) || !fs.existsSync(TMP_DATAUSER_FILE);
+
+      if (
+        tmpParsed.some((a) => isAccountDeleted(a.username)) ||
+        primaryParsed.some((a) => isAccountDeleted(a.username)) ||
+        rootParsed.some((a) => isAccountDeleted(a.username))
+      ) {
+        needsSyncWrite = true;
+      }
 
       if (hasInitializedDataUsers && cachedDataUsers.length > 0) {
         for (const acc of cachedDataUsers) {
           const key = cleanAuthString(acc.username).replace(/^@+/, '').toLowerCase();
-          if (key && !deletedSet.has(key)) {
+          if (key && !isAccountDeleted(acc.username)) {
             mergedMap.set(key, acc);
             if (!primaryKeys.has(key)) {
               needsSyncWrite = true;
             }
+          } else if (key) {
+            needsSyncWrite = true;
           }
         }
       }
 
       for (const acc of tmpParsed) {
         const key = cleanAuthString(acc.username).replace(/^@+/, '').toLowerCase();
-        if (!key || deletedSet.has(key)) continue;
+        if (!key || isAccountDeleted(acc.username)) continue;
         const existing = mergedMap.get(key);
         if (!existing) {
           mergedMap.set(key, acc);
@@ -1015,7 +1034,7 @@ function loadDataUsers(force = false): { users: DataUserAccount[]; filePath: str
 
       for (const acc of primaryParsed) {
         const key = cleanAuthString(acc.username).replace(/^@+/, '').toLowerCase();
-        if (!key || deletedSet.has(key)) continue;
+        if (!key || isAccountDeleted(acc.username)) continue;
         const existing = mergedMap.get(key);
         if (!existing) {
           mergedMap.set(key, acc);
@@ -1030,7 +1049,7 @@ function loadDataUsers(force = false): { users: DataUserAccount[]; filePath: str
 
       for (const acc of rootParsed) {
         const key = cleanAuthString(acc.username).replace(/^@+/, '').toLowerCase();
-        if (key && !deletedSet.has(key) && !mergedMap.has(key)) {
+        if (key && !isAccountDeleted(acc.username) && !mergedMap.has(key)) {
           mergedMap.set(key, acc);
           needsSyncWrite = true;
         }
@@ -1038,16 +1057,19 @@ function loadDataUsers(force = false): { users: DataUserAccount[]; filePath: str
 
       for (const defAcc of DEFAULT_DATAUSER_ACCOUNTS) {
         const key = cleanAuthString(defAcc.username).replace(/^@+/, '').toLowerCase();
-        if (key && !deletedSet.has(key) && !mergedMap.has(key)) {
+        if (key && !isAccountDeleted(defAcc.username) && !mergedMap.has(key)) {
           mergedMap.set(key, defAcc);
           needsSyncWrite = true;
         }
       }
 
       const mergedList = Array.from(mergedMap.values());
+      if (primaryParsed.length !== mergedList.length || rootParsed.length !== mergedList.length) {
+        needsSyncWrite = true;
+      }
       if (mergedList.length > 0) {
         cachedDataUsers = mergedList;
-        if (needsSyncWrite || !fs.existsSync(activeDataUserFile) || !fs.existsSync(TMP_DATAUSER_FILE)) {
+        if (needsSyncWrite) {
           persistDataUsersToFile(cachedDataUsers);
         }
       } else if (cachedDataUsers.length === 0) {
@@ -1650,7 +1672,8 @@ async function persistAccountUpsertToCloudSqlWithRetry(
 async function persistAccountDeleteToCloudSqlWithRetry(
   username: string,
   deletedAtMs = Date.now(),
-  attempts = 3
+  attempts = 3,
+  forceDelete = false
 ): Promise<boolean> {
   await ensureSharedCloudSqlStore();
   const cleanU = cleanAuthString(username).replace(/^@+/, '').toLowerCase();
@@ -1662,16 +1685,21 @@ async function persistAccountDeleteToCloudSqlWithRetry(
   for (const uKey of keysToTombstone) {
     let keyOk = false;
     for (let i = 0; i < attempts; i++) {
-      const res = await pgQueryParamsDetailed(
-        `INSERT INTO agritech_datauser_store (username, account_json, is_deleted, updated_at)
-         VALUES ($1, '{}', TRUE, $2)
-         ON CONFLICT (username) DO UPDATE SET
-           account_json = '{}',
-           is_deleted = TRUE,
-           updated_at = EXCLUDED.updated_at
-         WHERE agritech_datauser_store.updated_at <= EXCLUDED.updated_at`,
-        [uKey, deletedAtMs]
-      );
+      const sql = forceDelete
+        ? `INSERT INTO agritech_datauser_store (username, account_json, is_deleted, updated_at)
+           VALUES ($1, '{}', TRUE, $2)
+           ON CONFLICT (username) DO UPDATE SET
+             account_json = '{}',
+             is_deleted = TRUE,
+             updated_at = GREATEST(agritech_datauser_store.updated_at + 1, EXCLUDED.updated_at)`
+        : `INSERT INTO agritech_datauser_store (username, account_json, is_deleted, updated_at)
+           VALUES ($1, '{}', TRUE, $2)
+           ON CONFLICT (username) DO UPDATE SET
+             account_json = '{}',
+             is_deleted = TRUE,
+             updated_at = EXCLUDED.updated_at
+           WHERE agritech_datauser_store.updated_at <= EXCLUDED.updated_at`;
+      const res = await pgQueryParamsDetailed(sql, [uKey, deletedAtMs]);
       if (res.ok) {
         keyOk = true;
         break;
@@ -1763,13 +1791,19 @@ async function upsertAccountToSharedStores(account: DataUserAccount): Promise<bo
 
 async function deleteAccountFromSharedStores(
   username: string,
-  deletedAtMs = Date.now()
+  deletedAtMs = Date.now(),
+  forceDelete = false
 ): Promise<boolean> {
   const cleanU = cleanAuthString(username).replace(/^@+/, '').toLowerCase();
   const strippedU = stripAccents(cleanU).replace(/\s+/g, '');
   if (!cleanU || cleanU === 'admin') return false;
 
-  const cloudSqlOk = await persistAccountDeleteToCloudSqlWithRetry(cleanU, deletedAtMs, 3);
+  const cloudSqlOk = await persistAccountDeleteToCloudSqlWithRetry(
+    cleanU,
+    deletedAtMs,
+    3,
+    forceDelete
+  );
   if (cloudSqlOk) {
     clearPendingAccountSync(cleanU, deletedAtMs);
     if (strippedU && strippedU !== cleanU) {
@@ -1896,9 +1930,10 @@ async function replicateAccountUpsertToPeers(
 async function replicateAccountDeleteToPeers(
   username: string,
   req?: Request,
-  deletedAtMs = Date.now()
+  deletedAtMs = Date.now(),
+  forceDelete = false
 ): Promise<void> {
-  await deleteAccountFromSharedStores(username, deletedAtMs);
+  await deleteAccountFromSharedStores(username, deletedAtMs, forceDelete);
   if (isPeerReplicatedRequest(req)) return;
   const peers = getPeerOrigins(req);
   const headers: Record<string, string> = {
@@ -1956,7 +1991,8 @@ async function pullAndMergeAccountsFromPeers(
   let { users } = loadDataUsers(true);
   const existingMap = new Map<string, DataUserAccount>();
   users.forEach((u) => {
-    existingMap.set(cleanAuthString(u.username).replace(/^@+/, '').toLowerCase(), u);
+    const k = stripAccents(cleanAuthString(u.username)).replace(/^@+/, '').replace(/\s+/g, '').toLowerCase();
+    if (k) existingMap.set(k, u);
   });
 
   let hasChanges = false;
@@ -2315,13 +2351,21 @@ async function pullAndMergeAccountsFromPeers(
   }
 
   if (hasChanges) {
+    const isDeletedKey = (rawU: string) => {
+      const k = cleanAuthString(rawU).replace(/^@+/, '').toLowerCase();
+      const sk = stripAccents(k).replace(/\s+/g, '');
+      return deletedSet.has(k) || (Boolean(sk) && deletedSet.has(sk));
+    };
     const updatedUsers = [
-      ...prepended.filter((a) => !deletedSet.has(cleanAuthString(a.username).toLowerCase())),
+      ...prepended.filter((a) => !isDeletedKey(a.username)),
       ...users
-        .filter((u) => !deletedSet.has(cleanAuthString(u.username).replace(/^@+/, '').toLowerCase()))
+        .filter((u) => !isDeletedKey(u.username))
         .map((u) => {
-          const k = cleanAuthString(u.username).replace(/^@+/, '').toLowerCase();
-          return existingMap.get(k) || u;
+          const sk = stripAccents(cleanAuthString(u.username))
+            .replace(/^@+/, '')
+            .replace(/\s+/g, '')
+            .toLowerCase();
+          return existingMap.get(sk) || u;
         }),
     ];
     persistDataUsersToFile(updatedUsers);
@@ -8768,21 +8812,36 @@ app.delete('/api/auth/datauser/:username', async (req: Request, res: Response) =
     });
   }
 
-  const deletedAtMs = Date.now();
+  const { users } = loadDataUsers(true);
+  let maxTargetTs = 0;
+  const updatedList = users.filter((u) => {
+    const uClean = cleanAuthString(u.username).replace(/^@+/, '').toLowerCase();
+    const uStripped = stripAccents(uClean).replace(/\s+/g, '');
+    const isMatch = uClean === target || uStripped === target;
+    if (isMatch) {
+      maxTargetTs = Math.max(
+        maxTargetTs,
+        Number(u.updated_at || 0),
+        Number(u.subscription_updated_at || 0)
+      );
+    }
+    return !isMatch;
+  });
+
+  const deletedAtMs = Math.max(Date.now(), maxTargetTs + 1);
   const deletedSet = loadDeletedUsernamesServer();
   deletedSet.add(target);
   saveDeletedUsernamesServer(deletedSet);
   recordDeletedUsernameMetaServer([target], deletedAtMs);
-
-  const { users } = loadDataUsers(true);
-  const updatedList = users.filter((u) => {
-    const uClean = cleanAuthString(u.username).replace(/^@+/, '').toLowerCase();
-    const uStripped = stripAccents(uClean).replace(/\s+/g, '');
-    return uClean !== target && uStripped !== target;
-  });
+  clearPendingAccountSync(target, deletedAtMs);
 
   persistDataUsersToFile(updatedList);
-  await replicateAccountDeleteToPeers(target, req, deletedAtMs).catch(() => {});
+  await replicateAccountDeleteToPeers(
+    target,
+    req,
+    deletedAtMs,
+    !isPeerReplicatedRequest(req)
+  ).catch(() => {});
 
   broadcastSSE('datauser_updated', {
     action: 'delete',
@@ -8838,23 +8897,36 @@ app.post('/api/auth/delete-accounts', async (req: Request, res: Response) => {
     });
   }
 
-  const deletedAtMs = Date.now();
   const targetSet = new Set(targets);
+  const { users } = loadDataUsers(true);
+  let maxTargetTs = 0;
+  const updatedList = users.filter((u) => {
+    const uClean = cleanAuthString(u.username).replace(/^@+/, '').toLowerCase();
+    const uStripped = stripAccents(uClean).replace(/\s+/g, '');
+    const isMatch = targetSet.has(uClean) || targetSet.has(uStripped);
+    if (isMatch) {
+      maxTargetTs = Math.max(
+        maxTargetTs,
+        Number(u.updated_at || 0),
+        Number(u.subscription_updated_at || 0)
+      );
+    }
+    return !isMatch;
+  });
+
+  const deletedAtMs = Math.max(Date.now(), maxTargetTs + 1);
   const deletedSet = loadDeletedUsernamesServer();
   targets.forEach((t) => deletedSet.add(t));
   saveDeletedUsernamesServer(deletedSet);
   recordDeletedUsernameMetaServer(targets, deletedAtMs);
-
-  const { users } = loadDataUsers(true);
-  const updatedList = users.filter((u) => {
-    const uClean = cleanAuthString(u.username).replace(/^@+/, '').toLowerCase();
-    const uStripped = stripAccents(uClean).replace(/\s+/g, '');
-    return !targetSet.has(uClean) && !targetSet.has(uStripped);
-  });
+  targets.forEach((t) => clearPendingAccountSync(t, deletedAtMs));
 
   persistDataUsersToFile(updatedList);
+  const isExplicitAdminDelete = !isPeerReplicatedRequest(req);
   await Promise.all(
-    targets.map((t) => replicateAccountDeleteToPeers(t, req, deletedAtMs).catch(() => {}))
+    targets.map((t) =>
+      replicateAccountDeleteToPeers(t, req, deletedAtMs, isExplicitAdminDelete).catch(() => {})
+    )
   );
 
   broadcastSSE('datauser_updated', {
