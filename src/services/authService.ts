@@ -1712,35 +1712,60 @@ export const authService = {
    * Save auth session to localStorage, sessionStorage, and memory so it works across all mobile/desktop browsers
    */
   saveSession(user: AuthUser, token: string): void {
-    inMemoryCurrentUser = user;
+    const syncedUser: AuthUser = token && user.token !== token ? { ...user, token } : user;
+    inMemoryCurrentUser = syncedUser;
     inMemoryAuthToken = token;
     try {
-      localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(user));
+      localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(syncedUser));
       localStorage.setItem(STORAGE_KEY_TOKEN, token);
     } catch (e) {
       console.warn('localStorage saveSession fallback to sessionStorage/memory:', e);
     }
     try {
-      sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(user));
+      sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(syncedUser));
       sessionStorage.setItem(STORAGE_KEY_TOKEN, token);
     } catch {}
   },
 
   /**
-   * Get stored session token across all browser storage tiers
+   * Get stored session token across all browser storage tiers (prioritizing signed v2. tokens)
    */
   getToken(): string | null {
+    const candidates: Array<string | null | undefined> = [];
     try {
-      const token = localStorage.getItem(STORAGE_KEY_TOKEN);
-      if (token) return token;
+      candidates.push(localStorage.getItem(STORAGE_KEY_TOKEN));
     } catch {}
     try {
-      const sToken = sessionStorage.getItem(STORAGE_KEY_TOKEN);
-      if (sToken) return sToken;
+      candidates.push(sessionStorage.getItem(STORAGE_KEY_TOKEN));
     } catch {}
-    if (inMemoryAuthToken) return inMemoryAuthToken;
+    candidates.push(inMemoryAuthToken);
     const user = this.getCurrentUser();
-    return user?.token || null;
+    candidates.push(user?.token);
+
+    const validNonEmpty = candidates
+      .map((t) => (typeof t === 'string' ? t.trim() : ''))
+      .filter(Boolean);
+    const v2Token = validNonEmpty.find((t) => t.startsWith('v2.'));
+    return v2Token || validNonEmpty[0] || null;
+  },
+
+  /**
+   * Check whether current client session holds a non-expired signed v2. server token
+   */
+  hasValidServerToken(): boolean {
+    const token = this.getToken();
+    if (!token || !token.startsWith('v2.')) return false;
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    try {
+      const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = b64.padEnd(Math.ceil(b64.length / 4) * 4, '=');
+      const decoded = JSON.parse(atob(padded));
+      if (decoded?.exp && Date.now() > Number(decoded.exp)) return false;
+      return Boolean(decoded?.u);
+    } catch {
+      return false;
+    }
   },
 
   /**

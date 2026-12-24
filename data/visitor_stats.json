@@ -1,5 +1,5 @@
 {
-  "totalVisits": 68,
+  "totalVisits": 69,
   "uniqueVisitorIds": [
     "vis_1795346608331_ayxjh90",
     "vis_1796087919543_5n0tt14",
@@ -22,9 +22,10 @@
     "2026-12-10": 2,
     "2026-12-13": 2,
     "2026-12-17": 3,
-    "2026-12-19": 2
+    "2026-12-19": 2,
+    "2026-12-24": 1
   },
-  "hourlyVisitsDate": "2026-12-23",
+  "hourlyVisitsDate": "2026-12-24",
   "hourlyVisits": {},
   "tabViews": {
     "exams": 32,
@@ -40,10 +41,26 @@
     "official_exams": 1,
     "grade11": 3,
     "grade12": 1,
-    "home": 136,
+    "home": 137,
     "grade10": 7
   },
   "visitLogs": [
+    {
+      "id": "vlog_1798091245476_460",
+      "sessionId": "sess_1798091242353_d8it94",
+      "visitorId": "vis_1796087919543_5n0tt14",
+      "username": "admin",
+      "fullName": "Trần Văn Hữu",
+      "role": "admin",
+      "studentClass": "Tổ Công Nghệ Nông nghiệp",
+      "tab": "home",
+      "tabLabel": "Trang Chủ",
+      "action": "Nhấp vào link truy cập Web App",
+      "deviceType": "Máy tính (PC/Laptop)",
+      "browser": "Google Chrome",
+      "os": "Windows",
+      "timestamp": "2026-12-24T05:47:25.476Z"
+    },
     {
       "id": "vlog_1797656835994_720",
       "sessionId": "sess_1797656832054_257u82",

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { subscribeRealtimeEvent } from '../services/realtimeSyncService';
 import {
   Users,
@@ -102,6 +102,8 @@ export const SheetUserManagementView: React.FC<SheetUserManagementViewProps> = (
   const [resetPasswordInput, setResetPasswordInput] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
+  const [authErrorMessage, setAuthErrorMessage] = useState<string | null>(null);
+  const [loadErrorMessage, setLoadErrorMessage] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
   
   // Form state
@@ -122,34 +124,7 @@ export const SheetUserManagementView: React.FC<SheetUserManagementViewProps> = (
   const [showPassMap, setShowPassMap] = useState<Record<string, boolean>>({});
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
-  // Tải danh sách người dùng từ hệ thống khi mở trang + đồng bộ SSE thời gian thực + đồng hồ đếm ngược 1 giây
-  useEffect(() => {
-    loadUserDirectory();
-
-    const timer = setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
-
-    const unsubUsers = subscribeRealtimeEvent('datauser_updated', () => {
-      loadUserDirectory();
-    });
-    const unsubAll = subscribeRealtimeEvent('sync_all_updated', () => {
-      loadUserDirectory();
-    });
-
-    return () => {
-      clearInterval(timer);
-      unsubUsers();
-      unsubAll();
-    };
-  }, []);
-
-  const isDefaultSystemPassword = (pw?: string) => {
-    const clean = String(pw || '').trim().toLowerCase();
-    return clean === 'gv123' || clean === 'admin123' || clean === 'hs123' || clean === '123456';
-  };
-
-  const mapRawUsersToManaged = (rawList: any[]): ManagedUser[] => {
+  const mapRawUsersToManaged = useCallback((rawList: any[]): ManagedUser[] => {
     return rawList.map((u: any, idx: number) => {
       const mustChange = false;
 
@@ -184,32 +159,74 @@ export const SheetUserManagementView: React.FC<SheetUserManagementViewProps> = (
         aliases: u.aliases || [],
       };
     });
-  };
+  }, []);
 
-  const loadUserDirectory = async () => {
+  const loadUserDirectory = useCallback(async () => {
+    const activeUser = currentUser || authService.getCurrentUser();
+    const isAdminSession =
+      activeUser?.role === 'admin' || activeUser?.username?.toLowerCase() === 'admin';
+    if (!isAdminSession) {
+      setUsers([]);
+      setAuthErrorMessage(null);
+      setLoadErrorMessage(null);
+      return;
+    }
+
     setIsLoading(true);
+    setLoadErrorMessage(null);
     try {
       const data = await authService.fetchDataUserAccounts();
       if (data?.authError) {
-        setToastMessage({
-          type: 'error',
-          text:
-            data.errorMessage ||
-            'Phiên đăng nhập Quản trị viên đã hết hạn. Vui lòng đăng xuất và đăng nhập lại!',
-        });
+        const msg =
+          data.errorMessage ||
+          'Phiên đăng nhập Quản trị viên đã hết hạn hoặc chưa được máy chủ xác thực. Vui lòng đăng nhập lại tài khoản Admin!';
+        setAuthErrorMessage(msg);
+        setToastMessage({ type: 'error', text: msg });
         setUsers([]);
         return;
       }
-      if (data && Array.isArray(data.users) && data.users.length > 0) {
-        setUsers(mapRawUsersToManaged(data.users));
+      setAuthErrorMessage(null);
+      if (data && Array.isArray(data.users)) {
+        setUsers(data.users.length > 0 ? mapRawUsersToManaged(data.users) : []);
       } else {
-        setUsers([]);
+        setLoadErrorMessage('Không nhận được danh sách tài khoản từ máy chủ.');
       }
-    } catch (e) {
+    } catch (e: any) {
       console.warn('Error loading user directory:', e);
+      setLoadErrorMessage(e?.message || 'Không thể kết nối máy chủ để tải danh sách người dùng.');
     } finally {
       setIsLoading(false);
     }
+  }, [currentUser?.username, currentUser?.role, currentUser?.token, mapRawUsersToManaged]);
+
+  // Đồng hồ đếm ngược 1 giây cho hạn sử dụng tài khoản
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Tải danh sách người dùng khi mở trang, khi Admin đăng nhập/làm mới phiên, và đồng bộ SSE thời gian thực
+  useEffect(() => {
+    void loadUserDirectory();
+
+    const unsubUsers = subscribeRealtimeEvent('datauser_updated', () => {
+      void loadUserDirectory();
+    });
+    const unsubAll = subscribeRealtimeEvent('sync_all_updated', () => {
+      void loadUserDirectory();
+    });
+
+    return () => {
+      unsubUsers();
+      unsubAll();
+    };
+  }, [loadUserDirectory]);
+
+  const isDefaultSystemPassword = (pw?: string) => {
+    const clean = String(pw || '').trim().toLowerCase();
+    return clean === 'gv123' || clean === 'admin123' || clean === 'hs123' || clean === '123456';
   };
 
   const handleOpenAddModal = (initialRole: UserRole = 'teacher') => {
@@ -895,7 +912,9 @@ export const SheetUserManagementView: React.FC<SheetUserManagementViewProps> = (
     .filter((item) => item.sub.isCountdownWarning || item.sub.isExpired);
 
   // Guard: Only Admin can access User Management
-  if (currentUser?.role !== 'admin') {
+  const isCurrentAdmin =
+    currentUser?.role === 'admin' || currentUser?.username?.toLowerCase() === 'admin';
+  if (!isCurrentAdmin) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-20 text-center">
         <div className="bg-white p-8 sm:p-10 rounded-3xl border border-slate-200 shadow-sm space-y-4">
@@ -1066,6 +1085,62 @@ export const SheetUserManagementView: React.FC<SheetUserManagementViewProps> = (
           </div>
         </div>
       </div>
+
+      {/* Auth / Load Error Banner when Admin token needs refresh */}
+      {authErrorMessage && (
+        <div className="bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3 text-amber-950">
+            <ShieldAlert className="w-6 h-6 text-amber-700 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <div className="font-extrabold text-sm sm:text-base">
+                Phiên đăng nhập Quản trị viên cần xác thực lại để hiển thị danh sách người dùng
+              </div>
+              <p className="text-xs text-amber-900 leading-relaxed">
+                {authErrorMessage}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onOpenLogin && (
+              <button
+                type="button"
+                onClick={onOpenLogin}
+                className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <KeyRound className="w-4 h-4" />
+                <span>Đăng Nhập Lại Admin</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void loadUserDirectory()}
+              disabled={isLoading}
+              className="px-3.5 py-2 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              <span>Thử tải lại</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!authErrorMessage && loadErrorMessage && (
+        <div className="bg-rose-50 border border-rose-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-rose-900">
+          <div className="flex items-center gap-2.5">
+            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+            <span className="font-semibold">{loadErrorMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadUserDirectory()}
+            disabled={isLoading}
+            className="px-3 py-1.5 bg-white hover:bg-rose-100 text-rose-800 border border-rose-300 rounded-lg font-bold flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            <span>Tải lại</span>
+          </button>
+        </div>
+      )}
 
       {/* KPI Stats Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
@@ -1270,7 +1345,9 @@ export const SheetUserManagementView: React.FC<SheetUserManagementViewProps> = (
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
-            type="text"
+            type="search"
+            name="user_directory_search"
+            autoComplete="off"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Tìm theo họ tên, tên đăng nhập, email, lớp..."
@@ -1419,10 +1496,38 @@ export const SheetUserManagementView: React.FC<SheetUserManagementViewProps> = (
             <tbody className="divide-y divide-slate-100">
               {filteredUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-12 text-center text-slate-400">
-                    <Users className="w-8 h-8 mx-auto mb-2 opacity-40" />
-                    <p className="font-medium text-slate-600">Không tìm thấy tài khoản phù hợp</p>
-                    <p className="text-xs text-slate-400 mt-1">Hãy thử tìm từ khóa khác hoặc bấm "Làm mới"</p>
+                  <td colSpan={10} className="py-12 text-center text-slate-400 px-4">
+                    {isLoading ? (
+                      <>
+                        <RefreshCw className="w-8 h-8 mx-auto mb-2 text-emerald-600 animate-spin" />
+                        <p className="font-semibold text-slate-700">Đang tải danh sách người dùng...</p>
+                        <p className="text-xs text-slate-400 mt-1">Vui lòng chờ trong giây lát</p>
+                      </>
+                    ) : authErrorMessage ? (
+                      <div className="max-w-md mx-auto space-y-3">
+                        <ShieldAlert className="w-8 h-8 mx-auto text-amber-600" />
+                        <p className="font-bold text-slate-800">
+                          Chưa thể hiển thị danh sách do phiên đăng nhập cần xác thực lại
+                        </p>
+                        <p className="text-xs text-slate-500">{authErrorMessage}</p>
+                        {onOpenLogin && (
+                          <button
+                            type="button"
+                            onClick={onOpenLogin}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
+                          >
+                            <KeyRound className="w-3.5 h-3.5" />
+                            <span>Đăng Nhập Lại Admin</span>
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <>
+                        <Users className="w-8 h-8 mx-auto mb-2 opacity-40" />
+                        <p className="font-medium text-slate-600">Không tìm thấy tài khoản phù hợp</p>
+                        <p className="text-xs text-slate-400 mt-1">Hãy thử xóa bộ lọc tìm kiếm hoặc bấm &quot;Làm mới&quot;</p>
+                      </>
+                    )}
                   </td>
                 </tr>
               ) : (
