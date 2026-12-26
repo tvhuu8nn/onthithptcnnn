@@ -957,26 +957,15 @@ export const authService = {
       const lines = text.split('\n').filter((l) => l.trim().length > 0);
       const latestByUser = new Map<
         string,
-        { action: 'upsert' | 'delete'; account?: any; ts: number }
+        { action: 'upsert'; account: any; ts: number }
       >();
       for (const line of lines) {
         try {
           const evt = JSON.parse(line);
           if (evt?.event !== 'message' || !evt.message) continue;
           const payload = JSON.parse(evt.message);
-          const evtTs = Number(payload?.ts) || (Number(evt.time || 0) * 1000) || 0;
-          if (payload?.action === 'delete' && payload.username) {
-            const delU = removeVietnameseTones(cleanString(payload.username))
-              .replace(/^@+/, '')
-              .replace(/\s+/g, '')
-              .toLowerCase();
-            if (delU && delU !== 'admin') {
-              const prev = latestByUser.get(delU);
-              if (!prev || evtTs >= prev.ts) {
-                latestByUser.set(delU, { action: 'delete', ts: evtTs });
-              }
-            }
-          } else if (payload?.action === 'upsert' && payload.account?.username) {
+          const evtTs = Number(payload?.ts) || 0;
+          if (payload?.action === 'upsert' && payload.account?.username && evtTs > 0 && payload.sig) {
             const upU = removeVietnameseTones(cleanString(payload.account.username))
               .replace(/^@+/, '')
               .replace(/\s+/g, '')
@@ -1006,35 +995,7 @@ export const authService = {
           Number(existingLocal?.subscription_updated_at || 0),
           Number(existingLocal?.updated_at || 0)
         );
-        if (entry.action === 'delete') {
-          if (cleanU !== 'admin' && (!existingLocal || entry.ts >= localTs || localTs === 0)) {
-            localDeletedSet.add(cleanU);
-            deletedMeta[cleanU] = Math.max(deletedMeta[cleanU] || 0, entry.ts || Date.now());
-            const filtered = this.getCustomAccounts().filter(
-              (a) =>
-                removeVietnameseTones(cleanString(a.username))
-                  .replace(/^@+/, '')
-                  .replace(/\s+/g, '')
-                  .toLowerCase() !== cleanU
-            );
-            inMemoryCustomAccounts = filtered;
-            try {
-              const encoded = filtered.map((item) => ({
-                ...item,
-                password: encodeStoredSecret(String(item.password || '')),
-              }));
-              localStorage.setItem(STORAGE_KEY_CUSTOM_ACCOUNTS, JSON.stringify(encoded));
-              localStorage.setItem(
-                STORAGE_KEY_DELETED_ACCOUNTS,
-                JSON.stringify(Array.from(localDeletedSet))
-              );
-              localStorage.setItem(
-                STORAGE_KEY_DELETED_ACCOUNTS_META,
-                JSON.stringify(deletedMeta)
-              );
-            } catch {}
-          }
-        } else if (entry.action === 'upsert' && entry.account) {
+        if (entry.action === 'upsert' && entry.account) {
           const acc = entry.account;
           const incomingTs = Math.max(
             Number(acc.subscription_updated_at || 0),
@@ -2443,8 +2404,6 @@ export const authService = {
       console.warn('Failed to update local deleted list:', e);
     }
 
-    await this.pushAccountToCloudStream('delete', { username: cleanU }).catch(() => {});
-
     const peers = getCounterpartOrigins();
     await Promise.all(
       peers.map((peer) =>
@@ -2517,12 +2476,6 @@ export const authService = {
     } catch (e) {
       console.warn('Failed to update local deleted list for batch delete:', e);
     }
-
-    await Promise.all(
-      cleanTargets.map((u) =>
-        this.pushAccountToCloudStream('delete', { username: u }).catch(() => {})
-      )
-    );
 
     const peers = getCounterpartOrigins();
     await Promise.all(

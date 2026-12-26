@@ -1,67 +1,66 @@
 [
   {
-    "id": 1797652132316,
-    "username": "huynhminhthu",
+    "id": 1798275007542,
+    "username": "buivancanh",
     "password": "gv123",
     "role": "teacher",
-    "fullName": "Huỳnh Minh Thư",
-    "email": "huynhminhthu@truong.edu.vn",
+    "fullName": "Bùi Văn Cảnh",
+    "email": "buivancanh@truong.edu.vn",
     "className": "Tổ Công Nghệ Nông nghiệp",
     "must_change_password": false,
     "is_active": true,
-    "created_at": "2026-12-19T03:48:52.316Z",
-    "payment_amount": 0,
-    "start_date": "2026-12-17",
-    "expires_at": "2026-12-24",
+    "created_at": "2026-12-26T08:50:07.542Z",
+    "payment_amount": 200000,
+    "start_date": "2026-12-21",
+    "expires_at": "2027-12-21",
     "aliases": [
-      "huynhminhthu",
-      "huynh minh thu"
+      "buivancanh",
+      "bui van canh"
     ],
-    "updated_at": 1797652132351,
-    "subscription_updated_at": 1797652132350
+    "updated_at": 1798275004547,
+    "subscription_updated_at": 1798275004544
   },
   {
-    "id": 1797652196513,
-    "username": "thephuong",
+    "id": 1798275032390,
+    "username": "hothimai",
     "password": "gv123",
     "role": "teacher",
-    "fullName": "Thế Phương",
-    "email": "thephuong@truong.edu.vn",
+    "fullName": "Hồ Thị Mai",
+    "email": "hothimai@truong.edu.vn",
     "className": "Tổ Công Nghệ Nông nghiệp",
     "must_change_password": false,
     "is_active": true,
-    "created_at": "2026-12-19T03:49:56.513Z",
-    "payment_amount": 0,
+    "created_at": "2026-12-26T08:50:32.390Z",
+    "payment_amount": 200000,
+    "start_date": "2026-12-19",
+    "expires_at": "2027-12-19",
+    "aliases": [
+      "hothimai",
+      "ho thi mai"
+    ],
+    "updated_at": 1798275029394,
+    "subscription_updated_at": 1798275029393
+  },
+  {
+    "id": 1798274511762,
+    "username": "phamngan",
+    "password": "gv123",
+    "role": "teacher",
+    "fullName": "Phạm Ngân",
+    "email": "phamngan@truong.edu.vn",
+    "className": "Tổ Công Nghệ Nông nghiệp",
+    "must_change_password": false,
+    "is_active": true,
+    "created_at": "2026-12-26T08:41:51.762Z",
+    "payment_amount": 200000,
     "start_date": "2026-12-14",
-    "expires_at": "2026-12-21",
+    "expires_at": "2027-12-14",
     "aliases": [
-      "thephuong",
-      "the phuong"
+      "phamngan",
+      "pham ngan"
     ],
-    "updated_at": 1797652196557,
-    "subscription_updated_at": 1797652196556
-  },
-  {
-    "id": 1796782054536,
-    "username": "nttu",
-    "password": "gv123",
-    "role": "teacher",
-    "fullName": "Nguyễn Thanh Tú",
-    "email": "nguyenthanhtu@truong.edu.vn",
-    "className": "Tổ Công Nghệ Nông nghiệp",
-    "must_change_password": false,
-    "is_active": true,
-    "created_at": "2026-12-09T02:07:34.536Z",
-    "payment_amount": 0,
-    "start_date": "2026-12-09",
-    "expires_at": "2026-12-16",
-    "aliases": [
-      "nttu",
-      "nguyen thanh tu",
-      "nguyenthanhtu"
-    ],
-    "updated_at": 1797158196100,
-    "subscription_updated_at": 1797158196100
+    "updated_at": 1798274511798,
+    "subscription_updated_at": 1798274511796
   },
   {
     "id": 1796650323977,
@@ -172,49 +171,6 @@
     "subscription_updated_at": 1796480243411
   },
   {
-    "id": 1796700313187,
-    "username": "tnlam",
-    "password": "gv123",
-    "role": "teacher",
-    "fullName": "Trần Ngọc Lâm",
-    "email": "tranngoclam@truong.edu.vn",
-    "className": "Tổ Công Nghệ Nông nghiệp",
-    "must_change_password": false,
-    "is_active": true,
-    "created_at": "2026-12-08T03:25:13.187Z",
-    "payment_amount": 0,
-    "start_date": "2026-12-08",
-    "expires_at": "2026-12-15",
-    "aliases": [
-      "tnlam",
-      "tran ngoc lam",
-      "tranngoclam"
-    ],
-    "updated_at": 1796730013768,
-    "subscription_updated_at": 1796730013768
-  },
-  {
-    "id": 1796701837388,
-    "username": "nguyenhong",
-    "password": "gv123",
-    "role": "teacher",
-    "fullName": "Nguyễn Hồng",
-    "email": "nguyenhong@truong.edu.vn",
-    "className": "Tổ Công Nghệ Nông nghiệp",
-    "must_change_password": false,
-    "is_active": true,
-    "created_at": "2026-12-08T03:50:37.388Z",
-    "payment_amount": 0,
-    "start_date": "2026-12-08",
-    "expires_at": "2026-12-15",
-    "aliases": [
-      "nguyenhong",
-      "nguyen hong"
-    ],
-    "updated_at": 1796730013831,
-    "subscription_updated_at": 1796730013831
-  },
-  {
     "id": 1796713579522,
     "username": "kieuhanh",
     "password": "gv123",
@@ -234,28 +190,6 @@
     ],
     "updated_at": 1796730013866,
     "subscription_updated_at": 1796730013866
-  },
-  {
-    "id": 1796655845905,
-    "username": "lncuong",
-    "password": "gv123",
-    "role": "teacher",
-    "fullName": "Lý Nam Cường",
-    "email": "lynamcuong@truong.edu.vn",
-    "className": "Tổ Công Nghệ Nông nghiệp",
-    "must_change_password": false,
-    "is_active": true,
-    "created_at": "2026-12-07T15:04:05.905Z",
-    "payment_amount": 0,
-    "start_date": "2026-12-07",
-    "expires_at": "2026-12-14",
-    "aliases": [
-      "lncuong",
-      "ly nam cuong",
-      "lynamcuong"
-    ],
-    "updated_at": 1796730013903,
-    "subscription_updated_at": 1796730013903
   },
   {
     "id": 1796655794468,

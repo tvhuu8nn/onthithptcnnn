@@ -645,6 +645,15 @@ const DEFAULT_DATAUSER_ACCOUNTS: DataUserAccount[] = [
   { id: 15, username: 'nvduc', password: 'gv123', role: 'teacher', fullName: 'Nguyễn Văn Đức', email: 'nvduc@truong.edu.vn', className: 'Tổ Công Nghệ Nông nghiệp', must_change_password: false, is_active: true, created_at: '2026-11-07T01:55:00.000Z', payment_amount: 200000, start_date: '2026-11-07', expires_at: 'Vĩnh viễn', aliases: ['nvduc', 'nguyenvanduc', 'thayduc', 'duc', 'nvduc@truong.edu.vn', 'nvduc@gmail.com'] },
 ];
 
+const DEFAULT_DATAUSER_USERNAMES = new Set(
+  DEFAULT_DATAUSER_ACCOUNTS.map((a) =>
+    String(a.username || '')
+      .replace(/[\u00A0\uFEFF\s]+/g, '')
+      .replace(/^@+/, '')
+      .toLowerCase()
+  ).filter(Boolean)
+);
+
 let cachedDataUsers: DataUserAccount[] = [];
 let hasInitializedDataUsers = false;
 let lastDataUserMtime = 0;
@@ -954,6 +963,8 @@ function loadDataUsers(force = false): { users: DataUserAccount[]; filePath: str
       }
       const rootDataUserFile = path.resolve(__dirname, 'datauser.json');
       const deletedSet = loadDeletedUsernamesServer();
+      const deletedMeta = loadDeletedUsersMetaServer();
+      const revivedFromTombstone: string[] = [];
 
       let tmpParsed: DataUserAccount[] = [];
       let primaryParsed: DataUserAccount[] = [];
@@ -975,12 +986,33 @@ function loadDataUsers(force = false): { users: DataUserAccount[]; filePath: str
         rootParsed = parseDataUserContent(rawRoot, rootDataUserFile);
       }
 
-      const isAccountDeleted = (username?: string): boolean => {
+      const isAccountDeleted = (
+        username?: string,
+        accTs = 0,
+        isDefaultFallback = false
+      ): boolean => {
         const key = cleanAuthString(username).replace(/^@+/, '').toLowerCase();
-        if (!key) return false;
+        if (!key || key === 'admin') return false;
         const stripped = stripAccents(key).replace(/\s+/g, '');
-        return deletedSet.has(key) || (Boolean(stripped) && deletedSet.has(stripped));
+        const inDeleted =
+          deletedSet.has(key) || (Boolean(stripped) && deletedSet.has(stripped));
+        if (!inDeleted) return false;
+        if (!isDefaultFallback && accTs > 0) {
+          const delTs = Math.max(
+            deletedMeta[key] || 0,
+            stripped ? deletedMeta[stripped] || 0 : 0
+          );
+          if (accTs > delTs) {
+            revivedFromTombstone.push(key);
+            if (stripped && stripped !== key) revivedFromTombstone.push(stripped);
+            return false;
+          }
+        }
+        return true;
       };
+
+      const getAccTs = (acc: DataUserAccount): number =>
+        Math.max(Number(acc.subscription_updated_at || 0), Number(acc.updated_at || 0));
 
       const primaryKeys = new Set(
         primaryParsed
@@ -993,9 +1025,9 @@ function loadDataUsers(force = false): { users: DataUserAccount[]; filePath: str
       let needsSyncWrite = !fs.existsSync(rootDataUserFile) || !fs.existsSync(activeDataUserFile) || !fs.existsSync(TMP_DATAUSER_FILE);
 
       if (
-        tmpParsed.some((a) => isAccountDeleted(a.username)) ||
-        primaryParsed.some((a) => isAccountDeleted(a.username)) ||
-        rootParsed.some((a) => isAccountDeleted(a.username))
+        tmpParsed.some((a) => isAccountDeleted(a.username, getAccTs(a))) ||
+        primaryParsed.some((a) => isAccountDeleted(a.username, getAccTs(a))) ||
+        rootParsed.some((a) => isAccountDeleted(a.username, getAccTs(a)))
       ) {
         needsSyncWrite = true;
       }
@@ -1003,7 +1035,7 @@ function loadDataUsers(force = false): { users: DataUserAccount[]; filePath: str
       if (hasInitializedDataUsers && cachedDataUsers.length > 0) {
         for (const acc of cachedDataUsers) {
           const key = cleanAuthString(acc.username).replace(/^@+/, '').toLowerCase();
-          if (key && !isAccountDeleted(acc.username)) {
+          if (key && !isAccountDeleted(acc.username, getAccTs(acc))) {
             mergedMap.set(key, acc);
             if (!primaryKeys.has(key)) {
               needsSyncWrite = true;
@@ -1016,17 +1048,14 @@ function loadDataUsers(force = false): { users: DataUserAccount[]; filePath: str
 
       for (const acc of tmpParsed) {
         const key = cleanAuthString(acc.username).replace(/^@+/, '').toLowerCase();
-        if (!key || isAccountDeleted(acc.username)) continue;
+        if (!key || isAccountDeleted(acc.username, getAccTs(acc))) continue;
         const existing = mergedMap.get(key);
         if (!existing) {
           mergedMap.set(key, acc);
           if (!primaryKeys.has(key)) {
             needsSyncWrite = true;
           }
-        } else if (
-          Math.max(Number(acc.subscription_updated_at || 0), Number(acc.updated_at || 0)) >
-          Math.max(Number(existing.subscription_updated_at || 0), Number(existing.updated_at || 0))
-        ) {
+        } else if (getAccTs(acc) > getAccTs(existing)) {
           mergedMap.set(key, acc);
           needsSyncWrite = true;
         }
@@ -1034,14 +1063,11 @@ function loadDataUsers(force = false): { users: DataUserAccount[]; filePath: str
 
       for (const acc of primaryParsed) {
         const key = cleanAuthString(acc.username).replace(/^@+/, '').toLowerCase();
-        if (!key || isAccountDeleted(acc.username)) continue;
+        if (!key || isAccountDeleted(acc.username, getAccTs(acc))) continue;
         const existing = mergedMap.get(key);
         if (!existing) {
           mergedMap.set(key, acc);
-        } else if (
-          Math.max(Number(acc.subscription_updated_at || 0), Number(acc.updated_at || 0)) >
-          Math.max(Number(existing.subscription_updated_at || 0), Number(existing.updated_at || 0))
-        ) {
+        } else if (getAccTs(acc) > getAccTs(existing)) {
           mergedMap.set(key, acc);
           needsSyncWrite = true;
         }
@@ -1049,7 +1075,7 @@ function loadDataUsers(force = false): { users: DataUserAccount[]; filePath: str
 
       for (const acc of rootParsed) {
         const key = cleanAuthString(acc.username).replace(/^@+/, '').toLowerCase();
-        if (key && !isAccountDeleted(acc.username) && !mergedMap.has(key)) {
+        if (key && !isAccountDeleted(acc.username, getAccTs(acc)) && !mergedMap.has(key)) {
           mergedMap.set(key, acc);
           needsSyncWrite = true;
         }
@@ -1057,10 +1083,20 @@ function loadDataUsers(force = false): { users: DataUserAccount[]; filePath: str
 
       for (const defAcc of DEFAULT_DATAUSER_ACCOUNTS) {
         const key = cleanAuthString(defAcc.username).replace(/^@+/, '').toLowerCase();
-        if (key && !isAccountDeleted(defAcc.username) && !mergedMap.has(key)) {
+        if (key && !isAccountDeleted(defAcc.username, 0, true) && !mergedMap.has(key)) {
           mergedMap.set(key, defAcc);
           needsSyncWrite = true;
         }
+      }
+
+      if (revivedFromTombstone.length > 0) {
+        revivedFromTombstone.forEach((rk) => {
+          deletedSet.delete(rk);
+          delete deletedMeta[rk];
+        });
+        saveDeletedUsernamesServer(deletedSet);
+        saveDeletedUsersMetaServer(deletedMeta);
+        needsSyncWrite = true;
       }
 
       const mergedList = Array.from(mergedMap.values());
@@ -1140,7 +1176,20 @@ interface PgQueryDetailedResult {
   error?: string;
 }
 
-function pgQueryDetailed(sql: string, useAdmin = false, timeoutMs = 6000): Promise<PgQueryDetailedResult> {
+function isTransientPgSocketError(err?: string): boolean {
+  if (!err) return false;
+  const lower = err.toLowerCase();
+  return (
+    lower.includes('epipe') ||
+    lower.includes('econnreset') ||
+    lower.includes('etimedout') ||
+    lower.includes('econnrefused') ||
+    lower.includes('socket error') ||
+    lower.includes('query timeout')
+  );
+}
+
+function pgQueryDetailedOnce(sql: string, useAdmin = false, timeoutMs = 6000): Promise<PgQueryDetailedResult> {
   return new Promise((resolve) => {
     const sqlHostDir =
       process.env.SQL_HOST ||
@@ -1298,13 +1347,28 @@ function pgQueryDetailed(sql: string, useAdmin = false, timeoutMs = 6000): Promi
   });
 }
 
+async function pgQueryDetailed(sql: string, useAdmin = false, timeoutMs = 6000): Promise<PgQueryDetailedResult> {
+  let lastRes: PgQueryDetailedResult = { ok: false, rows: [], error: 'Unknown Cloud SQL error' };
+  const retryDelays = [350, 850];
+  for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+    lastRes = await pgQueryDetailedOnce(sql, useAdmin, timeoutMs);
+    if (lastRes.ok || !isTransientPgSocketError(lastRes.error)) {
+      return lastRes;
+    }
+    if (attempt < retryDelays.length) {
+      await new Promise((r) => setTimeout(r, retryDelays[attempt]));
+    }
+  }
+  return lastRes;
+}
+
 async function pgQuery(sql: string, useAdmin = false): Promise<string[][]> {
   const res = await pgQueryDetailed(sql, useAdmin);
   return res.rows;
 }
 
 // Parameterized PostgreSQL v3 Extended Query Protocol helper (Parse + Bind + Execute + Sync)
-function pgQueryParamsDetailed(
+function pgQueryParamsDetailedOnce(
   sql: string,
   params: (string | number | boolean | null)[] = [],
   useAdmin = false,
@@ -1522,6 +1586,26 @@ function pgQueryParamsDetailed(
   });
 }
 
+async function pgQueryParamsDetailed(
+  sql: string,
+  params: (string | number | boolean | null)[] = [],
+  useAdmin = false,
+  timeoutMs = 8000
+): Promise<PgQueryDetailedResult> {
+  let lastRes: PgQueryDetailedResult = { ok: false, rows: [], error: 'Unknown Cloud SQL error' };
+  const retryDelays = [350, 850];
+  for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+    lastRes = await pgQueryParamsDetailedOnce(sql, params, useAdmin, timeoutMs);
+    if (lastRes.ok || !isTransientPgSocketError(lastRes.error)) {
+      return lastRes;
+    }
+    if (attempt < retryDelays.length) {
+      await new Promise((r) => setTimeout(r, retryDelays[attempt]));
+    }
+  }
+  return lastRes;
+}
+
 async function pgQueryParams(
   sql: string,
   params: (string | number | boolean | null)[] = [],
@@ -1628,7 +1712,7 @@ async function ensureSharedCloudSqlStore(): Promise<void> {
 
 async function persistAccountUpsertToCloudSqlWithRetry(
   accountToPersist: DataUserAccount,
-  attempts = 3
+  attempts = 4
 ): Promise<boolean> {
   await ensureSharedCloudSqlStore();
   const cleanU = stripAccents(cleanAuthString(accountToPersist.username))
@@ -1663,7 +1747,7 @@ async function persistAccountUpsertToCloudSqlWithRetry(
       return true;
     }
     if (i < attempts - 1) {
-      await new Promise((r) => setTimeout(r, 150 * (i + 1)));
+      await new Promise((r) => setTimeout(r, 250 * (i + 1)));
     }
   }
   return false;
@@ -1672,7 +1756,7 @@ async function persistAccountUpsertToCloudSqlWithRetry(
 async function persistAccountDeleteToCloudSqlWithRetry(
   username: string,
   deletedAtMs = Date.now(),
-  attempts = 3,
+  attempts = 4,
   forceDelete = false
 ): Promise<boolean> {
   await ensureSharedCloudSqlStore();
@@ -1705,7 +1789,7 @@ async function persistAccountDeleteToCloudSqlWithRetry(
         break;
       }
       if (i < attempts - 1) {
-        await new Promise((r) => setTimeout(r, 150 * (i + 1)));
+        await new Promise((r) => setTimeout(r, 250 * (i + 1)));
       }
     }
     if (!keyOk) allOk = false;
@@ -1723,12 +1807,12 @@ async function flushPendingAccountCloudSync(): Promise<void> {
   try {
     for (const item of entries) {
       if (item.action === 'upsert' && item.account) {
-        const ok = await persistAccountUpsertToCloudSqlWithRetry(item.account, 2);
+        const ok = await persistAccountUpsertToCloudSqlWithRetry(item.account, 3);
         if (ok) {
           clearPendingAccountSync(item.username, item.ts);
         }
       } else if (item.action === 'delete') {
-        const ok = await persistAccountDeleteToCloudSqlWithRetry(item.username, item.ts, 2);
+        const ok = await persistAccountDeleteToCloudSqlWithRetry(item.username, item.ts, 3, false);
         if (ok) {
           clearPendingAccountSync(item.username, item.ts);
         }
@@ -1737,6 +1821,29 @@ async function flushPendingAccountCloudSync(): Promise<void> {
   } finally {
     isFlushingPendingAccountSync = false;
   }
+}
+
+function signStreamEventPayload(action: 'upsert', username: string, ts: number): string {
+  return crypto
+    .createHmac('sha256', AUTH_HMAC_SECRET)
+    .update(`agritech_stream:${action}:${username}:${ts}`)
+    .digest('hex');
+}
+
+function verifyStreamEventPayload(
+  action: string,
+  username: string,
+  ts: number,
+  sig?: unknown
+): boolean {
+  if (typeof sig !== 'string' || !sig.trim()) return false;
+  const expected = crypto
+    .createHmac('sha256', AUTH_HMAC_SECRET)
+    .update(`agritech_stream:${action}:${username}:${ts}`)
+    .digest('hex');
+  const a = Buffer.from(sig.trim(), 'utf-8');
+  const b = Buffer.from(expected, 'utf-8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 async function upsertAccountToSharedStores(account: DataUserAccount): Promise<boolean> {
@@ -1756,7 +1863,7 @@ async function upsertAccountToSharedStores(account: DataUserAccount): Promise<bo
   };
 
   // 1. Write synchronously (awaited + retried) to shared Cloud SQL; queue for auto-retry if unavailable
-  const cloudSqlOk = await persistAccountUpsertToCloudSqlWithRetry(accountToPersist, 3);
+  const cloudSqlOk = await persistAccountUpsertToCloudSqlWithRetry(accountToPersist, 4);
   if (cloudSqlOk) {
     clearPendingAccountSync(cleanU, nowMs);
   } else {
@@ -1768,7 +1875,7 @@ async function upsertAccountToSharedStores(account: DataUserAccount): Promise<bo
     });
   }
 
-  // 2. Publish to real-time Cloud Sync Stream (secondary cross-origin accelerator)
+  // 2. Publish HMAC-signed upsert to real-time Cloud Sync Stream (secondary cross-origin accelerator)
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 3500);
   try {
@@ -1779,6 +1886,7 @@ async function upsertAccountToSharedStores(account: DataUserAccount): Promise<bo
         action: 'upsert',
         account: accountToPersist,
         ts: nowMs,
+        sig: signStreamEventPayload('upsert', cleanU, nowMs),
       }),
       signal: controller.signal,
     });
@@ -1801,7 +1909,7 @@ async function deleteAccountFromSharedStores(
   const cloudSqlOk = await persistAccountDeleteToCloudSqlWithRetry(
     cleanU,
     deletedAtMs,
-    3,
+    4,
     forceDelete
   );
   if (cloudSqlOk) {
@@ -1815,23 +1923,6 @@ async function deleteAccountFromSharedStores(
       username: strippedU || cleanU,
       ts: deletedAtMs,
     });
-  }
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3500);
-  try {
-    await fetch(CLOUD_SYNC_STREAM_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'delete',
-        username: cleanU,
-        ts: deletedAtMs,
-      }),
-      signal: controller.signal,
-    });
-  } catch {} finally {
-    clearTimeout(timer);
   }
 
   return cloudSqlOk;
@@ -2182,12 +2273,19 @@ async function pullAndMergeAccountsFromPeers(
         if (cleanU !== 'admin') {
           sqlDeletedMetaMap.set(cleanU, Math.max(sqlDeletedMetaMap.get(cleanU) || 0, rTs));
           const existingLocal = existingMap.get(cleanU);
-          const localTs = Math.max(
+          const rawLocalTs = Math.max(
             Number(existingLocal?.updated_at || 0),
             Number(existingLocal?.subscription_updated_at || 0)
           );
-          // Chỉ xóa bản ghi cục bộ khi tombstone trên Cloud SQL mới hơn hoặc bằng mốc thời gian của tài khoản hiện có
-          if (!existingLocal || rTs >= localTs || localTs === 0) {
+          const createdLocalMs = existingLocal?.created_at
+            ? Date.parse(String(existingLocal.created_at)) || 0
+            : 0;
+          const effectiveLocalTs = rawLocalTs > 0 ? rawLocalTs : createdLocalMs;
+          // Chỉ xóa bản ghi cục bộ khi tombstone trên Cloud SQL thực sự MỚI HƠN tài khoản hiện có (không bao giờ xóa nhầm bằng dấu bằng hoặc thiếu updated_at trên tài khoản tùy chỉnh)
+          const shouldDeleteLocal =
+            !existingLocal ||
+            (effectiveLocalTs > 0 ? rTs > effectiveLocalTs : DEFAULT_DATAUSER_USERNAMES.has(cleanU));
+          if (shouldDeleteLocal) {
             if (!deletedSet.has(cleanU)) {
               deletedSet.add(cleanU);
               deletedChanged = true;
@@ -2205,6 +2303,7 @@ async function pullAndMergeAccountsFromPeers(
       } else {
         try {
           const parsedAcc = JSON.parse(accJson);
+          const rawCleanU = cleanAuthString(parsedAcc?.username || cleanU).replace(/^@+/, '').toLowerCase();
           const accTs = Math.max(
             rTs,
             Number(parsedAcc?.updated_at || 0),
@@ -2212,11 +2311,18 @@ async function pullAndMergeAccountsFromPeers(
           );
           // Nếu tài khoản trên Cloud SQL có updated_at MỚI HƠN mốc xóa cũ (VD: Admin mới tạo lại hoặc container khác vừa khởi động lại từ snapshot cũ),
           // tự động gỡ bỏ khỏi deletedSet để không bao giờ xóa nhầm tài khoản mới thêm!
-          if (deletedSet.has(cleanU)) {
-            const localDelTs = deletedMeta[cleanU] || LEGACY_TOMBSTONE_TS;
+          if (deletedSet.has(cleanU) || (rawCleanU && deletedSet.has(rawCleanU))) {
+            const localDelTs = Math.max(
+              deletedMeta[cleanU] || 0,
+              rawCleanU ? deletedMeta[rawCleanU] || 0 : 0
+            ) || LEGACY_TOMBSTONE_TS;
             if (accTs > localDelTs) {
               deletedSet.delete(cleanU);
               delete deletedMeta[cleanU];
+              if (rawCleanU) {
+                deletedSet.delete(rawCleanU);
+                delete deletedMeta[rawCleanU];
+              }
               deletedChanged = true;
             } else {
               continue;
@@ -2236,7 +2342,7 @@ async function pullAndMergeAccountsFromPeers(
     }
   } catch {}
 
-  // 2. Pull from real-time Cloud Sync Stream (ntfy.sh) — only apply strictly newer events
+  // 2. Pull HMAC-verified upserts from real-time Cloud Sync Stream (ntfy.sh) — NEVER process unauthenticated deletes from public stream
   const ntfyNewerUsernames = new Set<string>();
   try {
     const controller = new AbortController();
@@ -2250,31 +2356,20 @@ async function pullAndMergeAccountsFromPeers(
       const lines = text.split('\n').filter((l) => l.trim().length > 0);
       const latestStreamMap = new Map<
         string,
-        { action: 'upsert' | 'delete'; account?: any; ts: number }
+        { action: 'upsert'; account: any; ts: number }
       >();
       for (const line of lines) {
         try {
           const evt = JSON.parse(line);
           if (evt?.event !== 'message' || !evt.message) continue;
           const payload = JSON.parse(evt.message);
-          const evtTs = Number(payload?.ts) || (Number(evt.time || 0) * 1000) || 0;
-          if (payload?.action === 'delete' && payload.username) {
-            const delU = stripAccents(cleanAuthString(payload.username))
-              .replace(/^@+/, '')
-              .replace(/\s+/g, '')
-              .toLowerCase();
-            if (delU && delU !== 'admin') {
-              const prev = latestStreamMap.get(delU);
-              if (!prev || evtTs >= prev.ts) {
-                latestStreamMap.set(delU, { action: 'delete', ts: evtTs });
-              }
-            }
-          } else if (payload?.action === 'upsert' && payload.account) {
+          const evtTs = Number(payload?.ts) || 0;
+          if (payload?.action === 'upsert' && payload.account?.username && evtTs > 0) {
             const upU = stripAccents(cleanAuthString(payload.account.username))
               .replace(/^@+/, '')
               .replace(/\s+/g, '')
               .toLowerCase();
-            if (upU) {
+            if (upU && verifyStreamEventPayload('upsert', upU, evtTs, payload?.sig)) {
               const prev = latestStreamMap.get(upU);
               if (!prev || evtTs >= prev.ts) {
                 latestStreamMap.set(upU, { action: 'upsert', account: payload.account, ts: evtTs });
@@ -2285,31 +2380,7 @@ async function pullAndMergeAccountsFromPeers(
       }
 
       for (const [streamU, entry] of latestStreamMap.entries()) {
-        if (entry.action === 'delete') {
-          if (streamU !== 'admin') {
-            const existingLocal = existingMap.get(streamU);
-            const localTs = Math.max(
-              Number(existingLocal?.updated_at || 0),
-              Number(existingLocal?.subscription_updated_at || 0)
-            );
-            const sqlMeta = sqlRowMetaMap.get(streamU);
-            const sqlActiveTs = sqlMeta ? sqlMeta.updatedAt : 0;
-            if (entry.ts >= Math.max(localTs, sqlActiveTs)) {
-              if (!deletedSet.has(streamU)) {
-                deletedSet.add(streamU);
-                deletedChanged = true;
-              }
-              if ((deletedMeta[streamU] || 0) < entry.ts) {
-                deletedMeta[streamU] = entry.ts || Date.now();
-                deletedChanged = true;
-              }
-              if (existingMap.has(streamU)) {
-                existingMap.delete(streamU);
-                hasChanges = true;
-              }
-            }
-          }
-        } else if (entry.action === 'upsert' && entry.account) {
+        if (entry.action === 'upsert' && entry.account) {
           const incomingTs = Math.max(
             Number(entry.account.updated_at || 0),
             Number(entry.account.subscription_updated_at || 0),
@@ -2604,7 +2675,7 @@ async function runFullTwoWayCloudSync(): Promise<{
           ? { subscription_updated_at: Number(acc.subscription_updated_at) }
           : { subscription_updated_at: accTs }),
       };
-      await persistAccountUpsertToCloudSqlWithRetry(accToSync, 2);
+      await persistAccountUpsertToCloudSqlWithRetry(accToSync, 3);
     }
   }
   persistDataUsersToFile(users);

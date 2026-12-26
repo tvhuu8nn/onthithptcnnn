@@ -1,1 +1,7 @@
-{}
+{
+  "__test_autodel_persist__": {
+    "action": "delete",
+    "username": "__test_autodel_persist__",
+    "ts": 1798277398681
+  }
+}
